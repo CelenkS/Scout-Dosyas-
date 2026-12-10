@@ -15,7 +15,7 @@
 <meta name="theme-color" content="#DDEFEA">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230E2A1C'/%3E%3Ccircle cx='50' cy='50' r='28' fill='none' stroke='%23D8A63A' stroke-width='4'/%3E%3Ccircle cx='50' cy='50' r='4' fill='%23D8A63A'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Semi+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Anton&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Barlow:wght@400;500;600;700;800&family=Barlow+Semi+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Anton&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <script>try{var _t=localStorage.getItem("scoutdosyasi_theme")||"dark";if(_t==="light"||_t==="dark")document.documentElement.setAttribute("data-theme",_t)}catch(e){}</script>
 <style>
 :root{
@@ -1201,6 +1201,226 @@ table.standings td.team{font:600 14.5px var(--font-ui)}
 @media (max-width:520px){ .s5-k{padding:12px 8px 10px} .s5-k .ringw,.s5-ring{width:64px;height:64px} .s5-k .ringw b{font-size:19px} .s5-k .dual{font-size:27px;gap:5px;padding:12px 0 8px} .s5-k .dual em{font-size:18px} .s5-k>span{font-size:11.5px;line-height:1.2} .s5-k .pr{font-size:11px} }
 
 body:has(.modal-overlay){overflow:hidden}
+
+/* ================= v4: Maç gecesi (sakin, modern; Spor Defteri ile aynı aile) ================= */
+:root{
+  --bg:#E8EAE5; --bg2:#E8EAE5; --surface:#F6F7F3; --ink:#15181A; --ink2:#62685F; --line:#D9DDD5;
+  --accent:#1E7A4C; --accent-ink:#FFFFFF; --soft:#E2E5DE; --soft2:#EEF0EA; --sel:#DCEADF;
+  --home:#1E7A4C; --away:#C2672B;
+  --live:#E5484D; --good:#1E7A4C; --bad:#D4483B; --warn:#C98A12; --hl:#C98A12;
+  --bar:transparent; --bar-ink:#15181A;
+  --shadow:0 1px 2px rgba(21,24,26,.05); --shadow-lg:0 4px 18px rgba(21,24,26,.06);
+  --font-ui:"Outfit","Helvetica Neue",Arial,sans-serif; --font-head:"Outfit","Helvetica Neue",Arial,sans-serif; --font-num:"Outfit","Helvetica Neue",Arial,sans-serif;
+  --hero1:#1E7A4C; --hero2:#145536;
+  --r-card:22px; --chip-on:#15181A; --chip-on-ink:#F6F7F3;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111312; --bg2:#111312; --surface:#1A1D1B; --ink:#EDF0EA; --ink2:#9AA197; --line:#2A2E2B;
+  --accent:#5BC48A; --accent-ink:#0E1A13; --soft:#232724; --soft2:#1E2220; --sel:#1F3328;
+  --home:#5BC48A; --away:#F0A065; --live:#FF6B6E; --good:#5BC48A; --bad:#F27A6E; --warn:#F2C14E; --hl:#F2C14E;
+  --bar:transparent; --bar-ink:#EDF0EA;
+  --shadow:0 1px 2px rgba(0,0,0,.3); --shadow-lg:0 4px 18px rgba(0,0,0,.35);
+  --hero1:#1F3328; --hero2:#14221B; --chip-on:#EDF0EA; --chip-on-ink:#111312;
+}}
+:root[data-theme="dark"]{
+  --bg:#111312; --bg2:#111312; --surface:#1A1D1B; --ink:#EDF0EA; --ink2:#9AA197; --line:#2A2E2B;
+  --accent:#5BC48A; --accent-ink:#0E1A13; --soft:#232724; --soft2:#1E2220; --sel:#1F3328;
+  --home:#5BC48A; --away:#F0A065; --live:#FF6B6E; --good:#5BC48A; --bad:#F27A6E; --warn:#F2C14E; --hl:#F2C14E;
+  --bar:transparent; --bar-ink:#EDF0EA;
+  --shadow:0 1px 2px rgba(0,0,0,.3); --shadow-lg:0 4px 18px rgba(0,0,0,.35);
+  --hero1:#1F3328; --hero2:#14221B; --chip-on:#EDF0EA; --chip-on-ink:#111312;
+}
+body{font-family:var(--font-ui);background:var(--bg);font-size:14.5px}
+#app{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+#content{padding:6px 14px 0}
+
+/* üst çubuk: şeffaf, büyük başlık */
+.appbar{background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);color:var(--ink);box-shadow:none}
+.ab-row{height:64px;padding:0 14px}
+.ab-logo{gap:10px;font:700 21px var(--font-ui);letter-spacing:-.02em}
+.ab-logo .lg{width:34px;height:34px;border-radius:12px;background:var(--ink)!important;color:var(--surface)}
+.ab-logo .lg svg{width:20px;height:20px}
+.ab-title{font:600 20px var(--font-ui);letter-spacing:-.02em;opacity:1}
+.ab-acts{gap:8px}
+.ab-acts button{width:42px;height:42px;background:var(--surface);box-shadow:var(--shadow-lg);color:var(--ink)}
+.ab-acts button:hover{background:var(--soft2)}
+.ab-acts svg{width:20px;height:20px}
+
+/* yüzen alt menü */
+.bnav{left:50%;right:auto;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(520px,calc(100% - 24px));border-radius:999px;padding:6px;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);box-shadow:0 12px 32px rgba(0,0,0,.14),inset 0 0 0 1px var(--line)}
+.bnav button{border-radius:999px;padding:8px 2px 7px;gap:3px;font:500 11px var(--font-ui);color:var(--ink2)}
+.bnav button.active{background:var(--chip-on);color:var(--chip-on-ink)}
+.bnav button svg{width:22px;height:22px}
+
+/* gün şeridi: hap çipler */
+.daystrip{top:calc(64px + env(safe-area-inset-top,0px));background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--ink);padding:4px 14px 10px;margin:-6px -14px 10px;gap:6px}
+.daystrip button{opacity:1;color:var(--ink2);background:var(--surface);border-radius:16px;min-width:58px;padding:7px 8px;font:500 11.5px var(--font-ui);box-shadow:var(--shadow)}
+.daystrip button b{font:600 15px var(--font-ui);color:var(--ink)}
+.daystrip button.active,:root[data-theme="dark"] .daystrip button.active{background:var(--chip-on)!important;color:var(--chip-on-ink)!important}
+.daystrip button.active b{color:inherit}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .daystrip button.active{background:var(--chip-on);color:var(--chip-on-ink)}}
+
+/* filtre ve alt sekme çipleri */
+.mfilter{gap:6px}
+.mfilter button{border-radius:999px;font:500 13px var(--font-ui);padding:8px 14px;background:transparent;border:1px solid var(--line);color:var(--ink);box-shadow:none}
+.mfilter button.active{background:var(--chip-on);border-color:var(--chip-on);color:var(--chip-on-ink)}
+.subtabs button,.fxtabs button{font:500 14.5px var(--font-ui)}
+.subtabs button.active,.fxtabs button.active{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+
+/* kartlar */
+.card{border-radius:var(--r-card);border:0;box-shadow:var(--shadow-lg);background:var(--surface)}
+.lgrp{border-radius:var(--r-card);box-shadow:var(--shadow-lg);margin-bottom:12px}
+.lgrp-h{padding:13px 14px;border-bottom:1px solid var(--line)}
+.lgrp-h img{width:22px;height:22px}
+.lgrp-h b{font:600 14.5px var(--font-ui)}
+.lgrp-h small{font:400 12px var(--font-ui)}
+.sr{grid-template-columns:54px 1fr auto 26px;padding:11px 14px}
+.sr .st{font:500 12px var(--font-ui)}
+.sr .st b{font:600 12px var(--font-ui)}
+.sr .st.live b{background:var(--live);color:#fff;border-radius:999px;padding:1px 7px;font-weight:700}
+.sr .tms{border-left:0;padding-left:0}
+.sr .tm{font:500 14.5px var(--font-ui);line-height:1.75}
+.sr .tm.l{color:var(--ink2)}
+.sr .tm.w{font-weight:600}
+.sr .scs span{font:600 15px var(--font-ui)}
+.sr.mine{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+
+/* düğmeler ve alanlar */
+.search-row button,.save-row button,.setup-box button,.btn{border-radius:999px;background:var(--chip-on);color:var(--chip-on-ink);font:600 14.5px var(--font-ui);box-shadow:none}
+.search-row input,.combo-wrap input,.setup-box input{border-radius:16px;border:1px solid transparent;background:var(--soft);font:500 16px var(--font-ui)}
+.search-row input:focus,.combo-wrap input:focus,.setup-box input:focus{border-color:var(--ink2)}
+.modal{border-radius:26px}
+.toast{border-radius:16px;font:500 14px var(--font-ui)}
+.empty .display{font:600 18px var(--font-ui)}
+h1,h2,h3,.display{font-family:var(--font-head)}
+.loading::before{border-top-color:var(--ink)}
+
+/* ================= Takip dosyası ================= */
+.ab-acts button.on{background:var(--chip-on);color:var(--chip-on-ink)}
+.ab-logo .lg svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ds-tabs{margin-bottom:12px}
+.ds-hero{background:var(--chip-on);color:var(--chip-on-ink);border-radius:26px;padding:18px 18px 16px;margin-bottom:12px}
+.ds-hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.ds-hero-k{font:400 13.5px var(--font-ui);opacity:.7}
+.ds-hero-n{font:600 44px/1.05 var(--font-ui);letter-spacing:-.03em;margin-top:2px}
+.ds-add{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);font:600 14px var(--font-ui);padding:10px 16px 10px 12px}
+.ds-add svg,.ds-search svg,.ds-x svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ds-hero-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.ds-hero-stats div{background:color-mix(in srgb,var(--chip-on-ink) 9%,transparent);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column}
+.ds-hero-stats b{font:600 22px var(--font-ui);font-variant-numeric:tabular-nums}
+.ds-hero-stats span{font:400 12px var(--font-ui);opacity:.72}
+.ds-due{background:var(--surface);border-radius:var(--r-card);box-shadow:var(--shadow-lg);padding:12px 14px 6px;margin-bottom:12px}
+.ds-due-t{font:600 14.5px var(--font-ui);margin-bottom:4px}
+.ds-due-row{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:8px 0;color:var(--ink);border-top:1px solid var(--line)}
+.ds-due-row:first-of-type{border-top:0}
+.ds-due-row b{display:block;font:600 14px var(--font-ui)}
+.ds-due-row small{display:block;font:400 12.5px var(--font-ui);color:var(--warn)}
+.ds-tools{display:flex;gap:8px;margin-bottom:10px}
+.ds-search{flex:1;display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:16px;padding:0 14px;box-shadow:var(--shadow);color:var(--ink2)}
+.ds-search input{flex:1;min-width:0;border:0;background:none;outline:0;font:400 16px var(--font-ui);padding:12px 0;color:var(--ink)}
+.ds-tools select{border:0;background:var(--surface);border-radius:16px;padding:0 12px;font:500 14px var(--font-ui);box-shadow:var(--shadow);color:var(--ink)}
+.ds-filter{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.ds-filter button{flex:none;display:inline-flex;align-items:center;gap:6px}
+.ds-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.st-izle.ds-dot{background:var(--ink2)} .st-kisa.ds-dot{background:var(--warn)} .st-oneri.ds-dot{background:var(--good)} .st-elendi.ds-dot{background:var(--bad)}
+.ds-list{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.ds-card{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;width:100%;border:0;text-align:left;background:var(--surface);color:var(--ink);border-radius:20px;padding:12px 14px;box-shadow:var(--shadow-lg)}
+.ds-card:active{transform:scale(.99)}
+.ds-av{width:48px;height:48px;border-radius:50%;object-fit:cover;background:var(--soft);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;font:600 16px var(--font-ui);flex:none}
+.ds-av.sm{width:34px;height:34px;font-size:12.5px}
+.ds-av.lg{width:72px;height:72px;font-size:24px}
+.ds-card-main{min-width:0;display:flex;flex-direction:column;gap:2px}
+.ds-card-name{font:600 16px var(--font-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ds-card-sub{font:400 13px var(--font-ui);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ds-card-meta{display:flex;gap:8px;align-items:center;font:400 12px var(--font-ui);color:var(--ink2);margin-top:3px;flex-wrap:wrap}
+.ds-st{border-radius:999px;padding:2px 8px;font:500 11.5px var(--font-ui);background:var(--soft);color:var(--ink)}
+.ds-st.st-kisa{background:color-mix(in srgb,var(--warn) 18%,transparent)}
+.ds-st.st-oneri{background:color-mix(in srgb,var(--good) 18%,transparent)}
+.ds-st.st-elendi{background:color-mix(in srgb,var(--bad) 16%,transparent)}
+.ds-card-r{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.ds-spark{width:72px;height:24px}
+.ds-spark polyline{fill:none;stroke:var(--ink2);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.ds-spark circle{fill:var(--ink)}
+/* puan rozeti (FotMob benzeri renk basamakları) */
+.ds-rate{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:26px;border-radius:9px;padding:0 6px;font:700 14px var(--font-ui);font-variant-numeric:tabular-nums;color:#fff;background:var(--ink2)}
+.ds-rate.lg{min-width:58px;height:40px;border-radius:13px;font-size:21px}
+.ds-rate.r8{background:#1E7A4C}.ds-rate.r7{background:#45A06A}.ds-rate.r6{background:#C98A12}.ds-rate.r5{background:#D4483B}.ds-rate.na{background:var(--soft);color:var(--ink2)}
+/* sayfa ve form */
+.ds-ov .modal,.ds-form{max-width:640px}
+.ds-sheet{padding:0 18px 28px;background:var(--bg)}
+.ds-sheet-h{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:14px 0 10px;background:inherit}
+.ds-form .ds-sheet-h{position:static;padding-top:0}
+.ds-sheet-h b{font:600 19px var(--font-ui)}
+.ds-x{width:40px;height:40px;border-radius:50%;border:0;background:var(--surface);color:var(--ink);font:400 24px/1 var(--font-ui);display:grid;place-items:center;box-shadow:var(--shadow)}
+.ds-ghost{border:1px solid var(--line);background:none;color:var(--ink);border-radius:999px;padding:8px 14px;font:500 13.5px var(--font-ui)}
+.ds-top{display:flex;align-items:center;gap:14px;margin:4px 0 14px}
+.ds-top-main{flex:1;min-width:0}
+.ds-top h2{margin:0;font:600 24px/1.15 var(--font-ui);letter-spacing:-.02em}
+.ds-top-sub{font:400 13.5px var(--font-ui);color:var(--ink2);margin-top:4px}
+.ds-top-rate{display:flex;flex-direction:column;align-items:center;gap:3px}
+.ds-top-rate small{font:400 11px var(--font-ui);color:var(--ink2)}
+.ds-seg{display:flex;background:var(--soft);border-radius:999px;padding:4px;gap:2px}
+.ds-seg button{flex:1;border:0;background:none;border-radius:999px;padding:9px 4px;font:500 13px var(--font-ui);color:var(--ink2);white-space:nowrap}
+.ds-seg button.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:var(--shadow-lg)}
+.ds-status button.on.st-kisa{background:var(--warn);color:#fff}
+.ds-status button.on.st-oneri{background:var(--good);color:var(--accent-ink)}
+.ds-status button.on.st-elendi{background:var(--bad);color:#fff}
+.ds-block{background:var(--surface);border-radius:var(--r-card);padding:14px 16px;margin-top:10px;box-shadow:var(--shadow)}
+.ds-block-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px}
+.ds-block-h b{font:600 15.5px var(--font-ui)}
+.ds-block-h span{font:400 12.5px var(--font-ui);color:var(--ink2)}
+.ds-chart{width:100%;height:auto;display:block}
+.ds-ch-base{stroke:var(--line);stroke-width:1}
+.ds-ch-avg{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:4 4;opacity:.55}
+.ds-ch-bar.r8{fill:#1E7A4C}.ds-ch-bar.r7{fill:#45A06A}.ds-ch-bar.r6{fill:#C98A12}.ds-ch-bar.r5{fill:#D4483B}
+.ds-ch-v{font:600 10px var(--font-ui);fill:var(--ink)}
+.ds-ch-x{font:400 9.5px var(--font-ui);fill:var(--ink2)}
+.ds-chart-empty{font:400 13.5px var(--font-ui);color:var(--ink2);padding:6px 0}
+.ds-lvl{display:grid;grid-template-columns:96px 1fr 22px;align-items:center;gap:10px;padding:6px 0}
+.ds-lvl>span{font:400 13.5px var(--font-ui);color:var(--ink2)}
+.ds-lvl>b{font:600 15px var(--font-ui);text-align:right;font-variant-numeric:tabular-nums}
+.ds-lvl-row{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}
+.ds-lvl-row button{height:22px;border:0;border-radius:6px;background:var(--soft);padding:0}
+.ds-lvl-row button.on.current{background:var(--ink)}
+.ds-lvl-row button.on.potential{background:var(--accent)}
+.ds-next{display:grid;grid-template-columns:1fr 150px;gap:8px}
+.ds-in{width:100%;box-sizing:border-box;border:1px solid transparent;background:var(--soft);border-radius:14px;padding:11px 13px;font:400 16px var(--font-ui);color:var(--ink);outline:0}
+.ds-in:focus{border-color:var(--ink2)}
+.ds-ta{resize:vertical;line-height:1.45;min-height:80px}
+.ds-lbl{display:block;font:500 12.5px var(--font-ui);color:var(--ink2);margin:12px 0 6px}
+.ds-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ds-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ds-chips button{border:1px solid var(--line);background:none;border-radius:999px;padding:7px 12px;font:500 13px var(--font-ui);color:var(--ink)}
+.ds-chips button.on{background:var(--chip-on);border-color:var(--chip-on);color:var(--chip-on-ink)}
+.ds-traits.weaknesses button.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.ds-traits.strengths button.on{background:var(--good);border-color:var(--good);color:var(--accent-ink)}
+.ds-chip-add{border-style:dashed!important;color:var(--ink2)!important}
+.ds-rpick{display:grid;grid-template-columns:repeat(11,1fr);gap:4px}
+.ds-rpick button{border:0;border-radius:10px;height:38px;font:600 12.5px var(--font-ui);background:var(--soft);color:var(--ink);padding:0;font-variant-numeric:tabular-nums}
+.ds-rpick button.on.r8{background:#1E7A4C;color:#fff}.ds-rpick button.on.r7{background:#45A06A;color:#fff}.ds-rpick button.on.r6{background:#C98A12;color:#fff}.ds-rpick button.on.r5{background:#D4483B;color:#fff}
+.ds-primary{width:100%;margin-top:14px;border:0;border-radius:999px;background:var(--chip-on);color:var(--chip-on-ink);font:600 15px var(--font-ui);padding:14px}
+.ds-err{color:var(--bad);font:500 13px var(--font-ui);margin:8px 0 0}
+.ds-err:empty{display:none}
+.ds-tl{list-style:none;margin:0;padding:0}
+.ds-tl li{display:grid;grid-template-columns:40px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.ds-tl li:first-child{border-top:0;padding-top:2px}
+.ds-tl-h{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.ds-tl-h b{font:600 14.5px var(--font-ui)}
+.ds-tl small{font:400 12.5px var(--font-ui);color:var(--ink2)}
+.ds-tl p{margin:6px 0 0;font:400 14px/1.5 var(--font-ui)}
+.ds-del{border:0;background:none;color:var(--ink2);font:400 20px/1 var(--font-ui);padding:0 4px}
+.ds-danger{display:block;margin:18px auto 0;border:0;background:none;color:var(--bad);font:500 14px var(--font-ui);padding:10px}
+.ds-pick{display:flex;flex-wrap:wrap;gap:6px}
+.ds-pick button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:none;border-radius:999px;padding:5px 12px 5px 5px;font:500 13px var(--font-ui);color:var(--ink)}
+.ds-pick button img{width:24px;height:24px;border-radius:50%;object-fit:cover}
+.ds-pick button.on{background:var(--chip-on);color:var(--chip-on-ink)}
+.ds-or{font:400 12px var(--font-ui);color:var(--ink2);text-align:center;margin:12px 0 -4px}
+.ds-open-btn{background:var(--accent)!important;color:var(--accent-ink)!important;border-color:var(--accent)!important}
+@media (max-width:420px){ .ds-rpick{grid-template-columns:repeat(6,1fr)} .ds-next{grid-template-columns:1fr} }
+
+.ab-row:has(.ab-title:not(:empty)) .ab-name{display:none}
+.ds-search{min-width:0}
+.ds-tools select{flex:none;max-width:132px}
 </style>
 </head>
 <body>
@@ -2477,7 +2697,10 @@ const ICONS = {
   notes:'<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h5"/></svg>',
   sozluk:'<svg viewBox="0 0 24 24"><path d="M4 19.5V5.5A2 2 0 0 1 6 3.5h12a1 1 0 0 1 1 1v14.5"/><path d="M6 21.5h13"/><path d="M6 21.5a2 2 0 1 1 0-4h13v4"/><path d="M8 7.5h7M8 10.5h5"/></svg>',
   settings:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
-  send:'<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'
+  send:'<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  takip:'<svg viewBox="0 0 24 24"><path d="M8 4h8a2 2 0 0 1 2 2v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V6a2 2 0 0 1 2-2Z"/><path d="M9.5 4V3h5v1"/><circle cx="12" cy="10.5" r="2.3"/><path d="M8.8 16.5c.6-1.6 1.8-2.4 3.2-2.4s2.6.8 3.2 2.4"/></svg>',
+  plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  back:'<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'
 };
 const VIEW_META = {
   home:{label:'Ana Sayfa', title:'Scout Dosyası'},
@@ -7030,6 +7253,7 @@ async function openPlayerModal(p, team, initialSeason, matchCtx){
         </div>
         <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end; position:relative; z-index:1;">
           <button class="follow-btn" id="followPlayerBtn"></button>
+          <button class="follow-btn ds-open-btn" id="dossierPlayerBtn">Takip dosyası</button>
           ${matchCtx ? `<button class="follow-btn" id="watchPlayerBtn" style="font-size:11px; padding:5px 10px;"></button>` : ''}
         </div>
       </div>
@@ -7150,6 +7374,7 @@ async function openPlayerModal(p, team, initialSeason, matchCtx){
     btn.classList.toggle('on', isFollowed);
   }
   renderFollowPlayerBtn();
+  overlay.querySelector('#dossierPlayerBtn').onclick = ()=>{ const st = pickPrimaryStats(tournaments); overlay.remove(); openDossierForPlayer(p.player, st.team || team); };
   overlay.querySelector('#followPlayerBtn').onclick = async ()=>{
     const idx = state.followedPlayers.findIndex(fp=>fp.id===p.player.id);
     if(idx>=0){
@@ -8649,9 +8874,256 @@ function matchRatingColor(v){
   return '#E0301E';
 }
 function ratingChip(v){ v = parseFloat(v); return isNaN(v) ? '' : `<span class="rchip" style="background:${matchRatingColor(v)}">${v.toFixed(1)}</span>`; }
-const NAV_LABEL = {matches:'Maçlar', discover:'Keşfet', myteams:'Takımlarım', myplayers:'Oyuncularım', standings:'Ligler', notes:'Notlarım', sozluk:'Sözlük'};
+const NAV_LABEL = {matches:'Maçlar', discover:'Keşfet', myteams:'Takımlarım', myplayers:'Oyuncularım', takip:'Takip dosyam', standings:'Ligler', notes:'Notlarım', sozluk:'Sözlük'};
 VIEW_META.standings.label = 'Ligler';
 async function checkLiveMatches(){ /* canlı şerit kaldırıldı - maç listesi kendisi canlı güncelleniyor */ }
+
+
+// ================= TAKİP DOSYASI: oyuncu başına detaylı scout notları =================
+// Veri: store 'dossiers' anahtarında tek dizi. Bulut senkronu store.set üzerinden otomatik.
+// dosya: {id, name, apiId, photo, team, pos, foot, birthYear, status, current, potential,
+//         strengths[], weaknesses[], summary, next:{text,date}, obs:[{id,date,ctx,min,rating,role,note}], createdAt, updatedAt}
+const DS_STATUS = [
+  {k:'izle', l:'İzleniyor'}, {k:'kisa', l:'Kısa liste'}, {k:'oneri', l:'Öneriliyor'}, {k:'elendi', l:'Elendi'}
+];
+const DS_POS = ['KL','STP','SĞB','SLB','DOS','MO','OOS','SĞK','SLK','SF'];
+const DS_POS_LONG = {KL:'Kaleci',STP:'Stoper',SĞB:'Sağ bek',SLB:'Sol bek',DOS:'Defansif orta saha',MO:'Merkez orta saha',OOS:'Ofansif orta saha',SĞK:'Sağ kanat',SLK:'Sol kanat',SF:'Santrfor'};
+const DS_TRAITS = ['Hız','Pas kalitesi','Top sürme','Bitiricilik','Hava topu','Pozisyon alma','Oyun okuma','Liderlik','Çalışkanlık','İkili mücadele','Uzaktan şut','Vizyon','Pres','Dayanıklılık','İlk kontrol','Soğukkanlılık','Karar verme','Zayıf ayak','Fizik','Konsantrasyon','Savunma katkısı','Duran top'];
+let __ds = null;
+async function dsLoad(){
+  if(__ds) return __ds;
+  try{ const r = await store.get('dossiers'); __ds = r && r.value ? JSON.parse(r.value) : []; }catch(e){ __ds = []; }
+  if(!Array.isArray(__ds)) __ds = [];
+  return __ds;
+}
+async function dsSave(){ try{ await store.set('dossiers', JSON.stringify(__ds||[])); }catch(e){} }
+function dsNewId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function dsToday(){ return new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul'}); }
+function dsFmtDate(iso, withYear){ if(!iso) return ''; const d = new Date(iso+'T12:00:00'); return d.toLocaleDateString('tr-TR',{day:'numeric', month:'short', year: withYear ? 'numeric' : undefined}); }
+function dsAgo(iso){
+  if(!iso) return 'Gözlem yok';
+  const days = Math.round((new Date(dsToday()+'T12:00:00') - new Date(iso+'T12:00:00'))/864e5);
+  if(days<=0) return 'Bugün'; if(days===1) return 'Dün'; if(days<7) return days+' gün önce'; if(days<35) return Math.round(days/7)+' hafta önce';
+  return dsFmtDate(iso, true);
+}
+function dsAvg(d, n){ const o = (d.obs||[]).filter(x=>x.rating).slice().sort((a,b)=>a.date<b.date?1:-1).slice(0, n||99); return o.length ? o.reduce((s,x)=>s+x.rating,0)/o.length : null; }
+function dsLast(d){ return (d.obs||[]).reduce((m,x)=> !m || x.date>m ? x.date : m, null); }
+function dsRateCls(r){ return r==null ? 'na' : r>=8 ? 'r8' : r>=7 ? 'r7' : r>=6 ? 'r6' : 'r5'; }
+function dsRate(r){ return r==null ? '–' : (Math.round(r*10)/10).toLocaleString('tr-TR',{minimumFractionDigits:1, maximumFractionDigits:1}); }
+function dsInitials(n){ return (n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toLocaleUpperCase('tr-TR')).join(''); }
+function dsAvatar(d, cls){ return d.photo ? `<img class="ds-av ${cls||''}" src="${esc(d.photo)}" alt="" onerror="this.outerHTML='<span class=&quot;ds-av ${cls||''}&quot;>${esc(dsInitials(d.name))}</span>'">` : `<span class="ds-av ${cls||''}">${esc(dsInitials(d.name))}</span>`; }
+function dsAge(d){ return d.birthYear ? (new Date().getFullYear() - d.birthYear) : null; }
+function dsStatusLbl(k){ const s = DS_STATUS.find(x=>x.k===k); return s ? s.l : 'İzleniyor'; }
+function dsSpark(d){
+  const o = (d.obs||[]).filter(x=>x.rating).slice().sort((a,b)=>a.date<b.date?-1:1).slice(-8);
+  if(o.length<2) return '';
+  const W=72, H=24, xs=(i)=> 2 + i*(W-4)/(o.length-1), ys=(r)=> H-2 - (r-1)/9*(H-4);
+  return `<svg class="ds-spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${o.map((x,i)=>xs(i).toFixed(1)+','+ys(x.rating).toFixed(1)).join(' ')}"/><circle cx="${xs(o.length-1).toFixed(1)}" cy="${ys(o[o.length-1].rating).toFixed(1)}" r="2.6"/></svg>`;
+}
+
+// ---------- liste sayfası ----------
+async function renderDossierPage(content){
+  state.dsTab = state.dsTab || 'list';
+  content.innerHTML = `<div class="ds-tabs subtabs"><button data-dstab="list" class="${state.dsTab==='list'?'active':''}">Takip dosyam</button><button data-dstab="stats" class="${state.dsTab==='stats'?'active':''}">Oyuncu istatistikleri</button></div><div id="dsBody"></div>`;
+  content.querySelectorAll('[data-dstab]').forEach(b=> b.onclick = ()=>{ state.dsTab = b.getAttribute('data-dstab'); renderDossierPage(content); });
+  const body = content.querySelector('#dsBody');
+  if(state.dsTab==='stats'){ return renderMyPlayersPage(body); }
+  const list = await dsLoad();
+  const f = state.dsFilter || 'all', q = (state.dsQuery||'').toLocaleLowerCase('tr-TR'), sort = state.dsSort || 'recent';
+  const monthKey = dsToday().slice(0,7);
+  const obsMonth = list.reduce((s,d)=> s + (d.obs||[]).filter(x=>(x.date||'').slice(0,7)===monthKey).length, 0);
+  const cnt = (k)=> list.filter(d=>d.status===k).length;
+  let rows = list.filter(d=> (f==='all' || d.status===f) && (!q || (d.name+' '+(d.team||'')+' '+(d.pos||'')).toLocaleLowerCase('tr-TR').includes(q)));
+  rows.sort((a,b)=>{
+    if(sort==='rating') return (dsAvg(b,5)||0) - (dsAvg(a,5)||0);
+    if(sort==='potential') return (b.potential||0) - (a.potential||0);
+    return (dsLast(b)||b.createdAt||'') > (dsLast(a)||a.createdAt||'') ? 1 : -1;
+  });
+  const due = list.filter(d=> d.next && d.next.date && d.next.date <= dsToday() && d.status!=='elendi');
+  body.innerHTML = `
+    <section class="ds-hero">
+      <div class="ds-hero-top"><div><div class="ds-hero-k">Takip ettiğin oyuncular</div><div class="ds-hero-n">${list.length}</div></div>
+        <button class="ds-add" id="dsAddBtn">${ICONS.plus||'+'}<span>Oyuncu ekle</span></button></div>
+      <div class="ds-hero-stats">
+        <div><b>${cnt('kisa')}</b><span>Kısa liste</span></div>
+        <div><b>${cnt('oneri')}</b><span>Öneriliyor</span></div>
+        <div><b>${obsMonth}</b><span>Bu ay gözlem</span></div>
+      </div>
+    </section>
+    ${due.length ? `<section class="ds-due"><div class="ds-due-t">Sırada bekleyenler</div>${due.slice(0,4).map(d=>`<button class="ds-due-row" data-open="${d.id}">${dsAvatar(d,'sm')}<span><b>${esc(d.name)}</b><small>${esc(d.next.text||'Tekrar izle')}, ${dsFmtDate(d.next.date)}</small></span></button>`).join('')}</section>` : ''}
+    <div class="ds-tools">
+      <div class="ds-search">${ICONS.discover}<input id="dsQ" type="search" placeholder="Oyuncu, takım ya da mevki ara" value="${esc(state.dsQuery||'')}" autocomplete="off"></div>
+      <select id="dsSort" aria-label="Sırala"><option value="recent" ${sort==='recent'?'selected':''}>Son gözlem</option><option value="rating" ${sort==='rating'?'selected':''}>Ortalama puan</option><option value="potential" ${sort==='potential'?'selected':''}>Potansiyel</option></select>
+    </div>
+    <div class="mfilter ds-filter"><button data-f="all" class="${f==='all'?'active':''}">Tümü ${list.length}</button>${DS_STATUS.map(s=>`<button data-f="${s.k}" class="${f===s.k?'active':''}"><i class="ds-dot st-${s.k}"></i>${s.l} ${cnt(s.k)}</button>`).join('')}</div>
+    <div class="ds-list">${rows.length ? rows.map(d=>{
+      const avg = dsAvg(d,5), age = dsAge(d), last = dsLast(d);
+      return `<button class="ds-card" data-open="${d.id}">
+        ${dsAvatar(d)}
+        <span class="ds-card-main"><span class="ds-card-name">${esc(d.name)}</span>
+          <span class="ds-card-sub">${[d.pos ? esc(d.pos) : '', d.team ? esc(d.team) : '', age ? age+' yaş' : ''].filter(Boolean).join(', ')}</span>
+          <span class="ds-card-meta"><span class="ds-st st-${d.status||'izle'}">${dsStatusLbl(d.status)}</span><span>${(d.obs||[]).length} gözlem, ${dsAgo(last)}</span></span></span>
+        <span class="ds-card-r">${dsSpark(d)}<span class="ds-rate ${dsRateCls(avg)}">${dsRate(avg)}</span></span>
+      </button>`; }).join('') : `<div class="card empty"><div class="display">${list.length ? 'Eşleşen oyuncu yok' : 'Takip dosyan boş'}</div><p>${list.length ? 'Filtreyi ya da aramayı değiştir.' : 'İzlediğin bir oyuncuyu ekle; her maçtan sonra puan ve not gir, gelişimini burada gör.'}</p></div>`}</div>`;
+  body.querySelector('#dsAddBtn').onclick = ()=> openDossierForm(null, ()=> renderDossierPage(content));
+  body.querySelectorAll('[data-open]').forEach(b=> b.onclick = ()=> openDossier(b.getAttribute('data-open'), ()=> renderDossierPage(content)));
+  body.querySelectorAll('[data-f]').forEach(b=> b.onclick = ()=>{ state.dsFilter = b.getAttribute('data-f'); renderDossierPage(content); });
+  body.querySelector('#dsSort').onchange = (e)=>{ state.dsSort = e.target.value; renderDossierPage(content); };
+  const qi = body.querySelector('#dsQ'); let qt;
+  qi.oninput = ()=>{ clearTimeout(qt); qt = setTimeout(()=>{ state.dsQuery = qi.value; renderDossierPage(content).then(()=>{ const n = content.querySelector('#dsQ'); if(n){ n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }); }, 250); };
+}
+
+// ---------- ekle / düzenle formu ----------
+async function openDossierForm(id, onDone, prefill){
+  const list = await dsLoad();
+  const d = id ? list.find(x=>x.id===id) : Object.assign({status:'izle'}, prefill||{});
+  const ov = document.createElement('div'); ov.className = 'modal-overlay';
+  const fp = !id && !prefill ? state.followedPlayers.filter(p=> !list.some(x=>x.apiId===p.id)) : [];
+  ov.innerHTML = `<div class="modal ds-form" role="dialog" aria-label="${id?'Oyuncuyu düzenle':'Oyuncu ekle'}">
+    <div class="ds-sheet-h"><b>${id?'Oyuncuyu düzenle':'Oyuncu ekle'}</b><button class="ds-x" data-close aria-label="Kapat">×</button></div>
+    ${fp.length ? `<div class="ds-lbl">Takip ettiklerinden seç</div><div class="ds-pick">${fp.slice(0,12).map(p=>`<button data-fp="${p.id}">${p.photo?`<img src="${esc(p.photo)}" alt="">`:''}${esc(p.name)}</button>`).join('')}</div><div class="ds-or">ya da elle yaz</div>` : ''}
+    <label class="ds-lbl" for="dfName">Ad soyad</label><input id="dfName" class="ds-in" value="${esc(d.name||'')}" placeholder="Örn. Arda Yılmaz" autocomplete="off">
+    <div class="ds-2"><div><label class="ds-lbl" for="dfTeam">Takım</label><input id="dfTeam" class="ds-in" value="${esc(d.team||'')}" placeholder="Örn. Bursaspor U19"></div>
+      <div><label class="ds-lbl" for="dfBy">Doğum yılı</label><input id="dfBy" class="ds-in" inputmode="numeric" value="${d.birthYear||''}" placeholder="2007"></div></div>
+    <div class="ds-lbl">Mevki</div><div class="ds-chips" id="dfPos">${DS_POS.map(p=>`<button data-v="${p}" class="${d.pos===p?'on':''}" title="${DS_POS_LONG[p]}">${p}</button>`).join('')}</div>
+    <div class="ds-lbl">Kullandığı ayak</div><div class="ds-seg" id="dfFoot">${['Sağ','Sol','İki ayak'].map(x=>`<button data-v="${x}" class="${d.foot===x?'on':''}">${x}</button>`).join('')}</div>
+    <div class="ds-lbl">Durum</div><div class="ds-seg" id="dfSt">${DS_STATUS.map(s=>`<button data-v="${s.k}" class="${(d.status||'izle')===s.k?'on':''}">${s.l}</button>`).join('')}</div>
+    <p class="ds-err" id="dfErr" role="alert"></p>
+    <button class="ds-primary" id="dfSave">${id?'Kaydet':'Dosyayı oluştur'}</button>
+  </div>`;
+  document.body.appendChild(ov);
+  const pick = (sel)=>{ const b = ov.querySelector(sel+' .on'); return b ? b.getAttribute('data-v') : null; };
+  ['#dfPos','#dfFoot','#dfSt'].forEach(sel=> ov.querySelectorAll(sel+' button').forEach(b=> b.onclick = ()=>{ const was = b.classList.contains('on'); ov.querySelectorAll(sel+' button').forEach(x=>x.classList.remove('on')); if(!was || sel==='#dfSt') b.classList.add('on'); }));
+  let apiPick = null;
+  ov.querySelectorAll('[data-fp]').forEach(b=> b.onclick = ()=>{ const p = state.followedPlayers.find(x=>String(x.id)===b.getAttribute('data-fp')); if(!p) return; apiPick = p; ov.querySelector('#dfName').value = p.name; ov.querySelector('#dfTeam').value = (p.team&&p.team.name)||''; ov.querySelectorAll('[data-fp]').forEach(x=>x.classList.toggle('on', x===b)); });
+  const close = ()=> ov.remove();
+  ov.addEventListener('click', e=>{ if(e.target===ov || e.target.closest('[data-close]')) close(); });
+  ov.querySelector('#dfSave').onclick = async ()=>{
+    const name = ov.querySelector('#dfName').value.trim(), err = ov.querySelector('#dfErr');
+    if(!name){ err.textContent = 'Oyuncunun adını yaz.'; ov.querySelector('#dfName').focus(); return; }
+    const by = parseInt(ov.querySelector('#dfBy').value, 10);
+    if(ov.querySelector('#dfBy').value && !(by>1950 && by<=new Date().getFullYear())){ err.textContent = 'Doğum yılını 4 haneli yaz, örneğin 2006.'; return; }
+    const obj = id ? d : {id:dsNewId(), obs:[], strengths:[], weaknesses:[], createdAt:dsToday(), current:null, potential:null};
+    Object.assign(obj, {name, team:ov.querySelector('#dfTeam').value.trim(), birthYear: by||null, pos:pick('#dfPos'), foot:pick('#dfFoot'), status:pick('#dfSt')||'izle', updatedAt:new Date().toISOString()});
+    if(apiPick){ obj.apiId = apiPick.id; obj.photo = apiPick.photo || null; }
+    if(prefill && !id){ obj.apiId = prefill.apiId; obj.photo = prefill.photo || null; }
+    if(!id) list.unshift(obj);
+    await dsSave(); close(); onDone && onDone(obj);
+    if(!id) openDossier(obj.id, onDone);
+  };
+  setTimeout(()=>{ const n = ov.querySelector('#dfName'); if(n && !n.value) n.focus(); }, 60);
+}
+
+// ---------- dosya detayı ----------
+async function openDossier(id, onChange){
+  const list = await dsLoad();
+  const d = list.find(x=>x.id===id); if(!d) return;
+  const ov = document.createElement('div'); ov.className = 'modal-overlay ds-ov';
+  ov.innerHTML = '<div class="modal ds-sheet" role="dialog"></div>';
+  document.body.appendChild(ov);
+  const sheet = ov.querySelector('.ds-sheet');
+  let obsDraft = {rating:null, date:dsToday()};
+  const save = async ()=>{ d.updatedAt = new Date().toISOString(); await dsSave(); onChange && onChange(); };
+  function chart(){
+    const o = (d.obs||[]).filter(x=>x.rating).slice().sort((a,b)=>a.date<b.date?-1:1).slice(-10);
+    if(!o.length) return '<div class="ds-chart-empty">İlk gözlemini ekleyince puan gelişimi burada çizilecek.</div>';
+    const W=320, H=120, L=4, R=4, T=10, B=20, bw=(W-L-R)/Math.max(o.length,5), inner=Math.min(22, bw-8);
+    const Y = (r)=> T + (1 - r/10)*(H-T-B); const avg = o.reduce((s,x)=>s+x.rating,0)/o.length;
+    return `<svg class="ds-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Son ${o.length} gözlemin puanları, ortalama ${dsRate(avg)}">
+      <line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" class="ds-ch-base"/>
+      ${o.map((x,i)=>{ const cx = L + bw*i + bw/2, y = Y(x.rating), h = H-B-y; return `<g><title>${dsFmtDate(x.date)}${x.ctx?', '+esc(x.ctx):''}: ${dsRate(x.rating)}</title><path class="ds-ch-bar ${dsRateCls(x.rating)}" d="M${(cx-inner/2).toFixed(1)} ${H-B}V${(y+4).toFixed(1)}q0 -4 4 -4h${(inner-8).toFixed(1)}q4 0 4 4V${H-B}Z"/><text x="${cx.toFixed(1)}" y="${(y-3).toFixed(1)}" class="ds-ch-v" text-anchor="middle">${dsRate(x.rating)}</text><text x="${cx.toFixed(1)}" y="${H-6}" class="ds-ch-x" text-anchor="middle">${dsFmtDate(x.date)}</text></g>`; }).join('')}
+      <line x1="${L}" x2="${W-R}" y1="${Y(avg).toFixed(1)}" y2="${Y(avg).toFixed(1)}" class="ds-ch-avg"/>
+    </svg>`;
+  }
+  function traitChips(kind){
+    const sel = d[kind]||[];
+    const extra = sel.filter(t=>!DS_TRAITS.includes(t));
+    return `<div class="ds-chips ds-traits ${kind}">${DS_TRAITS.concat(extra).map(t=>`<button data-trait="${kind}" data-v="${esc(t)}" class="${sel.includes(t)?'on':''}">${esc(t)}</button>`).join('')}<button data-addtrait="${kind}" class="ds-chip-add">+ Ekle</button></div>`;
+  }
+  function draw(){
+    const avg = dsAvg(d), avg5 = dsAvg(d,5), age = dsAge(d), obs = (d.obs||[]).slice().sort((a,b)=>a.date<b.date?1:-1);
+    sheet.innerHTML = `
+      <div class="ds-sheet-h"><button class="ds-x" data-close aria-label="Kapat">${ICONS.back||'‹'}</button><span></span><button class="ds-ghost" data-edit>Düzenle</button></div>
+      <section class="ds-top">
+        ${dsAvatar(d,'lg')}
+        <div class="ds-top-main"><h2>${esc(d.name)}</h2>
+          <div class="ds-top-sub">${[d.pos ? (DS_POS_LONG[d.pos]||d.pos) : '', d.team, age ? age+' yaş' : '', d.foot ? d.foot+(d.foot==='İki ayak'?'':' ayak') : ''].filter(Boolean).map(esc).join(', ') || 'Bilgileri eklemek için Düzenle’ye dokun'}</div></div>
+        <div class="ds-top-rate"><span class="ds-rate lg ${dsRateCls(avg5)}">${dsRate(avg5)}</span><small>son 5 maç</small></div>
+      </section>
+      <div class="ds-seg ds-status" role="radiogroup" aria-label="Durum">${DS_STATUS.map(s=>`<button role="radio" aria-checked="${d.status===s.k}" data-status="${s.k}" class="${d.status===s.k?'on':''} st-${s.k}">${s.l}</button>`).join('')}</div>
+
+      <section class="ds-block"><div class="ds-block-h"><b>Puan gelişimi</b><span>${(d.obs||[]).length} gözlem${avg!=null?', genel ortalama '+dsRate(avg):''}</span></div>${chart()}</section>
+
+      <section class="ds-block"><div class="ds-block-h"><b>Seviye</b><span>1 ile 10 arası</span></div>
+        ${[['current','Şu anki seviye'],['potential','Potansiyel']].map(([k,l])=>`<div class="ds-lvl"><span>${l}</span><div class="ds-lvl-row">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-lvl="${k}" data-v="${n}" class="${(d[k]||0)>=n?'on':''} ${k}" aria-label="${l} ${n}"></button>`).join('')}</div><b>${d[k]||'–'}</b></div>`).join('')}
+      </section>
+
+      <section class="ds-block"><div class="ds-block-h"><b>Sıradaki adım</b><span>hatırlatma</span></div>
+        <div class="ds-next"><input id="dsNextT" class="ds-in" placeholder="Örn. Derbide tekrar izle" value="${esc((d.next&&d.next.text)||'')}"><input id="dsNextD" class="ds-in" type="date" value="${esc((d.next&&d.next.date)||'')}" aria-label="Tarih"></div>
+      </section>
+
+      <section class="ds-block"><div class="ds-block-h"><b>Güçlü yönler</b></div>${traitChips('strengths')}
+        <div class="ds-block-h" style="margin-top:14px"><b>Gelişmesi gerekenler</b></div>${traitChips('weaknesses')}</section>
+
+      <section class="ds-block"><div class="ds-block-h"><b>Genel değerlendirme</b><span id="dsSumSt"></span></div>
+        <textarea id="dsSum" class="ds-in ds-ta" rows="4" placeholder="Oyun tarzı, rol önerisi, karakter, transfer görüşün…">${esc(d.summary||'')}</textarea></section>
+
+      <section class="ds-block ds-obs-add"><div class="ds-block-h"><b>Gözlem ekle</b></div>
+        <div class="ds-2"><div><label class="ds-lbl" for="doDate">Tarih</label><input id="doDate" type="date" class="ds-in" value="${obsDraft.date}"></div>
+          <div><label class="ds-lbl" for="doMin">Süre (dk)</label><input id="doMin" class="ds-in" inputmode="numeric" placeholder="90" value="${obsDraft.min||''}"></div></div>
+        <label class="ds-lbl" for="doCtx">Maç ya da ortam</label><input id="doCtx" class="ds-in" placeholder="Örn. Bursaspor U19 - Bursa Nilüfer, deplasman" value="${esc(obsDraft.ctx||'')}">
+        <div class="ds-lbl">Maç puanı</div>
+        <div class="ds-rpick">${[4,5,5.5,6,6.5,7,7.5,8,8.5,9,10].map(n=>`<button data-r="${n}" class="${dsRateCls(n)} ${obsDraft.rating===n?'on':''}">${dsRate(n)}</button>`).join('')}</div>
+        <label class="ds-lbl" for="doNote">Notların</label><textarea id="doNote" class="ds-in ds-ta" rows="3" placeholder="Neyi iyi yaptı, nerede zorlandı, dikkat çeken anlar…">${esc(obsDraft.note||'')}</textarea>
+        <p class="ds-err" id="doErr" role="alert"></p>
+        <button class="ds-primary" id="doSave">Gözlemi kaydet</button>
+      </section>
+
+      <section class="ds-block"><div class="ds-block-h"><b>Gözlem geçmişi</b><span>${obs.length}</span></div>
+        ${obs.length ? `<ol class="ds-tl">${obs.map(o=>`<li><span class="ds-rate ${dsRateCls(o.rating)}">${dsRate(o.rating)}</span><div><div class="ds-tl-h"><b>${esc(o.ctx||'Gözlem')}</b><button class="ds-del" data-delobs="${o.id}" aria-label="Gözlemi sil">×</button></div><small>${dsFmtDate(o.date, true)}${o.min?', '+o.min+' dk':''}</small>${o.note?`<p>${esc(o.note).replace(/\n/g,'<br>')}</p>`:''}</div></li>`).join('')}</ol>` : '<div class="ds-chart-empty">Henüz gözlem yok.</div>'}
+      </section>
+      <button class="ds-danger" data-deldossier>Dosyayı sil</button>`;
+  }
+  draw();
+  const keepDraft = ()=>{ const g=(s)=>sheet.querySelector(s); if(!g('#doDate')) return; obsDraft.date = g('#doDate').value || dsToday(); obsDraft.min = g('#doMin').value; obsDraft.ctx = g('#doCtx').value; obsDraft.note = g('#doNote').value; };
+  const redraw = ()=>{ keepDraft(); const st = sheet.scrollTop; draw(); sheet.scrollTop = st; };
+  let sumT;
+  sheet.addEventListener('input', e=>{
+    if(e.target.id==='dsSum'){ clearTimeout(sumT); const lbl = sheet.querySelector('#dsSumSt'); lbl.textContent = 'yazılıyor'; sumT = setTimeout(async()=>{ d.summary = e.target.value; await save(); lbl.textContent = 'kaydedildi'; }, 600); }
+  });
+  sheet.addEventListener('change', async e=>{
+    if(e.target.id==='dsNextT' || e.target.id==='dsNextD'){ d.next = {text: sheet.querySelector('#dsNextT').value.trim(), date: sheet.querySelector('#dsNextD').value}; if(!d.next.text && !d.next.date) d.next = null; await save(); showToast('Hatırlatma kaydedildi'); }
+  });
+  ov.addEventListener('click', async e=>{
+    const t = e.target.closest('button'); if(e.target===ov){ ov.remove(); return; } if(!t) return;
+    if(t.hasAttribute('data-close')){ ov.remove(); return; }
+    if(t.hasAttribute('data-edit')){ ov.remove(); openDossierForm(d.id, ()=>{ onChange&&onChange(); openDossier(d.id, onChange); }); return; }
+    if(t.dataset.status){ d.status = t.dataset.status; await save(); redraw(); return; }
+    if(t.dataset.lvl){ const k = t.dataset.lvl, v = +t.dataset.v; d[k] = d[k]===v ? null : v; await save(); redraw(); return; }
+    if(t.dataset.trait){ const k = t.dataset.trait, v = t.dataset.v; d[k] = d[k]||[]; const i = d[k].indexOf(v); if(i>=0) d[k].splice(i,1); else d[k].push(v); await save(); redraw(); return; }
+    if(t.dataset.addtrait){ const v = (prompt('Yeni özellik') || '').trim(); if(v){ const k = t.dataset.addtrait; d[k] = d[k]||[]; if(!d[k].includes(v)) d[k].push(v); await save(); redraw(); } return; }
+    if(t.dataset.r){ keepDraft(); obsDraft.rating = obsDraft.rating===+t.dataset.r ? null : +t.dataset.r; redraw(); return; }
+    if(t.id==='doSave'){
+      keepDraft(); const err = sheet.querySelector('#doErr');
+      if(!obsDraft.rating && !(obsDraft.note||'').trim()){ err.textContent = 'Bir puan seç ya da not yaz.'; return; }
+      const mn = parseInt(obsDraft.min,10);
+      d.obs = d.obs||[]; d.obs.push({id:dsNewId(), date:obsDraft.date||dsToday(), ctx:(obsDraft.ctx||'').trim(), min: mn>0 && mn<=130 ? mn : null, rating:obsDraft.rating, note:(obsDraft.note||'').trim()});
+      obsDraft = {rating:null, date:dsToday()}; await save(); redraw(); showToast('Gözlem kaydedildi'); return;
+    }
+    if(t.dataset.delobs){ const snap = (d.obs||[]).slice(); d.obs = d.obs.filter(o=>o.id!==t.dataset.delobs); await save(); redraw(); showToast('Gözlem silindi', 'Geri al', async ()=>{ d.obs = snap; await save(); redraw(); }); return; }
+    if(t.hasAttribute('data-deldossier')){ const idx = __ds.indexOf(d); if(idx<0) return; __ds.splice(idx,1); await dsSave(); ov.remove(); onChange && onChange(); showToast(d.name+' dosyası silindi', 'Geri al', async ()=>{ __ds.splice(idx,0,d); await dsSave(); onChange && onChange(); }); return; }
+  });
+  document.addEventListener('keydown', function esck(e){ if(e.key==='Escape' && document.body.contains(ov)){ ov.remove(); document.removeEventListener('keydown', esck); } });
+}
+// oyuncu sayfasından dosya aç/oluştur
+async function openDossierForPlayer(pl, teamInfo){
+  const list = await dsLoad();
+  const ex = list.find(x=>x.apiId===pl.id);
+  if(ex){ openDossier(ex.id); return; }
+  let by = null; try{ if(pl.birth && pl.birth.date) by = parseInt(pl.birth.date.slice(0,4),10); }catch(e){}
+  const d = {id:dsNewId(), apiId:pl.id, name:pl.name, photo:pl.photo||null, team:(teamInfo&&teamInfo.name)||'', birthYear:by, status:'izle', obs:[], strengths:[], weaknesses:[], createdAt:dsToday()};
+  list.unshift(d); await dsSave(); showToast(pl.name+' takip dosyana eklendi'); openDossier(d.id);
+}
 
 function render(){
   if(state.view==='setup'){ renderSetup(); return; }
@@ -8663,7 +9135,8 @@ function render(){
   if(state.view==='matches') renderMatchesHome(content);
   else if(state.view==='discover') renderDiscover(content);
   else if(state.view==='myteams') renderMyTeams(content);
-  else if(state.view==='myplayers') renderMyPlayersPage(content);
+  else if(state.view==='myplayers'){ state.dsTab = 'stats'; renderDossierPage(content); }
+  else if(state.view==='takip') renderDossierPage(content);
   else if(state.view==='team') renderTeamDetail(content);
   else if(state.view==='standings') renderStandings(content);
   else if(state.view==='notes') renderNotesReview(content);
@@ -8674,18 +9147,18 @@ function renderHome(content, opts){ return renderMatchesHome(content, opts); }
 function renderHeader(){
   const v = state.view;
   const title = v==='team' && state.currentTeam ? state.currentTeam.name : (NAV_LABEL[v] || 'Scout');
-  const navKeys = ['matches','discover','myteams','myplayers','standings','notes','sozluk'];
+  const navKeys = ['matches','discover','myteams','takip','standings','notes','sozluk'];
   return `<header class="appbar"><div class="ab-row">
-    <button class="ab-logo" data-go="matches" aria-label="Maçlar"><span class="lg">⚽</span><span>Scout</span></button>
+    <button class="ab-logo" data-go="matches" aria-label="Maçlar"><span class="lg">${ICONS.matches}</span><span class="ab-name">Scout</span></button>
     <div class="ab-title">${v==='matches' ? '' : esc(title)}</div>
     <nav class="ab-nav">${navKeys.map(k=>`<button data-go="${k}" class="${(v===k || (v==='team' && k==='myteams')) ? 'active' : ''}">${NAV_LABEL[k]}</button>`).join('')}</nav>
-    <div class="ab-acts"><button data-go="discover" aria-label="Ara">${ICONS.discover}</button><button id="settingsBtn" aria-label="Ayarlar">${ICONS.settings}</button></div>
+    <div class="ab-acts"><button data-go="discover" aria-label="Ara">${ICONS.discover}</button><button data-go="sozluk" aria-label="Sözlük" class="${v==='sozluk'?'on':''}">${ICONS.sozluk}</button><button id="settingsBtn" aria-label="Ayarlar">${ICONS.settings}</button></div>
   </div></header>`;
 }
 function renderNav(){
-  const items = ['matches','myteams','myplayers','standings','notes','sozluk'];
-  const cur = state.view==='team' ? 'myteams' : state.view;
-  const lbl = {matches:'Maçlar', myteams:'Takımlar', myplayers:'Oyuncular', standings:'Ligler', notes:'Notlar', sozluk:'Sözlük'};
+  const items = ['matches','myteams','takip','standings','notes'];
+  const cur = state.view==='team' ? 'myteams' : state.view==='myplayers' ? 'takip' : state.view;
+  const lbl = {matches:'Maçlar', myteams:'Takımlar', takip:'Takip', standings:'Ligler', notes:'Notlar'};
   return '<nav class="bnav">'+items.map(k=>`<button data-go="${k}" class="${cur===k?'active':''}">${ICONS[k]}<span>${lbl[k]}</span></button>`).join('')+'</nav>';
 }
 function renderSideNav(){ return ''; }

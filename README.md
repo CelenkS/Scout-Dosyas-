@@ -37,6 +37,21 @@ oyuncu ve **teknik direktör**'de aynı anda aranıp sonuçlar gruplar halinde
 gösteriliyor. Teknik direktör arama sonucuna tıklayınca kariyer geçmişi ve
 kupaları gösteren bir detay kartı açılıyor.
 
+## Takip dosyası ve yeni tasarım (Aralık 2026)
+
+Alt menü artık beş sekme: Maçlar, Takımlar, **Takip**, Ligler, Notlar. Sözlük sağ üstteki kitap
+düğmesinde, oyuncu istatistikleri Takip sekmesinin ikinci alt sekmesinde.
+
+**Takip dosyası**, izlediğin her oyuncu için ayrıntılı bir scout defteri:
+durum (İzleniyor / Kısa liste / Öneriliyor / Elendi), maç maç gözlem (tarih, maç, süre, 1–10 puan, not),
+puan gelişimi grafiği, şu anki seviye ve potansiyel, güçlü yönler ve gelişmesi gerekenler,
+genel değerlendirme ve tarihli hatırlatma ("derbide tekrar izle"). API'de olmayan amatör ve altyapı
+oyuncuları da elle eklenebilir; oyuncu sayfasındaki "Takip dosyası" düğmesi API oyuncusunu doğrudan ekler.
+Veriler `dossiers` anahtarında tutulur ve hesapla giriş yapıldıysa cihazlar arası senkronlanır.
+
+Görünüm Spor Defteri ile aynı aileye geçti: Outfit yazı tipi, sakin yüzeyler, hap biçimli gün şeridi
+ve yüzen alt menü.
+
 - Canlı adres: GitHub Pages (Settings → Pages → main / root)
 - Telefona kurulum: adresi Safari'de aç → Paylaş → **Ana Ekrana Ekle**
 - API anahtarı koda gömülü değildir; uygulamada Ayarlar'dan girilir (giriş yapınca buluttan gelir).

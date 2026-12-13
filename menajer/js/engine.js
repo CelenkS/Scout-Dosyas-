@@ -214,7 +214,8 @@ MP.kickoff = function (side) {
 };
 MP.giveBall = function (p, hold) {
   const prev = this.poss;
-  this.ball.owner = p; this.ball.flight = null; this.ball.x = p.x; this.ball.y = p.y; this.ball.z = 0;
+  this.ball.owner = p; this.ball.flight = null; this.ball.vx = 0; this.ball.vy = 0; this.ball.z = 0; p.hurry = false; p.duel = null;
+  if (hyp(this.ball.x - p.x, this.ball.y - p.y) > 2.5) { this.ball.x = p.x; this.ball.y = p.y; }
   if (prev !== p.side) { this.onTurnover(p.side); }
   this.poss = p.side; this.lastTouch = p; p.s.touches++;
   p.hold = hold != null ? hold : this.holdTime(p);
@@ -253,7 +254,7 @@ MP.step = function (dt) {
   }
   this.teams[this.poss].st.poss += dt;
   this.teams.forEach(t => t.on.forEach(p => { if (!p.out) p.mins += dt / 60; }));
-  if (this.wait > 0) { this.wait -= dt; this.moveAll(dt, true); if (this.wait <= 0 && this.restart) this.doRestart(); return; }
+  if (this.wait > 0) { this.wait -= dt; this.waitStep(dt); this.moveAll(dt, true); if (this.wait <= 0 && this.restart) this.doRestart(); return; }
   this.targets();
   this.moveAll(dt);
   this.fatigue(dt);
@@ -261,7 +262,7 @@ MP.step = function (dt) {
   const b = this.ball;
   if (b.flight) { this.flightStep(dt); return; }
   if (b.owner) { this.ownerStep(dt); return; }
-  this.looseStep();
+  this.looseStep(dt);
 };
 MP.scoreTxt = function () { return this.teams[0].short + ' ' + this.teams[0].st.goals + '–' + this.teams[1].st.goals + ' ' + this.teams[1].short; };
 MP.resumeSecondHalf = function () { if (this.state !== 'ht') return; this.half = 2; this.t = 45 * 60; this.teams.forEach(t => t.on.forEach(p => { if (!p.out) p.cond = Math.min(100, p.cond + 6); })); this.kickoff(1); this.say('İkinci yarı başladı.', 'whistle'); };
@@ -279,7 +280,7 @@ MP.shootout = function () {
   this.say('Penaltı atışları: ' + seq.map(k => (k.ok ? '✓ ' : '✗ ') + k.sn).join(', '), 'big');
   this.emit({ type:'pens', pens: this.pens });
 };
-MP.runToEnd = function () { let guard = 0; while (this.state !== 'ft' && guard++ < 60000) { if (this.state === 'ht') this.resumeSecondHalf(); if (this.state === 'etb') this.resumeExtraTime(); this.step(0.5); } return this; };
+MP.runToEnd = function () { let guard = 0; while (this.state !== 'ft' && guard++ < 200000) { if (this.state === "ht") this.resumeSecondHalf(); if (this.state === "etb") this.resumeExtraTime(); this.step(0.1); } return this; };
 
 // ---------------- konumlanma ----------------
 MP.offLine = function (defSide) { // savunan takımın son ikinci oyuncusunun x'i (savunan takım bakışında)
@@ -356,6 +357,7 @@ MP.targets = function () {
       const [ax, ay] = this.fp(side, x, clamp(y, 1.5, 66.5)); p.tx = ax; p.ty = ay;
     }
   }
+  this.duelDef();
 };
 MP.pressers = function (side) {
   const tac = this.teams[side].tactic, b = this.ball;
@@ -383,12 +385,21 @@ MP.moveAll = function (dt, slow) {
   for (const t of this.teams) for (const p of t.on) {
     if (p.out) continue;
     const dx = p.tx - p.x, dy = p.ty - p.y, d = hyp(dx, dy); if (d < 0.05) continue;
-    let v = (5.0 + this.eff(p, 'pac') * 0.15) * (slow ? 0.5 : 1);
+    let v = (5.0 + this.eff(p, 'pac') * 0.15) * (slow && !p.hurry ? 0.5 : 1);
     if (d < 4) v *= 0.55 + d * 0.11;
+    if (p === this.ball.owner) v *= p.duel ? 1.0 : p.carry ? 0.88 : 0.4;
+    if ((p.stunUntil || 0) > this.t) v *= 0.15;
     const s = Math.min(d, v * dt); p.x += dx / d * s; p.y += dy / d * s;
+    if (s > 0.004) { p.fx = dx / d; p.fy = dy / d; }
     p.sprint = v > 6 && d > 4;
   }
-  if (this.ball.owner) { this.ball.x = this.ball.owner.x; this.ball.y = this.ball.owner.y; }
+  const o = this.ball.owner;
+  if (o) { // top ayağın önünde: sürerken dokunuşlarla ileri itilir
+    let fx = o.fx, fy = o.fy; if (fx == null) { fx = this.dir(o.side); fy = 0; }
+    const moving = hyp(o.tx - o.x, o.ty - o.y) > 0.3;
+    const touch = moving ? 0.5 + 0.8 * ((this.t * 1.6 + o.num * 0.13) % 1) : 0.45;
+    this.ball.x = o.x + fx * touch; this.ball.y = o.y + fy * touch; this.ball.z = 0;
+  }
 };
 MP.fatigue = function (dt) {
   for (const t of this.teams) { const inten = [0.85, 1, 1.4][t.tactic.pressing] * (t.tactic.counterPress ? 1.1 : 1) * [0.95, 1, 1.08][t.tactic.engagement] * ([0.92, 1, 1.08][t.tactic.tempo]);
@@ -399,11 +410,45 @@ MP.fatigue = function (dt) {
 
 // ---------------- topa sahip oyuncu ----------------
 MP.carryTarget = function (p) {
-  if (!p.carry) { p.tx = p.x; p.ty = p.y; return; }
+  if (p.duel) return this.duelMove(p);
+  if (!p.carry) {
+    if (p.slot === 'GK') { p.tx = p.x; p.ty = p.y; return; }
+    const o = this.nearestOpp(p, 3.5);
+    if (o) { const dx = p.x - o.x, dy = p.y - o.y, dl = hyp(dx, dy) || 1; p.tx = p.x + dx / dl * 1.1; p.ty = clamp(p.y + dy / dl * 1.1, 1, 67); return; }
+    const o2 = this.nearestOpp(p, 9); const sy = o2 ? (o2.y > p.y ? -1 : 1) : (Math.sin(this.t * 0.9 + p.num) > 0 ? 1 : -1); p.tx = p.x; p.ty = clamp(p.y + sy * 0.9, 1, 67); return;
+  }
   const [cx, cy] = this.fp(p.side, p.carry[0], p.carry[1]); p.tx = cx; p.ty = cy;
+};
+MP.duelVec = function (p) { const du = p.duel; const f = this.dir(p.side); return [f, 0, 0, du.s]; };
+MP.duelMove = function (p) {
+  const du = p.duel, k = du.t / du.dur, f = this.dir(p.side);
+  if (k < 0.45) { p.tx = du.x0 + f * 0.6; p.ty = clamp(du.y0 + du.s * 1.6, 1, 67); }
+  else if (du.ok) { p.tx = du.x0 + f * 5.5; p.ty = clamp(du.y0 + du.s * 0.6, 1, 67); }
+  else { p.tx = du.x0 + f * 1.2; p.ty = clamp(du.y0 + du.s * 0.8, 1, 67); }
+};
+MP.duelDef = function () {
+  const o = this.ball.owner; if (!o || !o.duel) return; const du = o.duel, d = du.d; if (!d || d.out) return;
+  const k = du.t / du.dur, f = this.dir(o.side);
+  if (k < 0.45) { d.tx = o.x + f * 1.1; d.ty = o.y; } else { d.tx = du.x0 + f * 0.8; d.ty = clamp(du.y0 + du.s * 1.6, 1, 67); }
+};
+MP.fx = function (k, p, extra) { if (!this.detail || !p) return; this.emit(Object.assign({ type:'fx', k, pid: p.id, side: p.side }, extra || null)); };
+MP.resolveDuel = function (p) {
+  const du = p.duel; p.duel = null; const d = du.d, side = p.side, team = this.teams[side];
+  if (!d || d.out) { p.hold = 0.6; return; }
+  if (du.ok) {
+    p.s.drib++; team.st.drib++; d.beatenUntil = this.t + 1.5; d.stunUntil = this.t + 0.9; p.carry = [Math.min(du.cx, du.ax + 4.5), du.cy]; p.hold = 0.9;
+    this.fx('drib', p);
+    if (this.detail && du.ax > 65) this.say(p.sn + ' ' + sfx.acc(d.sn) + ' çalımla geçti!', 'att', side);
+  } else {
+    const tac = this.teams[d.side].tactic; const hard = [0.75, 1, 1.4][tac.tackling] * d.prm.tackle;
+    { const [qax, qay] = this.tp(p.side, p.x, p.y); const ib = qax > 88.5 && Math.abs(qay - CY) < 20.16; if (this.rng() < 0.16 * hard * (ib ? 0.15 : 1)) return this.foul(d, p, hard); }
+    d.s.tck++; this.teams[d.side].st.tackles++; p.s.err++; this.fx('tackle', d);
+    if (this.rng() < 0.65) this.giveBall(d); else this.loose(p.x, p.y, 3);
+  }
 };
 MP.ownerStep = function (dt) {
   const p = this.ball.owner;
+  if (p.duel) { p.duel.t += dt; if (p.duel.t >= p.duel.dur) this.resolveDuel(p); return; }
   // pres ve top kapma
   const tac = this.teams[1 - p.side].tactic;
   for (const d of this.teams[1 - p.side].on) {
@@ -432,11 +477,13 @@ MP.tackle = function (d, p) {
   const win = sig((att - dfn) / 3.2 - 0.2);
   if (this.rng() < win) {
     d.s.tck++; this.teams[d.side].st.tackles++;
+    this.fx('tackle', d);
     if (this.rng() < 0.7) this.giveBall(d); else this.loose(d.x, d.y, 4);
     if (this.detail && this.rng() < 0.25) this.say(d.sn + ' araya girip topu kaptı.', 'def', d.side);
-  } else { d.beatenUntil = this.t + 1.6; p.s.drib++; this.teams[p.side].st.drib++; if (p.hold > 0.5) p.hold = 0.5; }
+  } else { d.beatenUntil = this.t + 1.6; d.stunUntil = this.t + 0.6; p.s.drib++; this.teams[p.side].st.drib++; if (p.hold > 0.5) p.hold = 0.5; this.fx('beat', p); }
 };
 MP.foul = function (d, p, hard) {
+  p.stunUntil = this.t + 1.8; p.fallT = this.t; this.fx('foul', d);
   d.s.fouls++; this.teams[d.side].st.fouls++;
   const [ax, ay] = this.tp(p.side, p.x, p.y);
   let card = null; const cp = 0.09 * hard * (0.5 + this.eff(d, 'agg') / 20) + (ax > 70 ? 0.08 : 0);
@@ -448,7 +495,7 @@ MP.foul = function (d, p, hard) {
   // sakatlık riski
   if (this.rng() < 0.035 * hard) this.injure(p);
   const inBox = ax > 88.5 && Math.abs(ay - CY) < 20.16;
-  if (inBox) { this.setRestart({ type:'pen', side: p.side, at:[94, CY], critical:true }, 2.5); this.say('Penaltı!', 'big', p.side); return; }
+  if (inBox) { this.setRestart({ type:'pen', side: p.side, at:[94, CY], critical:true }, 2.5); this.say('Penaltı!', 'big', p.side); this.emit({ type:'pen', side: p.side }); return; }
   this.setRestart({ type:'fk', side: p.side, at:[ax, ay] }, ax > 68 ? 2 : 1);
 };
 MP.sendOff = function (p) { p.red = true; p.out = true; p.offAt = this.t; this.emit({ type:'sendoff', side:p.side, pid:p.id }); if (this.ball.owner === p) this.ball.owner = null; };
@@ -510,7 +557,7 @@ MP.decide = function (p) {
   const goalD = hyp(L - ax, ay - CY);
   if (goalD < 34 && !isGK) {
     const xg = xgOf(ax, ay) * (press < 1.6 ? 0.6 : press < 3 ? 0.85 : 1);
-    let w = Math.pow(xg, 1.2) * 3.4 * pr.shoot;
+    let w = Math.pow(xg, 1.2) * 2.3 * pr.shoot;
     if (goalD > 18) w *= (this.eff(p, 'lon') / 12) * (tac.approach === 'shootSight' ? 2.2 : tac.approach === 'workBox' ? 0.3 : 1);
     if (tac.approach === 'workBox' && xg < 0.07) w *= 0.4;
     w *= [0.75, 0.85, 1, 1.12, 1.25][tac.mentality] * rhythm;
@@ -522,7 +569,7 @@ MP.decide = function (p) {
   if (wide > 12 && ax > (earlyOk ? 57 : 70) && !isGK) {
     const nBox = this.active(side).filter(q => { if (q === p) return false; const [qx, qy] = this.tp(side, q.x, q.y); return qx > 86 && Math.abs(qy - CY) < 19; }).length;
     if (nBox > 0) {
-      let w = 0.3 * Math.pow(nBox, 0.75) * [0.15, 1, 1.75][tac.crossFreq] * pr.cross * (this.eff(p, 'cro') / 13);
+      let w = 0.24 * Math.pow(nBox, 0.75) * [0.15, 1, 1.75][tac.crossFreq] * pr.cross * (this.eff(p, 'cro') / 13);
       if (tac.crossStyle === 'early' && ax < 86) w *= 1.8;
       if (ax > 92) w *= 1.4;
       if (pr.inside > 0.4) w *= 0.35;
@@ -594,21 +641,16 @@ MP.execute = function (p, c, ax, ay, opps) {
     const d = this.nearestOpp(p, 6); if (!d) { p.carry = [c.cx, c.cy]; p.hold = 1; return; }
     const att = this.eff(p, 'dri') * 0.45 + this.eff(p, 'agi') * 0.2 + this.eff(p, 'acc') * 0.15 + this.eff(p, 'fla') * 0.1 + this.eff(p, 'tec') * 0.1;
     const df = this.eff(d, 'tck') * 0.35 + this.eff(d, 'mar') * 0.15 + this.eff(d, 'pos') * 0.2 + this.eff(d, 'acc') * 0.15 + this.eff(d, 'agi') * 0.15;
-    if (this.rng() < sig((att - df) / 2.6 - (ax > 75 ? 0.75 : 0.45))) {
-      p.s.drib++; team.st.drib++; d.beatenUntil = this.t + 1.5; p.carry = [Math.min(c.cx, ax + 4.5), c.cy]; p.hold = 0.9;
-      if (this.detail && ax > 65) this.say(p.sn + ' ' + sfx.acc(d.sn) + ' çalımla geçti!', 'att', side);
-    } else {
-      const tac = this.teams[d.side].tactic; const hard = [0.75, 1, 1.4][tac.tackling] * d.prm.tackle;
-      { const [qax, qay] = this.tp(p.side, p.x, p.y); const ib = qax > 88.5 && Math.abs(qay - CY) < 20.16; if (this.rng() < 0.16 * hard * (ib ? 0.15 : 1)) return this.foul(d, p, hard); }
-      d.s.tck++; this.teams[d.side].st.tackles++; p.s.err++;
-      if (this.rng() < 0.65) this.giveBall(d); else this.loose(p.x, p.y, 3);
-    }
+    const ok = this.rng() < sig((att - df) / 2.6 - (ax > 75 ? 0.75 : 0.45));
+    const sd = (d.y > p.y ? -1 : 1) * (this.rng() < 0.7 ? 1 : -1);
+    p.duel = { d, t: 0, dur: 0.7 + this.rng() * 0.35, ok, cx: c.cx, cy: c.cy, s: sd, ax, x0: p.x, y0: p.y }; p.hold = 99; p.carry = null;
+    this.fx('duel', p);
     return;
   }
   if (c.k === 'clear') {
     p.s.clr++;
     const [tx, ty] = [clamp(ax + 35 + this.rng() * 25, 40, 100), clamp(ay + (this.rng() - 0.5) * 40, 4, 64)];
-    if (this.rng() < 0.22) { this.setRestart({ type:'throw', side: 1 - side, at:[clamp(105 - tx, 5, 100), ty < CY ? 0 : 68] }, 1.5); return; }
+    if (this.rng() < 0.22) { const [ox, oy] = this.fp(side, clamp(tx * 0.8, 20, 95), ay < CY ? -2 : 70); p.kickT = this.t; this.ball.owner = null; this.lastTouch = p; this.ball.flight = { kind:'fn', side, from:p, x0:p.x, y0:p.y, x1:ox, y1:oy, t:0, dur: Math.max(0.8, hyp(ox - p.x, oy - p.y) / 22), zp: 5, fn: () => this.setRestart({ type:'throw', side: 1 - side, at:[clamp(105 - tx * 0.8, 5, 100), ty < CY ? 0 : 68] }, 1.5) }; return; }
     this.longBall(p, tx, ty, 'clear');
   }
 };
@@ -619,12 +661,14 @@ MP.doPass = function (p, c, ax, ay, opps) {
   const d = hyp(c.rx - ax, c.ry - ay), speed = c.type === 'l' ? 21 : c.type === 't' ? 17 : 15;
   const ok = this.rng() < c.ps;
   { this.dbg = this.dbg || {}; const z = 'P' + (ax < 35 ? 'D' : ax < 70 ? 'M' : 'F') + c.type; this.dbg[z] = (this.dbg[z] || 0) + 1; this.dbg[z + 'ps'] = (this.dbg[z + 'ps'] || 0) + c.ps; }
-  let to = c.r, endX = x2, endY = y2, outcome = 'ok';
+  let to = c.r, outcome = 'ok';
+  let endX = x2, endY = y2;
+  if (!c.through) { const r = c.r, vx = r.tx - r.x, vy = r.ty - r.y, vl = hyp(vx, vy); if (vl > 0.6) { const m = Math.min(2.2, vl) / vl; endX += vx * m; endY += vy * m; } }
   if (!ok) {
     // kim kesti? pas hattına en yakın rakip
-    let best = null, bd = 99;
-    for (const o of opps) { const [dl, cc] = segDist(o.x, o.y, ax, ay, c.rx, c.ry); if (cc < 0 || cc > 1.1) continue; const sc = dl - this.eff(o.o, 'ant') / 20; if (sc < bd) { bd = sc; best = o; } }
-    if (best && bd < 3.5) { to = best.o; outcome = 'int'; const [ix, iy] = [best.o.x, best.o.y]; endX = ix; endY = iy; }
+    let best = null, bd = 99, bc = 0.5;
+    for (const o of opps) { const [dl, cc] = segDist(o.x, o.y, ax, ay, c.rx, c.ry); if (cc < 0 || cc > 1.1) continue; const sc = dl - this.eff(o.o, 'ant') / 20; if (sc < bd) { bd = sc; best = o; bc = cc; } }
+    if (best && bd < 3.5) { to = best.o; outcome = 'int'; const k2 = clamp(bc, 0.2, 1); [endX, endY] = this.fp(side, ax + (c.rx - ax) * k2, ay + (c.ry - ay) * k2); }
     else if (c.type === 'l' || c.type === 't') { outcome = this.rng() < 0.45 ? 'out' : 'loose'; }
     else outcome = 'loose';
     if (c.through && outcome !== 'int') {
@@ -632,50 +676,84 @@ MP.doPass = function (p, c, ax, ay, opps) {
       const tr = this.teams[1 - side].tactic.offsideTrap ? 0.42 : 0.2;
       if (this.rng() < tr * (1.3 - this.eff(c.r, 'otb') / 20 * 0.7)) outcome = 'offside';
     }
+    if (outcome === 'loose') { const an = this.rng() * 6.283, mg = 3 + this.rng() * 4; endX = clamp(endX + Math.cos(an) * mg, 1, 104); endY = clamp(endY + Math.sin(an) * mg, 1, 67); }
+    if (outcome === 'out') { endY = endY < CY ? -1.5 : 69.5; endX = clamp(endX + (endX - p.x) * 0.15, 0.5, 104.5); }
   }
-  const dur = Math.max(0.35, d / speed);
-  this.ball.owner = null; this.lastTouch = p;
-  this.ball.flight = { side, from: p, to, x0: p.x, y0: p.y, x1: endX, y1: endY, t: 0, dur, kind: 'pass', type: c.type, outcome, through: c.through };
+  const dd = hyp(endX - p.x, endY - p.y); const runT = to && outcome !== 'out' && outcome !== 'loose' ? hyp(to.x - endX, to.y - endY) / 7 : 0;
+  const dur = Math.max(0.35, dd / speed, runT);
+  this.ball.owner = null; this.lastTouch = p; p.kickT = this.t;
+  this.ball.flight = { side, from: p, to, rcv: c.r, x0: p.x, y0: p.y, x1: endX, y1: endY, t: 0, dur, kind: 'pass', type: c.type, outcome, through: c.through };
   if (c.through) { c.r.runUntil = this.t + dur + 1.5; }
   if (ok) { team.st.passC++; p.s.passC++; }
 };
 MP.longBall = function (p, tx, ty, kind) {
   const side = p.side; const [x1, y1] = this.fp(side, tx, ty);
-  this.ball.owner = null; this.lastTouch = p;
+  this.ball.owner = null; this.lastTouch = p; p.kickT = this.t;
   this.ball.flight = { side, from: p, to: null, x0: p.x, y0: p.y, x1, y1, t: 0, dur: Math.max(1, hyp(x1 - p.x, y1 - p.y) / 22), kind: kind || 'long' };
 };
 MP.flightStep = function (dt) {
   const f = this.ball.flight; f.t += dt; const k = Math.min(1, f.t / f.dur);
-  this.ball.x = f.x0 + (f.x1 - f.x0) * k; this.ball.y = f.y0 + (f.y1 - f.y0) * k; this.ball.z = (f.kind === 'cross' || f.type === 'l' || f.kind === 'long' || f.kind === 'clear') ? Math.sin(k * Math.PI) * 5 : 0;
-  if (f.to && !f.to.out) { f.to.tx = f.x1; f.to.ty = f.y1; }
-  if (k < 1) return;
+  if (f.kind === 'fn') {
+    const e = f.shot ? k : 1 - Math.pow(1 - k, 1.3);
+    this.ball.x = f.x0 + (f.x1 - f.x0) * e; this.ball.y = f.y0 + (f.y1 - f.y0) * e; this.ball.z = (f.zp || 0) * Math.sin(k * Math.PI) + (f.zEnd || 0) * k;
+    if (f.gk && !f.gk.out) { f.gk.tx = f.gkx; f.gk.ty = f.gky; f.gk.hurry = true; if (k > 0.55) f.gk.diveT = f.gk.diveT && this.t - f.gk.diveT < 1 ? f.gk.diveT : this.t; }
+    if (k < 1) return; this.ball.flight = null; this.ball.z = 0; if (f.gk) f.gk.hurry = false; return f.fn();
+  }
+  const ground = !(f.kind === 'cross' || f.type === 'l' || f.kind === 'long' || f.kind === 'clear');
+  const e = ground ? 1 - Math.pow(1 - k, 1.45) : k;
+  this.ball.x = f.x0 + (f.x1 - f.x0) * e; this.ball.y = f.y0 + (f.y1 - f.y0) * e; this.ball.z = ground ? 0 : Math.sin(k * Math.PI) * (f.kind === 'cross' ? 4.5 : 7);
+  if (f.to && !f.to.out && f.outcome !== 'loose' && f.outcome !== 'out') { f.to.tx = f.x1; f.to.ty = f.y1; f.to.hurry = true; }
+  if (k < 1) return; if (f.to) f.to.hurry = false;
   if (f.kind === 'pass') {
     if (f.outcome === 'ok' && f.type === 'l' && f.to) { const dd = this.nearestOpp(f.to, 2.6); if (dd) { const A = this.aerial(f.to) + (this.eff(f.to, 'fir') - 10) * 0.2, D = this.aerial(dd); if (this.rng() > sig((A - D) / 2.5 - 0.2)) { dd.s.aerW++; if (this.rng() < 0.5) return this.giveBall(dd); return this.loose(dd.x, dd.y, 5); } f.to.s.aerW++; } }
     if (f.outcome === 'ok') { const r = f.to; r.x = f.x1; r.y = f.y1; this.giveBall(r); if (f.through) { const [ax] = this.tp(r.side, r.x, r.y); if (ax > 82 && this.detail) this.say(sfx.gen(f.from.sn) + ' ara pasıyla ' + r.sn + ' savunmanın arkasında!', 'att', r.side); } return; }
-    if (f.outcome === 'int') { const o = f.to; o.s.int++; this.teams[o.side].st.inter++; this.giveBall(o); return; }
+    if (f.outcome === 'int') { const o = f.to; o.s.int++; this.teams[o.side].st.inter++; this.fx('int', o); this.giveBall(o); return; }
     if (f.outcome === 'offside') { this.teams[f.side].st.offside++; const [ax, ay] = this.tp(1 - f.side, this.ball.x, this.ball.y); this.say((f.to ? f.to.sn : 'Hücum oyuncusu') + ' ofsayta yakalandı.', 'n', f.side); this.setRestart({ type:'fk', side: 1 - f.side, at:[clamp(ax, 5, 100), ay], quick:true }, 1); return; }
     if (f.outcome === 'out') { const [ax, ay] = this.tp(1 - f.side, this.ball.x, this.ball.y); if (ax < 2) { this.setRestart({ type:'gk', side: 1 - f.side }, 2); } else this.setRestart({ type:'throw', side: 1 - f.side, at:[clamp(ax, 5, 100), ay < CY ? 0 : 68] }, 1.4); return; }
-    return this.loose(this.ball.x, this.ball.y, 2.5);
+    { const vx = f.x1 - f.x0, vy = f.y1 - f.y0, vl = hyp(vx, vy) || 1; this.ball.owner = null; this.ball.flight = null; this.looseT = this.t; this.ball.vx = vx / vl * 5; this.ball.vy = vy / vl * 5; return; }
   }
   if (f.kind === 'cross') return this.resolveCross(f);
   if (f.kind === 'long' || f.kind === 'clear' || f.kind === 'gk') return this.aerialSecond(f);
 };
 MP.loose = function (x, y, spread) {
-  this.ball.owner = null; this.ball.flight = null;
-  this.ball.x = clamp(x + (this.rng() - 0.5) * spread * 2, 1, 104); this.ball.y = clamp(y + (this.rng() - 0.5) * spread * 2, 1, 67);
-  this.looseT = this.t;
-};
-MP.looseStep = function () {
-  // en yakın oyuncu topu kazanır (önsezi ve hız etkili)
-  let best = null, bs = 99;
-  for (const t of this.teams) for (const p of t.on) {
-    if (p.out) continue; const d = hyp(p.x - this.ball.x, p.y - this.ball.y);
-    const sc = d - this.eff(p, 'ant') / 20 * 1.5 - this.eff(p, 'acc') / 20;
-    if (sc < bs) { bs = sc; best = p; }
-    p.tx = this.ball.x; p.ty = this.ball.y; // herkes topa doğru (yakın olanlar)
+  const b = this.ball; b.owner = null; b.flight = null; this.looseT = this.t;
+  const tx = clamp(x + (this.rng() - 0.5) * spread * 2, 1, 104), ty = clamp(y + (this.rng() - 0.5) * spread * 2, 1, 67);
+  const d = hyp(tx - b.x, ty - b.y);
+  if (d > 14) { // uzak: havadan gider, düşünce seker
+    const x0 = b.x, y0 = b.y; b.vx = 0; b.vy = 0;
+    b.flight = { kind:'fn', side: this.lastTouch ? this.lastTouch.side : this.poss, x0, y0, x1: tx, y1: ty, t: 0, dur: Math.max(0.8, d / 21), zp: Math.min(10, d / 4.5), fn: () => { this.looseT = this.t; b.vx = (tx - x0) / d * 3.2; b.vy = (ty - y0) / d * 3.2; } };
+    return;
   }
-  if (best && hyp(best.x - this.ball.x, best.y - this.ball.y) < 1.6) this.giveBall(best);
-  else if (this.t - (this.looseT || 0) > 6 && best) { best.x = this.ball.x; best.y = this.ball.y; this.giveBall(best); }
+  b.vx = (tx - b.x) * 1.4; b.vy = (ty - b.y) * 1.4;
+};
+MP.ballOut = function () {
+  const b = this.ball; const lt = this.lastTouch ? this.lastTouch.side : this.poss; b.vx = b.vy = 0;
+  if (b.y < 0 || b.y > 68) { const s = 1 - lt; const [ax, ay] = this.tp(s, clamp(b.x, 1, 104), b.y); b.y = clamp(b.y, -1, 69); return this.setRestart({ type:'throw', side: s, at:[clamp(ax, 5, 100), ay < CY ? 0 : 68] }, 1.4); }
+  const att = [0, 1].find(s => (b.x > L / 2) === (this.dir(s) > 0)); const def = 1 - att;
+  if (lt === def && this.rng() < 0.62) { const [, ay] = this.tp(att, b.x, clamp(b.y, 0, 68)); return this.setRestart({ type:'corner', side: att, at:[105, ay < CY ? 0 : 68] }, 2); }
+  return this.setRestart({ type:'gk', side: def }, 2);
+};
+MP.looseStep = function (dt) {
+  dt = dt || 0.5; const b = this.ball;
+  // top yuvarlanır, sürtünmeyle yavaşlar
+  if (b.vx || b.vy) { b.x += b.vx * dt; b.y += b.vy * dt; const fr = Math.exp(-1.4 * dt); b.vx *= fr; b.vy *= fr; if (hyp(b.vx, b.vy) < 0.25) { b.vx = 0; b.vy = 0; } }
+  b.z = 0;
+  if (b.y < -0.4 || b.y > 68.4 || b.x < -0.4 || b.x > 105.4) return this.ballOut();
+  const sp = hyp(b.vx || 0, b.vy || 0); const px = clamp(b.x + (b.vx || 0) * 0.45, 0, 105), py = clamp(b.y + (b.vy || 0) * 0.45, 0, 68);
+  // her takımdan topa en yakın iki oyuncu kovalar
+  let best = null, bs = 99;
+  for (const t of this.teams) {
+    const ranked = t.on.filter(p => !p.out && (p.slot !== 'GK' || hyp(p.x - b.x, p.y - b.y) < 14)).map(p => [p, hyp(p.x - px, p.y - py) - this.eff(p, 'ant') / 20 * 1.5 - this.eff(p, 'acc') / 20]).sort((u, v) => u[1] - v[1]);
+    ranked.slice(0, 2).forEach(([p], i) => { p.tx = i ? b.x + (px - b.x) * 0.5 : px; p.ty = i ? b.y + (py - b.y) * 0.5 : py; p.hurry = true; });
+    ranked.slice(2).forEach(([p]) => { p.hurry = false; });
+    if (ranked[0] && ranked[0][1] < bs) { bs = ranked[0][1]; best = ranked[0][0]; }
+  }
+  const near = []; for (const t of this.teams) for (const p of t.on) { if (!p.out && hyp(p.x - b.x, p.y - b.y) < 1.3) near.push(p); }
+  if (near.length && sp < 18) {
+    let w = near[0]; if (near.length > 1) { let bv = -99; for (const p of near) { const v = this.eff(p, 'ant') + this.eff(p, 'str') * 0.5 + this.eff(p, 'bal') * 0.5 + this.rng() * 8 - hyp(p.x - b.x, p.y - b.y) * 4; if (v > bv) { bv = v; w = p; } } }
+    this.teams.forEach(t => t.on.forEach(p => p.hurry = false)); b.vx = b.vy = 0; return this.giveBall(w);
+  }
+  if (this.t - (this.looseT || 0) > 7 && best) { best.x = b.x; best.y = b.y; b.vx = b.vy = 0; this.giveBall(best); }
 };
 MP.aerialSecond = function (f) {
   // uzun top: hedef bölgedeki hava topu mücadelesi
@@ -714,28 +792,52 @@ MP.doShot = function (p, ax, ay, header, ctx) {
   blockP = clamp(blockP, 0, 0.45) * (header ? 0.3 : 1);
   const desc = header ? 'kafa vuruşu' : longR ? 'uzaktan şut' : 'şut';
   const r = this.rng();
+  const spd = header ? 15 : longR ? 29 : 25;
+  const fly = (x1, y1, zp, fn, zEnd, gkT) => { const dur = Math.max(0.3, hyp(x1 - p.x, y1 - p.y) / spd); this.ball.owner = null; this.lastTouch = p; p.kickT = this.t; this.ball.x = p.x; this.ball.y = p.y;
+    const fl = { kind:'fn', side, from: p, x0: p.x, y0: p.y, x1, y1, t: 0, dur, zp, zEnd, fn, shot: true };
+    if (gk && gkT) { fl.gk = gk; fl.gkx = gkT[0]; fl.gky = gkT[1]; } this.ball.flight = fl; };
+  const G = (yy, dx) => this.fp(side, L + (dx || 0.4), yy);
   if (r < blockP) {
-    this.say(sfx.gen(p.sn) + ' ' + desc + 'u savunmaya çarptı.', 'att', side);
-    if (this.rng() < 0.38) return this.setRestart({ type:'corner', side, at:[105, ay < CY ? 0 : 68] }, 2);
-    return this.loose(this.ball.x + this.dir(side) * 3, this.ball.y, 4);
+    let bl = null, bd = 12; for (const o of this.active(1 - side)) { if (o === gk) continue; const [ox] = this.tp(side, o.x, o.y); const d = hyp(o.x - p.x, o.y - p.y); if (ox > ax && d < bd) { bd = d; bl = o; } }
+    const [bx, by] = bl ? [bl.x, bl.y] : this.fp(side, ax + 3, ay);
+    return fly(bx, by, header ? 0.5 : 0.3, () => {
+      this.fx('block', bl || p);
+      this.say(sfx.gen(p.sn) + ' ' + desc + 'u savunmaya çarptı.', 'att', side);
+      if (this.rng() < 0.38) return this.ballOutTo(side, ay);
+      return this.loose(this.ball.x + this.dir(side) * 3, this.ball.y, 4);
+    });
   }
   const onP = clamp(0.32 + skill / 20 * 0.35 - (longR ? 0.12 : 0) + (header ? -0.08 : 0), 0.15, 0.75);
   const roll = this.rng();
-  if (roll < goalP) return this.goal(p, xg, header, longR, ctx);
+  const gkLine = (yy) => this.fp(side, L - 0.8, clamp(yy, CY - 3.4, CY + 3.4));
+  if (roll < goalP) { const gy = CY + (this.rng() < 0.5 ? -1 : 1) * (1.4 + this.rng() * 2.0); const [x1, y1] = G(gy, 1.4); const miss = gy + (gy > CY ? -2.4 : 2.4);
+    return fly(x1, y1, header ? 1.0 : longR ? 1.6 : 0.8, () => this.goal(p, xg, header, longR, ctx), 0, gkLine(miss)); }
   if (roll < goalP + onP * (1 - goalP)) {
-    p.s.sot++; team.st.sot++; if (gk) { gk.s.saves++; opp.st.saves++; }
-    const hard = xg > 0.25;
-    this.say((hard ? 'Büyük fırsat! ' : '') + sfx.gen(p.sn) + ' ' + desc + 'unda ' + (gk ? gk.sn : 'kaleci') + (hard ? ' harika bir kurtarış yaptı!' : ' topu kontrol etti.'), hard ? 'big' : 'att', side);
-    this.emit({ type:'save', side, pid: p.id, xg });
-    const rr = this.rng();
-    if (rr < 0.3) return this.setRestart({ type:'corner', side, at:[105, ay < CY ? 0 : 68] }, 2);
-    if (rr < 0.5 && !longR) return this.loose(this.fp(side, 97, CY)[0], this.ball.y, 5);
-    if (gk) { gk.x = this.ball.x; return this.giveBall(gk, 2.2); }
-    return;
+    const gy = CY + (this.rng() - 0.5) * 5; const [x1, y1] = gk ? [gk.x + (this.fp(side, L, gy)[0] - gk.x) * 0.5, gy] : G(gy);
+    const [gx2, gy2] = gkLine(gy);
+    return fly(gx2, gy2, header ? 0.9 : 0.7, () => {
+      p.s.sot++; team.st.sot++; if (gk) { gk.s.saves++; opp.st.saves++; }
+      const hard = xg > 0.25; this.fx('save', gk || p);
+      this.say((hard ? 'Büyük fırsat! ' : '') + sfx.gen(p.sn) + ' ' + desc + 'unda ' + (gk ? gk.sn : 'kaleci') + (hard ? ' harika bir kurtarış yaptı!' : ' topu kontrol etti.'), hard ? 'big' : 'att', side);
+      this.emit({ type:'save', side, pid: p.id, xg });
+      const rr = this.rng();
+      if (rr < 0.3) return this.ballOutTo(side, gy2 < CY ? 10 : 58, true);
+      if (rr < 0.5 && !longR) return this.loose(this.fp(side, 97, CY)[0], this.ball.y, 5);
+      if (gk) { return this.giveBall(gk, 2.2); }
+    }, 0, [gx2, gy2]);
   }
-  this.say(sfx.gen(p.sn) + ' ' + desc + 'u ' + (this.rng() < 0.3 ? 'direğin yanından' : 'üstten') + ' auta gitti.' + (xg > 0.3 ? ' İnanılmaz kaçtı!' : ''), xg > 0.3 ? 'big' : 'att', side);
-  this.emit({ type:'miss', side, pid: p.id, xg });
-  this.setRestart({ type:'gk', side: 1 - side }, 2.2);
+  const wide = this.rng() < 0.45; const gy = CY + (this.rng() < 0.5 ? -1 : 1) * (wide ? 4.4 + this.rng() * 3.5 : this.rng() * 3); const [x1, y1] = G(gy, 2.5);
+  return fly(x1, y1, wide ? 0.6 : 0.4, () => {
+    this.fx('miss', p);
+    this.say(sfx.gen(p.sn) + ' ' + desc + 'u ' + (wide ? 'direğin yanından' : 'üstten') + ' auta gitti.' + (xg > 0.3 ? ' İnanılmaz kaçtı!' : ''), xg > 0.3 ? 'big' : 'att', side);
+    this.emit({ type:'miss', side, pid: p.id, xg });
+    this.setRestart({ type:'gk', side: 1 - side }, 2.2);
+  }, wide ? 0 : 3.2, gkLine(gy));
+};
+// şut sonrası top kaleci ya da savunmadan sekip auta çıkar: korner
+MP.ballOutTo = function (side, ay, fromGk) {
+  const [x1, y1] = this.fp(side, L + 1.5, ay < CY ? -1.5 : 69.5); const b = this.ball; const x0 = b.x, y0 = b.y;
+  b.owner = null; b.flight = { kind:'fn', side, x0, y0, x1, y1, t: 0, dur: Math.max(0.5, hyp(x1 - x0, y1 - y0) / 14), zp: 2.5, fn: () => this.setRestart({ type:'corner', side, at:[105, ay < CY ? 0 : 68] }, 2) };
 };
 MP.goal = function (p, xg, header, longR, ctx) {
   const side = p.side, team = this.teams[side];
@@ -825,11 +927,41 @@ MP.clearFromBox = function (d) {
 
 // ---------------- duran toplar ----------------
 MP.setRestart = function (r, wait) {
-  this.ball.owner = null; this.ball.flight = null; this.restart = r; this.wait = wait || 1;
+  this.ball.owner = null; this.ball.flight = null; this.ball.vx = this.ball.vy = 0; this.restart = r; this.wait = wait || 1;
+  this.teams.forEach(t => t.on.forEach(p => { p.hurry = false; p.duel = null; }));
+  try { r.spot = this.restartSpot(r); r.walker = this.restartWalker(r); if (r.walker) r.walker.hurry = true; } catch (e) { r.spot = null; }
   if (r.type === 'corner') { this.teams[r.side].st.corners++; if (this.detail) this.say(this.teams[r.side].short + ' korner kazandı.', 'sp', r.side); }
   if (r.type === 'fk') this.teams[r.side].st.fk++;
   // oyuncuları duran topa göre yerleştir (bekleme süresinde yürürler)
   this.placeForRestart(r);
+};
+MP.restartSpot = function (r) {
+  const s = r.side;
+  if (r.type === 'kick') return [L / 2, CY];
+  if (r.type === 'gk') return this.fp(s, 5.5, CY);
+  if (r.type === 'throw') return this.fp(s, r.at[0], r.at[1] === 0 ? 0.3 : 67.7);
+  if (r.type === 'corner') return this.fp(s, 104.6, r.at[1] < CY ? 0.4 : 67.6);
+  if (r.type === 'pen') return this.fp(s, 94, CY);
+  if (r.type === 'fk') return this.fp(s, r.at[0], r.at[1]);
+  return null;
+};
+MP.restartWalker = function (r) {
+  const s = r.side, sp = this.teams[s].tactic.sp, spot = r.spot; if (!spot) return null;
+  if (r.type === 'kick') return null;
+  if (r.type === 'gk') return this.gk(s);
+  if (r.type === 'corner') return this.pickTaker(s, r.at[1] < CY ? sp.cornerTakerL : sp.cornerTakerR, 'cor');
+  if (r.type === 'pen') return this.pickTaker(s, sp.penTaker, 'pen');
+  if (r.type === 'fk' && !r.quick) { const [ax, ay] = r.at; const gd = hyp(L - ax, ay - CY); if (gd < 31 && ax < 88 && Math.abs(ay - CY) < 18 && sp.fkPref !== 'cross') return this.pickTaker(s, sp.fkTaker, 'fk'); if (ax > 66) return this.pickTaker(s, sp.fkTaker, 'cro'); }
+  return this.active(s).filter(p => p.slot !== 'GK' || (r.type === 'fk' && r.at[0] < 20)).sort((a, b) => hyp(a.x - spot[0], a.y - spot[1]) - hyp(b.x - spot[0], b.y - spot[1]))[0];
+};
+MP.waitStep = function (dt) {
+  const r = this.restart, b = this.ball;
+  if (b.flight) { this.flightStep(dt); if (this.restart !== r) return; }
+  if (!r || !r.spot) return;
+  if (r.type === 'kick' && this.wait > 2.5) return;
+  const [sx, sy] = r.spot; const d = hyp(sx - b.x, sy - b.y);
+  if (d > 0.05) { const v = Math.max(9, d / Math.max(0.3, this.wait * 0.6)); const st = Math.min(d, v * dt); b.x += (sx - b.x) / d * st; b.y += (sy - b.y) / d * st; b.z = d > 8 ? Math.min(3, d / 10) : 0; } else b.z = 0;
+  const w = r.walker; if (w && !w.out) { const f = r.type === 'throw' ? 0 : -this.dir(r.side) * 0.8; w.tx = sx + f; w.ty = sy; }
 };
 MP.placeForRestart = function (r) {
   const s = r.side;
@@ -851,9 +983,10 @@ MP.doRestart = function () {
     const gk = this.gk(s); const [x, y] = this.fp(s, 5.5, CY); gk.x = x; gk.y = y; this.targets();
     this.giveBall(gk, 0.8); return;
   }
+  if (r.walker) r.walker.hurry = false;
   if (r.type === 'throw') {
     const [x, y] = this.fp(s, r.at[0], r.at[1] === 0 ? 0.5 : 67.5);
-    const taker = this.active(s).filter(p => p.slot !== 'GK').sort((a, b) => hyp(a.x - x, a.y - y) - hyp(b.x - x, b.y - y))[0];
+    const taker = r.walker && !r.walker.out ? r.walker : this.active(s).filter(p => p.slot !== 'GK').sort((a, b) => hyp(a.x - x, a.y - y) - hyp(b.x - x, b.y - y))[0];
     taker.x = x; taker.y = y; this.giveBall(taker, 0.5); return;
   }
   if (r.type === 'pen') return this.penalty(s);
@@ -870,10 +1003,11 @@ MP.penalty = function (s) {
   const [x, y] = this.fp(s, 94, CY); p.x = x; p.y = y; this.ball.x = x; this.ball.y = y;
   const conv = clamp(0.76 + (this.eff(p, 'pen') - 13) * 0.013 + (this.eff(p, 'cmp') - 13) * 0.006 - (gk ? (this.eff(gk, 'ref') + this.eff(gk, 'oo') - 26) * 0.005 : 0), 0.5, 0.93);
   this.teams[s].st.shots++; p.s.shots++; this.teams[s].st.xg += 0.76; p.s.xg += 0.76;
-  if (this.rng() < conv) { this.lastTouch = p; this.prevTouch = null; return this.goal(p, 0.76, false, false, { sp:'penaltı' }); }
-  if (this.rng() < 0.6 && gk) { this.teams[s].st.sot++; p.s.sot++; gk.s.saves++; this.teams[1 - s].st.saves++; this.say(gk.sn + ' penaltıda ' + sfx.acc(p.sn) + ' durdurdu!', 'big', 1 - s); this.emit({ type:'pensave', side:s }); return this.setRestart({ type:'corner', side:s, at:[105, 0] }, 2); }
-  this.say(p.sn + ' penaltıyı dışarı attı!', 'big', s); this.emit({ type:'penmiss', side:s });
-  this.setRestart({ type:'gk', side:1 - s }, 2);
+  const gsd = this.rng() < 0.5 ? -1 : 1; this.lastTouch = p; this.prevTouch = null; p.kickT = this.t;
+  const pf = (gy, dx, zEnd, fn, gky) => { const [x1, y1] = this.fp(s, L + dx, gy); const fl = { kind:'fn', side: s, from: p, x0: x, y0: y, x1, y1, t: 0, dur: 0.45, zp: 0.6, zEnd, fn, shot: true }; if (gk) { const [gx2, gy2] = this.fp(s, L - 0.8, gky); fl.gk = gk; fl.gkx = gx2; fl.gky = gy2; } this.ball.owner = null; this.ball.flight = fl; };
+  if (this.rng() < conv) return pf(CY + gsd * (1.8 + this.rng() * 1.5), 1.4, 0, () => this.goal(p, 0.76, false, false, { sp:'penaltı' }), CY - gsd * 2.5);
+  if (this.rng() < 0.6 && gk) return pf(CY + gsd * 2.2, -0.8, 0, () => { this.teams[s].st.sot++; p.s.sot++; gk.s.saves++; this.teams[1 - s].st.saves++; this.fx('save', gk); this.say(gk.sn + ' penaltıda ' + sfx.acc(p.sn) + ' durdurdu!', 'big', 1 - s); this.emit({ type:'pensave', side:s }); return this.ballOutTo(s, gsd < 0 ? 10 : 58); }, CY + gsd * 2.2);
+  return pf(CY + gsd * (4.5 + this.rng() * 2), 2.5, this.rng() < 0.5 ? 3 : 0, () => { this.say(p.sn + ' penaltıyı dışarı attı!', 'big', s); this.emit({ type:'penmiss', side:s }); this.setRestart({ type:'gk', side:1 - s }, 2); }, CY - gsd * 2);
 };
 // korner: rutin + markaj sistemi etkili
 MP.corner = function (s, edgeY) {
@@ -893,7 +1027,8 @@ MP.corner = function (s, edgeY) {
   let q = (this.eff(taker, 'cor') * 0.7 + this.eff(taker, 'tec') * 0.3) / 20 + (this.rng() - 0.5) * 0.3 + typeB + (team.spTrain || 0);
   const zone = { near:[99, left ? 29 : 39], far:[98, left ? 40 : 28], spot:[94, 34], edge:[84, 34] }[target];
   this.say(taker.sn + ' korneri ' + ({ near:'ön direğe', far:'arka direğe', spot:'penaltı noktasına', edge:'ceza sahası dışına' })[target] + ' gönderiyor.', 'sp', s);
-  const [zx, zy] = this.fp(s, zone[0], zone[1]); this.ball.x = zx; this.ball.y = zy;
+  const [zx, zy] = this.fp(s, zone[0], zone[1]); taker.kickT = this.t;
+  this.ball.owner = null; this.ball.flight = { kind:'fn', side: s, from: taker, x0: cx, y0: cy, x1: zx, y1: zy, t: 0, dur: Math.max(0.9, hyp(zx - cx, zy - cy) / 19), zp: target === 'edge' ? 3.5 : 6, fn: () => {
   // ceza sahası dışı: vole
   if (target === 'edge') {
     const sh = this.active(s).filter(p => p.slot !== 'GK' && p !== taker).sort((a, b) => this.eff(b, 'lon') + this.eff(b, 'tec') - this.eff(a, 'lon') - this.eff(a, 'tec'))[0];
@@ -940,6 +1075,7 @@ MP.corner = function (s, edgeY) {
     const b = atts.find(x => x !== a); if (b) { const [bx, by] = this.fp(s, 99, left ? 40 : 28); b.x = bx; b.y = by; this.say(a.sn + ' ön direkte topu arkaya çevirdi!', 'att', s); return this.doShot(b, 99, left ? 40 : 28, false, { ast: a, mult: 0.85 + q * 0.3 }); }
   }
   this.doShot(a, zone[0], zone[1], true, { ast: taker, mult: 0.85 + q * 0.6 });
+  } };
 };
 MP.freeKick = function (s, ax, ay, quick) {
   const team = this.teams[s], sp = team.tactic.sp;
@@ -954,11 +1090,13 @@ MP.freeKick = function (s, ax, ay, quick) {
       const xg = clamp(0.085 - (goalD - 18) * 0.004, 0.025, 0.11) * (0.5 + this.eff(p, 'fk') / 20 * 1.0);
       team.st.shots++; p.s.shots++; team.st.xg += xg; p.s.xg += xg;
       const g = xg * (1.25 - (gk ? this.eff(gk, 'ref') : 10) / 20 * 0.5);
-      const r = this.rng();
-      if (r < g) { this.lastTouch = p; this.prevTouch = null; return this.goal(p, xg, false, true, { sp:'frikik' }); }
-      if (r < g + 0.22) { team.st.sot++; p.s.sot++; if (gk) { gk.s.saves++; this.teams[1 - s].st.saves++; } this.say((gk ? gk.sn : 'Kaleci') + ' frikikte topu çeldi.', 'att', s); return this.setRestart({ type:'corner', side:s, at:[105, ay < CY ? 0 : 68] }, 2); }
-      if (r < g + 0.5) { this.say('Top barajdan döndü.', 'n', s); return this.loose(x + this.dir(s) * 6, y, 5); }
-      this.say('Frikik üstten auta gitti.', 'n', s); return this.setRestart({ type:'gk', side:1 - s }, 2);
+      const r = this.rng(); this.lastTouch = p; p.kickT = this.t;
+      const ff = (gy, dx, zp, zEnd, fn, gky) => { const [x1, y1] = this.fp(s, L + dx, gy); const fl = { kind:'fn', side: s, from: p, x0: x, y0: y, x1, y1, t: 0, dur: Math.max(0.6, hyp(x1 - x, y1 - y) / 24), zp, zEnd, fn, shot: true }; if (gk && gky != null) { const [gx2, gy2] = this.fp(s, L - 0.8, gky); fl.gk = gk; fl.gkx = gx2; fl.gky = gy2; } this.ball.owner = null; this.ball.flight = fl; };
+      const sd = this.rng() < 0.5 ? -1 : 1;
+      if (r < g) { this.prevTouch = null; return ff(CY + sd * (2 + this.rng() * 1.4), 1.4, 2.2, 0, () => this.goal(p, xg, false, true, { sp:'frikik' }), CY); }
+      if (r < g + 0.22) { return ff(CY + sd * 2, -0.8, 2.2, 0, () => { team.st.sot++; p.s.sot++; if (gk) { gk.s.saves++; this.teams[1 - s].st.saves++; } this.fx('save', gk || p); this.say((gk ? gk.sn : 'Kaleci') + ' frikikte topu çeldi.', 'att', s); return this.ballOutTo(s, ay); }, CY + sd * 2); }
+      if (r < g + 0.5) { const [wx, wy] = this.fp(s, ax + 9, ay); const fl = { kind:'fn', side: s, from: p, x0: x, y0: y, x1: wx, y1: wy, t: 0, dur: 0.4, zp: 1, fn: () => { this.fx('block', p); this.say('Top barajdan döndü.', 'n', s); return this.loose(x + this.dir(s) * 6, y, 5); } }; this.ball.owner = null; this.ball.flight = fl; return; }
+      return ff(CY + sd * (3 + this.rng() * 3), 2.5, 2, 3, () => { this.say('Frikik üstten auta gitti.', 'n', s); return this.setRestart({ type:'gk', side:1 - s }, 2); }, CY);
     }
   }
   if (!quick && ax > 66) { // kanat frikiği: korner benzeri orta

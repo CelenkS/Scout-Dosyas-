@@ -122,16 +122,18 @@ function loop() {
   const bx = x.m.ball ? x.m.ball.x : 52; const near = bx < 30 || bx > 75; const slow = x.speed <= 1 && near ? 0.6 : x.speed === 2 && near ? 0.8 : 1;
   x.acc += dt * SPEEDS[x.speed][0] * slow;
   let steps = 0;
-  while (x.acc >= 0.5 && steps < 400 && x.phase === 'live' && !(x.hold > 0)) { snap(); x.m.step(0.5); x.acc -= 0.5; steps++; if (x.m.state !== 'play') break; }
-  paint(clamp(x.acc / 0.5, 0, 1));
+  const ST = 0.1; while (x.acc >= ST && steps < 900 && x.phase === 'live' && !(x.hold > 0)) { snap(); x.m.step(ST); x.acc -= ST; steps++; if (x.m.state !== 'play') break; }
+  paint(clamp(x.acc / ST, 0, 1));
   updHud();
   const st = x.m.state;
   if (st === 'ht' || st === 'etb' || st === 'ft') { x.playing = false; x.acc = 0; drawCtl(); return phaseBreak(st); }
   x.raf = requestAnimationFrame(() => { x.last = x.last || performance.now(); loop(); });
 }
 function snap() { const x = M(); const pr = x.prev = x.prev || {}; for (const t of x.m.teams) for (const p of t.on) pr[p.id] = [p.x, p.y]; pr.ball = [x.m.ball.x, x.m.ball.y, x.m.ball.z || 0]; }
+const FXT = { drib: ['Çalım!', '#7FE3AE'], beat: ['Geçti', '#7FE3AE'], tackle: ['Top kaptı', '#9ACFFF'], int: ['Araya girdi', '#9ACFFF'], foul: ['Faul', '#FFB866'], save: ['Kurtarış', '#9ACFFF'], block: ['Blok', '#9ACFFF'], miss: ['Auta', '#FF8A82'], duel: ['', ''] };
 function onEvent(ev) {
   const x = M(); if (!x) return;
+  if (ev.type === 'fx') { if (x.speed < 3 && FXT[ev.k] && FXT[ev.k][0]) { (x.fxs = x.fxs || []).push({ k: ev.k, pid: ev.pid, t0: performance.now() }); if (x.fxs.length > 6) x.fxs.shift(); } return; }
   if (ev.type !== 'say' && x.att && x.m) { const m = x.m, hg = m.teams[0].st.goals, ag = m.teams[1].st.goals, mn = m.minute(), mood = x.att.mood;
     if (ev.type === 'goal') m.say(Game.crowdLine(ev.side === 0 ? 'homeGoal' : (hg < ag && mood < 0.2 ? 'awayGoalBoo' : 'awayGoal'), x), 'crowd');
     else if (mn >= 70 && !x.cBoo && hg < ag && mood < 0.15) { x.cBoo = 1; m.say(Game.crowdLine('boo70', x), 'crowd'); }
@@ -288,21 +290,23 @@ function kitOf(t) {
   return t._kit = { stripes, main, sec, shorts: lum(main) > 200 ? sec : (lum(sec) > 200 && lum(main) < 90 ? main : sec), socks: main, gk, gkSec: lum(gk) > 140 ? '#14181F' : '#F2F2F2' };
 }
 function lum(h) { const [r, g, b] = hexRgb(h); return r * 0.299 + g * 0.587 + b * 0.114; }
-function drawFooty(g, px, py, dir, ph, run, h, L, kit, isGK, num, hl) {
+function drawFooty(g, px, py, dir, ph, run, h, L, kit, isGK, num, hl, pose) {
+  pose = pose || {};
   // ayakta duran oyuncu, hafif üstten; (px,py) ayak noktası, dir: 1 sağa, -1 sola bakar
   h *= L.tall; const u = h / 100; const shirt = isGK ? kit.gk : kit.main, trim = isGK ? kit.gkSec : kit.sec, shorts = isGK ? shade(kit.gk, -0.25) : kit.shorts, socks = isGK ? kit.gk : kit.socks;
-  const sw = Math.sin(ph) * run, lift = Math.abs(Math.cos(ph)) * run;
+  let sw = Math.sin(ph) * run, lift = Math.abs(Math.cos(ph)) * run;
+  if (pose.kick) { sw = pose.kick > 0.55 ? -0.55 : 1.35; lift = 0; }
   // gölge
   g.beginPath(); g.ellipse(px + 5 * u, py, 26 * u, 8 * u, 0, 0, 7); g.fillStyle = 'rgba(0,0,0,.30)'; g.fill();
   if (hl) { g.beginPath(); g.ellipse(px, py, 30 * u, 10 * u, 0, 0, 7); g.strokeStyle = hl; g.lineWidth = Math.max(1.5, 3 * u); g.stroke(); }
-  g.save(); g.translate(px, py - lift * 4 * u); g.scale(dir * u, u); g.lineCap = 'round'; g.lineJoin = 'round';
+  g.save(); g.translate(px, py); if (pose.rot) g.rotate(pose.rot); g.translate(0, -lift * 4 * u); g.scale(dir * u, u); g.lineCap = 'round'; g.lineJoin = 'round';
   const leg = (sd, back) => { // sd: bacak salınımı
     const hipX = back ? -3 : 3, kneeX = hipX + sd * 9, kneeY = -24, footX = hipX + sd * 16 - Math.max(0, -sd) * 4, footY = -2 - Math.max(0, sd) * 4 * run;
     g.strokeStyle = back ? shade(L.skin, -0.18) : L.skin; g.lineWidth = 8.5; g.beginPath(); g.moveTo(hipX, -40); g.lineTo(kneeX, kneeY); g.stroke();
     g.strokeStyle = back ? shade(socks, -0.22) : socks; g.lineWidth = 8; g.beginPath(); g.moveTo(kneeX, kneeY + 2); g.lineTo(footX, footY - 3); g.stroke();
     g.strokeStyle = back ? shade(trim, -0.2) : trim; g.lineWidth = 8.2; g.beginPath(); g.moveTo(kneeX + (footX - kneeX) * 0.12, kneeY + 4); g.lineTo(kneeX + (footX - kneeX) * 0.2, kneeY + 7); g.stroke();
     g.fillStyle = back ? shade(L.boot, -0.25) : L.boot; g.beginPath(); g.ellipse(footX + 4, footY - 2, 7.5, 3.6, 0, 0, 7); g.fill(); };
-  const arm = (sd, back) => { const sx = back ? -6 : 6, ex = sx - sd * 12, ey = -50, hx = ex - sd * 4 + 3, hy = ey + 13;
+  const arm = (sd, back) => { const up = pose.dive; const sx = back ? -6 : 6, ex = up ? sx + 6 : sx - sd * 12, ey = up ? -98 : -50, hx = up ? sx + 9 : ex - sd * 4 + 3, hy = up ? -112 : ey + 13;
     g.strokeStyle = back ? shade(shirt, -0.25) : shirt; g.lineWidth = 8; g.beginPath(); g.moveTo(sx, -76); g.lineTo(sx + (ex - sx) * 0.45, -76 + (ey + 76) * 0.45); g.stroke();
     g.strokeStyle = back ? shade(L.skin, -0.2) : L.skin; g.lineWidth = 6.2; g.beginPath(); g.moveTo(sx + (ex - sx) * 0.45, -76 + (ey + 76) * 0.45); g.lineTo(ex, ey); g.lineTo(hx, hy); g.stroke();
     if (isGK) { g.fillStyle = trim; g.beginPath(); g.arc(hx, hy, 4.6, 0, 7); g.fill(); } };
@@ -372,6 +376,17 @@ function paint(alpha) {
   const pr = x.prev || {}; const lerp = (a, b) => a + (b - a) * alpha;
   const m = x.m; const own = m.ball.owner; const b = m.ball; const qb = pr.ball || [b.x, b.y, b.z || 0];
   const bx = lerp(qb[0], b.x), by = lerp(qb[1], b.y), bz = lerp(qb[2], b.z || 0);
+  const fl = m.ball.flight;
+  if (fl && x.speed < 3) { // pasın/şutun gittiği yol
+    g.save(); g.lineCap = 'round'; const tcol = m.teams[fl.side] ? m.teams[fl.side].color : '#fff';
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = Math.max(1.5, k * 0.18); g.setLineDash([k * 0.6, k * 0.5]);
+    g.beginPath(); g.moveTo(bx * k, by * k); g.lineTo(fl.x1 * k, fl.y1 * k); g.stroke(); g.setLineDash([]);
+    const gr2 = g.createLinearGradient(fl.x0 * k, fl.y0 * k, bx * k, by * k); gr2.addColorStop(0, 'rgba(255,255,255,0)'); gr2.addColorStop(1, 'rgba(255,255,255,.8)');
+    g.strokeStyle = gr2; g.lineWidth = Math.max(2, k * 0.28); g.beginPath(); g.moveTo(fl.x0 * k, fl.y0 * k); g.lineTo(bx * k, by * k); g.stroke();
+    g.beginPath(); g.arc(fl.x1 * k, fl.y1 * k, Math.max(4, k * 0.7), 0, 7); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1.5; g.stroke();
+    const rc = fl.rcv || fl.to; if (rc && !rc.out && fl.kind === 'pass') { g.beginPath(); g.ellipse(rc.x * k, rc.y * k, k * 1.5, k * 0.55, 0, 0, 7); g.strokeStyle = tcol; g.lineWidth = Math.max(2, k * 0.25); g.stroke(); }
+    g.restore();
+  }
   const an = x.anim = x.anim || {}; const hh = Math.max(26, k * 4.3);
   const list = [];
   for (const t of m.teams) for (const p of t.on) { if (p.out) continue; const q = pr[p.id] || [p.x, p.y]; list.push([p, t, lerp(q[0], p.x), lerp(q[1], p.y)]); }
@@ -380,8 +395,12 @@ function paint(alpha) {
     const A = an[p.id] || (an[p.id] = { x: wx, y: wy, dir: t.side ? -1 : 1, ph: Math.random() * 6, run: 0 });
     const dx = wx - A.x, dy = wy - A.y, dd = Math.hypot(dx, dy); A.x = wx; A.y = wy;
     const want = Math.abs(dx) > 0.02 ? Math.sign(dx) : (Math.abs(bx - wx) > 1.5 ? Math.sign(bx - wx) : A.dir); if (want && want !== A.dir) { A.flip = (A.flip || 0) + 1; if (A.flip > 3) { A.dir = want; A.flip = 0; } } else A.flip = 0;
-    A.run += (Math.min(1, dd * 7) - A.run) * 0.18; A.ph += dd * 1.9 + 0.0;
-    drawFooty(g, wx * k, wy * k, A.dir, A.ph, A.run, hh, lookOf(p), kitOf(t), p.slot === 'GK', p.num, own === p ? '#F4C542' : null);
+    A.run += (Math.min(1, dd * 7) - A.run) * 0.18; A.ph += dd * 1.9;
+    if (own === p && A.run < 0.3) { A.run = 0.3; A.ph += 0.09; }
+    const pose = {}; const ka = m.t - (p.kickT || -9); if (ka >= 0 && ka < 0.35) pose.kick = ka / 0.35;
+    if ((p.stunUntil || 0) > m.t) { pose.rot = (p.fallT && m.t - p.fallT < 1.8 ? 1.4 : 0.35) * A.dir; }
+    const da2 = m.t - (p.diveT || -9); if (p.slot === 'GK' && da2 >= 0 && da2 < 0.9) { const gy = m.ball.y; pose.dive = 1; pose.rot = (gy < wy ? -1 : 1) * 1.15 * Math.min(1, da2 * 5); }
+    drawFooty(g, wx * k, wy * k, A.dir, A.ph, A.run, hh, lookOf(p), kitOf(t), p.slot === 'GK', p.num, own === p ? '#F4C542' : null, pose);
   }
   // isimler: top sahibinde belirgin, diğerlerinde soluk
   if (W > 520) { g.textAlign = 'center'; g.textBaseline = 'top';
@@ -390,6 +409,13 @@ function paint(alpha) {
       g.fillStyle = own2 ? 'rgba(8,14,20,.86)' : 'rgba(8,14,20,.45)'; g.beginPath(); g.roundRect ? g.roundRect(wx * k - tw / 2 - 4, yy - 1, tw + 8, fs + 3, 3) : g.rect(wx * k - tw / 2 - 4, yy - 1, tw + 8, fs + 3); g.fill();
       if (own2) { g.fillStyle = t.color; g.fillRect(wx * k - tw / 2 - 4, yy - 1, 2, fs + 3); }
       g.fillStyle = own2 ? '#fff' : 'rgba(255,255,255,.78)'; g.fillText(tx, wx * k, yy + 0.5); } }
+  // olay göstergeleri: çalım, top kapma, araya girme...
+  if (x.fxs && x.fxs.length) { const now = performance.now(); x.fxs = x.fxs.filter(f => now - f.t0 < 1300);
+    for (const f of x.fxs) { const e = list.find(q => q[0].id === f.pid); if (!e) continue; const a2 = (now - f.t0) / 1300; const [lb, col] = FXT[f.k];
+      const fs = Math.round(Math.max(11, k * 1.5)); const yy = e[3] * k - hh * 1.15 - a2 * k * 2.2; g.globalAlpha = a2 < 0.15 ? a2 / 0.15 : a2 > 0.7 ? (1 - a2) / 0.3 : 1;
+      g.font = `800 ${fs}px "Barlow Semi Condensed",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; const tw = g.measureText(lb).width;
+      g.fillStyle = 'rgba(8,14,20,.85)'; g.beginPath(); g.roundRect ? g.roundRect(e[2] * k - tw / 2 - 7, yy - fs * 0.7, tw + 14, fs * 1.4, fs * 0.7) : g.rect(e[2] * k - tw / 2 - 7, yy - fs * 0.7, tw + 14, fs * 1.4); g.fill();
+      g.fillStyle = col; g.fillText(lb, e[2] * k, yy + 0.5); g.globalAlpha = 1; } }
   // top: yükseklik, gölge, desen
   const br = Math.max(3.2, k * 0.6) * (1 + bz * 0.07); const sx = bx * k, sy = by * k;
   g.beginPath(); g.ellipse(sx + bz * k * 0.35, sy + bz * k * 0.45 + br * 0.3, br * 1.05, br * 0.75, 0, 0, 7); g.fillStyle = `rgba(0,0,0,${Math.max(0.12, 0.35 - bz * 0.02)})`; g.fill();

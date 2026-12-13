@@ -206,7 +206,13 @@ UI.screen('tactics', function () {
         ${optRow('tackling', 'Müdahale', 'Sert müdahale kart ve faul riskini artırır', [[0, 'Yumuşak'], [1, 'Normal'], [2, 'Sert']])}
         ${optRow('timeWasting', 'Zaman geçirme', 'Önde olunca', [[0, 'Yok'], [1, 'Bazen'], [2, 'Sık']])}
         ${togRow('offsideTrap', 'Ofsayt taktiği', 'Hat birlikte çıkar')}${togRow('tightMark', 'Adam adama sıkı markaj', '')}${togRow('preventCrosses', 'Ortaları engelle', 'Bekler kanatta erken çıkar')}</div></div></div>`;
-  } else if (cur === 'sp') {
+  } else h += UI.tacLegacy(cur);
+  UI.after = () => document.querySelectorAll('select[data-sp]').forEach(sel => sel.onchange = () => { setTac(t => { t.sp[sel.dataset.sp] = sel.value ? +sel.value : null; }); });
+  return h;
+});
+UI.tacLegacy = function (cur) {
+  const S = Game.S, tac = S.tactic, fam = Game.familiarity(); let h = '';
+  if (cur === 'sp') {
     const sp = tac.sp; const xi = Game.myXI().filter(Boolean);
     const taker = (k, n) => `<div class="q"><div><div class="l">${n}</div></div><select class="inp" style="width:180px;height:38px" data-act="" data-sp="${k}"><option value="">Otomatik</option>${xi.map(p => `<option value="${p.id}" ${sp[k] === p.id ? 'selected' : ''}>${esc(Game.shortN(p.name))} (${p.a[k === 'penTaker' ? 'pen' : k === 'fkTaker' ? 'fk' : 'cor']})</option>`).join('')}</select></div>`;
     h += `<div class="grid2"><div class="card"><h3>Hücumda korner</h3><div class="opt">
@@ -224,9 +230,8 @@ UI.screen('tactics', function () {
       ${[['Diziliş (' + tac.formation + ')', fam.form], ['Topla oyun', fam.poss], ['Pres ve savunma', fam.press], ['Duran toplar', fam.sp]].map(([n, v]) => `<div class="row" style="padding:10px 0;border-top:1px solid var(--line)"><span class="grow">${n}</span><span style="width:50%">${bar(v * 100, v > 0.8 ? 'var(--win)' : v > 0.6 ? 'var(--warn)' : 'var(--loss)')}</span><b class="num" style="width:44px;text-align:right">%${Math.round(v * 100)}</b></div>`).join('')}
       <div class="sec"><h3>Diğer dizilişler</h3></div><div class="chips">${Object.entries(S.fam.form).filter(([f]) => f !== tac.formation).map(([f, v]) => `<span class="pill">${f} · %${Math.round(v * 100)}</span>`).join('') || '<span class="mu sm">Henüz başka diziliş çalışılmadı.</span>'}</div></div>`;
   }
-  UI.after = () => document.querySelectorAll('select[data-sp]').forEach(sel => sel.onchange = () => { setTac(t => { t.sp[sel.dataset.sp] = sel.value ? +sel.value : null; }); });
   return h;
-});
+};
 function setTac(fn) { const S = Game.S; const prev = JSON.parse(JSON.stringify(S.tactic)); fn(S.tactic); Game.onTacticChange(prev, S.tactic); UI.render(); }
 UI.setTac = setTac;
 function optRow(k, n, d, opts) { const v = Game.S.tactic[k]; return `<div class="q" style="flex-wrap:wrap"><div style="min-width:120px"><div class="l">${n}</div>${d ? `<div class="d">${d}</div>` : ''}</div><div class="chips">${opts.map(([ov, on]) => `<button class="chip ${v === ov ? 'on' : ''}" data-act="topt" data-k="${k}" data-v="${ov}">${on}</button>`).join('')}</div></div>`; }
@@ -276,7 +281,7 @@ UI.act('slot', d => {
   pn.querySelectorAll('[data-swap]').forEach(b => b.onclick = () => { const pid = +b.dataset.swap; const lu = Game.myXI().map(p => p && p.id); const j = lu.indexOf(pid); if (j >= 0) lu[j] = cur ? cur.id : null; lu[i] = pid; S.lineup = lu; S.bench = (S.bench || []).filter(x => x !== pid); UI.closeSheet(); UI.render(); });
 });
 UI.actions = { slot: d => { const f = UI.st; UI.st.slot = d.i; } };
-UI.actions.slot = d => document.querySelector(`.slot[data-i="${d.i}"]`) && document.querySelector(`.slot[data-i="${d.i}"]`).click();
+UI.actions.slot = d => { const b = document.querySelector(`[data-act="slot"][data-i="${d.i}"]`); if (b) b.click(); };
 function setTacSilent(fn) { const S = Game.S; const prev = JSON.parse(JSON.stringify(S.tactic)); fn(S.tactic); Game.onTacticChange(prev, S.tactic); }
 UI.act('benchp', d => {
   const S = Game.S; const p = Game.P(+d.id); const xi = Game.myXI(); const slots = E.FORMATIONS[S.tactic.formation];

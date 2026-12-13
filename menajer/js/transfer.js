@@ -119,7 +119,7 @@ Game.negotiate = function (oid, t) {
     const yd = Math.abs(t.years - d.years); sc -= yd * 0.03; if (yd >= 2) issues.push(`${d.years} yıllık sözleşme istiyor`);
     if (d.clause && (!t.clause || t.clause > d.clause * 1.3)) { sc -= 0.06; issues.push(`${money(d.clause)} civarında serbest kalma maddesi istiyor`); }
   }
-  sc += 0.5 + (d.interest - 0.5) * 0.25;
+  sc += 0.5 + (d.interest - 0.5) * 0.25 + (Game.mA('neg') - 10) * 0.007;
   d.rounds++;
   if (sc >= 0.98 - rnd() * 0.06) {
     o.stage = 'medical'; o.final = t; o.due = Game.addDays(S.date, 1);

@@ -33,6 +33,7 @@
 <script src="js/ui-world.js"></script>
 <script src="js/ui-staff.js"></script>
 <script src="js/ui-match.js"></script>
+<script src="js/ui-start.js"></script>
 <script>
 Game.loadWorld().then(() => UI.renderStart()).catch(e => { document.getElementById('app').innerHTML = '<div class="empty">Veri yüklenemedi: ' + e.message + '</div>'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});

@@ -54,7 +54,7 @@ Game.age = p => DB.ageAt(p.dob, new Date(Game.S ? Game.S.date + 'T12:00:00Z' : D
 // ---------------- kariyer ----------------
 Game.newCareer = function (profile, clubId) {
   const W = Game.W;
-  const S = Game.S = { ver: 2, attrV: 3, manager: profile.name, me: { name: profile.name, nat: profile.nat || 'Türkiye', born: profile.born || 1985, past: profile.past, lic: profile.lic, style: profile.style || 'balanced', rep: Game.startRep(profile.past, profile.lic), hist: [] },
+  const S = Game.S = { ver: 2, attrV: 3, manager: profile.name, me: { name: profile.name, nat: profile.nat || 'Türkiye', born: profile.born || 1985, past: profile.past, lic: profile.lic, style: profile.style || 'balanced', rep: Game.startRep(profile.past, profile.lic), hist: [], at: Object.assign({}, profile.at || {}), av: Object.assign({}, profile.av || {}), dob: profile.dob || null },
     club: null, unemployed: true, date: '2026-07-01', season: 2026, id: 1, inbox: [], news: [], fixtures: {}, transfers: [], offers: [], shortlist: [], hist: [], trophies: [], apps: [], jobOffers: [],
     tactic: E.DEFAULT_TACTIC(), lineup: null, bench: null, captain: null,
     fam: { form: {}, poss: 0.55, press: 0.55, sp: 0.45 }, train: { focus: 'bal', int: 1, ind: {} },
@@ -292,7 +292,7 @@ Game.applyResult = function (fx, res, isUser) {
     S.fans = clamp(Math.round(S.fans + delta * 4 + (my[0] - my[1]) * 0.6), 0, 100);
     for (const p of Game.squad(S.club)) p.morale = clamp(p.morale + (r === 'G' ? 5 : r === 'B' ? 0 : -5), 0, 100);
     // maçın uyuma katkısı
-    const f = S.fam; f.form[S.tactic.formation] = clamp((f.form[S.tactic.formation] || 0.4) + 0.025, 0, 1); f.poss = clamp(f.poss + 0.012, 0, 1); f.press = clamp(f.press + 0.012, 0, 1);
+    const f = S.fam, tk = Game.mM('tac', 0.4); f.form[S.tactic.formation] = clamp((f.form[S.tactic.formation] || 0.4) + 0.025 * tk, 0, 1); f.poss = clamp(f.poss + 0.012 * tk, 0, 1); f.press = clamp(f.press + 0.012 * tk, 0, 1);
     // gelir
     if (fx.h === S.club) { const inc = Math.round(me.seats * (0.55 + S.fans / 250) * (12 + me.rep * 0.45)); me.balance += inc; S.lastGate = inc; }
     S.prepFor = null;
@@ -487,6 +487,7 @@ Game.playerTalk = function (pid, k) {
   if (k === 'more') { v = ps.amb >= 13 ? 4 : -2; txt = v > 0 ? 'Kendini kanıtlamaya hazır olduğunu söyledi.' : 'Ondan beklentinizi baskı olarak algıladı.'; }
   if (k === 'promise') { v = 9; Game.S.promises.push({ pid, made: Game.S.date, k: 'time', until: addDays(Game.S.date, 42) }); txt = 'Daha fazla forma şansı vereceğiniz sözüne sevindi. 6 hafta içinde sözünüzü tutmanızı bekliyor.'; }
   if (k === 'calm' ) { v = p.wantAway ? (ps.loy >= 12 ? 8 : 2) : 2; if (v >= 8) p.wantAway = false; txt = v >= 8 ? 'Konuşmanız onu ikna etti, takımda kalmaya odaklandı.' : 'Sözlerinizi dinledi ama kafası hâlâ karışık.'; }
+  { const mm = Game.mM('man', 0.35); v = Math.round(v > 0 ? v * mm : v * (2 - mm)); }
   p.talkBoost = clamp((p.talkBoost || 0) + v, -20, 20); p.morale = clamp(p.morale + v * 0.6, 0, 100);
   p.lastTalk = Game.S.date;
   return { v, txt };
@@ -523,7 +524,7 @@ Game.makePress = function (ctx, fx) {
 };
 Game.answerPress = function (qi, ai) {
   const S = Game.S, pr = S.pendingPress; if (!pr) return null;
-  const e = pr.qs[qi].a[ai].e; const out = [];
+  const e0 = pr.qs[qi].a[ai].e, mk = Game.mM('med', 0.4), e = {}; for (const k in e0) e[k] = typeof e0[k] === 'number' ? Math.round(e0[k] > 0 ? e0[k] * mk : e0[k] * (2 - mk)) : e0[k]; const out = [];
   if (e.team) { for (const p of Game.squad(S.club)) p.morale = clamp(p.morale + e.team * (p.ps.prs >= 12 ? 1 : 0.6), 0, 100); out.push(e.team > 2 ? 'Oyuncular sözlerinizden güç aldı.' : 'Oyuncular açıklamanızı olumlu karşıladı.'); }
   if (e.risk && Game.nextUserMatch()) S.pressRisk = (S.pressRisk || 0) + 1;
   if (e.board) { S.board.conf = clamp(S.board.conf + e.board, 0, 100); out.push(e.board > 0 ? 'Yönetim açıklamanızı beğendi.' : 'Yönetim açıklamanızdan rahatsız oldu.'); }
@@ -775,7 +776,7 @@ Game.save = async function (slot) {
   const data = Game.serialize();
   await idbPut(slot, data);
   const meta = JSON.parse(localStorage.getItem('menajer_meta') || '{}');
-  meta[slot] = { club: Game.S.club ? Game.myClub().name : 'Boşta', cid: Game.S.club, date: Game.S.date, manager: Game.S.manager, ts: Date.now(), lg: Game.S.club ? Game.L(Game.myClub().lg).name : '' };
+  meta[slot] = { club: Game.S.club ? Game.myClub().name : 'Boşta', cid: Game.S.club, date: Game.S.date, manager: Game.S.manager, ts: Date.now(), lg: Game.S.club ? Game.L(Game.myClub().lg).name : '', av: Game.S.me && Game.S.me.av, rep: Game.S.me && Game.S.me.rep, season: Game.S.season, started: (meta[slot] && meta[slot].started) || Date.now() };
   localStorage.setItem('menajer_meta', JSON.stringify(meta));
 };
 Game.resetWorld = function () { Game.W = Game.RAW ? DB.build(JSON.parse(Game.RAW)) : null; Game.S = null; };
@@ -796,6 +797,20 @@ Game.load = async function (slot) {
   return true;
 };
 Game.deleteSave = async function (slot) { await idbDel(slot); const meta = JSON.parse(localStorage.getItem('menajer_meta') || '{}'); delete meta[slot]; localStorage.setItem('menajer_meta', JSON.stringify(meta)); };
+Game.saveAs = async function () { Game.slot = 'k' + Date.now(); return Game.save(Game.slot); };
+// menajer özellikleri (1-20): oyuna etkisi çarpan olarak
+Game.MATTR = [
+  { k: 'tac', n: 'Taktik bilgisi', d: 'Takım yeni taktiklere ve dizilişlere daha hızlı alışır.' },
+  { k: 'mot', n: 'Motivasyon', d: 'Devre arası ve maç önü konuşmalarının etkisi artar.' },
+  { k: 'man', n: 'Adam yönetimi', d: 'Oyuncularla birebir konuşmalar daha iyi sonuç verir, kırgınlıklar azalır.' },
+  { k: 'yth', n: 'Genç geliştirme', d: 'Genç oyuncular daha hızlı gelişir.' },
+  { k: 'med', n: 'Medya yönetimi', d: 'Basın toplantılarındaki sözleriniz daha etkili olur, riskli cevaplar daha az zarar verir.' },
+  { k: 'neg', n: 'Pazarlık', d: 'Sözleşme görüşmelerinde oyuncular ve menajerleri daha kolay ikna olur.' }
+];
+Game.mA = k => { const a = Game.S && Game.S.me && Game.S.me.at; return a && a[k] != null ? a[k] : 10; };
+Game.mM = (k, span) => 1 + (Game.mA(k) - 10) / 10 * (span || 0.3);
+{ const _te = Game.talkEffect; Game.talkEffect = function () { const r = _te.apply(this, arguments); if (Array.isArray(r) && typeof r[0] === 'number') { const m = Game.mM('mot', 0.35); r[0] = Math.round((r[0] > 0 ? r[0] * m : r[0] * (2 - m)) * 10) / 10; } return r; }; }
+{ const _dv = Game.develop; Game.develop = function (p, youth) { const S = Game.S, mine = S && ((S.club && p.club === S.club) || youth); const c0 = p.ca; const r = _dv.apply(this, arguments); if (mine && p.ca > c0 && Game.age(p) <= 23) p.ca = Math.min(p.pa, c0 + (p.ca - c0) * Game.mM('yth', 0.35)); return r; }; }
 Game.saves = () => JSON.parse(localStorage.getItem('menajer_meta') || '{}');
 
 G.Game = Game;

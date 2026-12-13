@@ -28,12 +28,15 @@
 <script src="js/world.js"></script>
 <script src="js/transfer.js"></script>
 <script src="js/staff.js"></script>
+<script src="js/press.js"></script>
+<script src="js/stadium.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/ui-squad.js"></script>
 <script src="js/ui-world.js"></script>
 <script src="js/ui-staff.js"></script>
 <script src="js/ui-match.js"></script>
 <script src="js/ui-start.js"></script>
+<script src="js/ui-press.js"></script>
 <script>
 Game.loadWorld().then(() => UI.renderStart()).catch(e => { document.getElementById('app').innerHTML = '<div class="empty">Veri yüklenemedi: ' + e.message + '</div>'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});

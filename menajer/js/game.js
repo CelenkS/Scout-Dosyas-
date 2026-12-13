@@ -294,7 +294,7 @@ Game.applyResult = function (fx, res, isUser) {
     // maçın uyuma katkısı
     const f = S.fam, tk = Game.mM('tac', 0.4); f.form[S.tactic.formation] = clamp((f.form[S.tactic.formation] || 0.4) + 0.025 * tk, 0, 1); f.poss = clamp(f.poss + 0.012 * tk, 0, 1); f.press = clamp(f.press + 0.012 * tk, 0, 1);
     // gelir
-    if (fx.h === S.club) { const inc = Math.round(me.seats * (0.55 + S.fans / 250) * (12 + me.rep * 0.45)); me.balance += inc; S.lastGate = inc; }
+    if (fx.h === S.club) { const att = Game.attendance ? Game.attendance(fx) : { n: Math.round(me.seats * 0.75) }; const inc = Math.round(att.n * (12 + me.rep * 0.45)); me.balance += inc; S.lastGate = inc; S.lastAtt = { n: att.n, seats: me.seats, d: fx.d, opp: fx.a }; fx.att = att.n; }
     S.prepFor = null;
     Game.checkPromises();
   }

@@ -185,7 +185,7 @@ Game.aiTactic = function (cid, oppId, form, home) {
 };
 Game.scoutReport = function (cid) {
   const m = Game.mgrOf(cid), c = Game.C(cid); const form = Game.clubForm(cid); const st = STYLES[(m && m.style) || 'balanced'];
-  const sq = Game.squad(cid).filter(Game.avail).sort((a, b) => b.ca - a.ca); const key = sq.slice(0, 3);
+  const sq = Game.squad(cid).filter(Game.avail).sort((a, b) => b.ca - a.ca); const key = sq.filter(p => p.pos !== 'GK').slice(0, 3); if (sq[0] && sq[0].pos === 'GK') key.splice(1, 0, sq[0]); key.length = Math.min(key.length, 3);
   const fx = Game.allFixturesOf(cid).filter(x => x.hg != null).slice(-5);
   const res = fx.map(x => { const my = x.h === cid ? [x.hg, x.ag] : [x.ag, x.hg]; return my[0] > my[1] || (x.pens && (x.h === cid ? x.pens.h > x.pens.a : x.pens.a > x.pens.h) && my[0] === my[1]) ? 'G' : my[0] < my[1] ? 'M' : 'B'; });
   const inj = Game.squad(cid).filter(p => p.inj || p.ban).map(p => p.name);

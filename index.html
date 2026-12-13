@@ -1981,6 +1981,27 @@ body{font-family:var(--font-ui)}
 .fxl-t b{width:22px;text-align:right;font:800 17px var(--font-num);color:var(--ink);font-variant-numeric:tabular-nums}
 .fxl-t.lost b{color:var(--ink2)}
 .fxl-t b.live{color:var(--live)}
+
+/* oyuncu ekle: arama */
+.df-acw{position:relative}
+.df-ac{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;background:var(--surface);border-radius:16px;box-shadow:0 12px 32px rgba(10,20,35,.18),0 0 0 1px var(--line);max-height:300px;overflow-y:auto;overscroll-behavior:contain;padding:4px}
+.ds-2 .df-ac{min-width:min(330px,calc(100vw - 32px))}
+.ds-2>div:last-child .df-ac{left:auto}
+.df-ac-h{padding:8px 10px 4px;font:600 12px var(--font-ui);color:var(--ink2)}
+.df-ac-row{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:8px 10px;border-radius:12px;text-align:left;color:var(--ink);cursor:pointer}
+.df-ac-row:active,.df-ac-row:hover{background:var(--soft)}
+.df-av{width:34px;height:34px;border-radius:50%;object-fit:cover;flex:none;background:var(--soft)}
+.df-av-l{display:grid;place-items:center;background:none;border-radius:8px}
+.df-av-l img{width:28px;height:28px;object-fit:contain}
+.df-ac-m{display:flex;flex-direction:column;min-width:0;flex:1}
+.df-ac-m b{font:600 14.5px var(--font-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.df-ac-m small{font:400 12.5px var(--font-ui);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.df-ac-msg{padding:12px;font:400 13px/1.4 var(--font-ui);color:var(--ink2)}
+.df-ac-msg.busy{color:var(--ink2);font-style:italic}
+.df-ac-msg.err{color:var(--bad)}
+.df-picked{display:flex;align-items:center;gap:10px;margin-top:8px;padding:8px 10px;border-radius:14px;background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.df-picked[hidden],.df-ac[hidden]{display:none}
+.df-unpick{border:0;background:none;color:var(--ink2);font:600 13px var(--font-ui);padding:6px}
 </style>
 </head>
 <body>
@@ -9541,9 +9562,10 @@ async function openDossierForm(id, onDone, prefill){
   const fp = !id && !prefill ? state.followedPlayers.filter(p=> !list.some(x=>x.apiId===p.id)) : [];
   ov.innerHTML = `<div class="modal ds-form" role="dialog" aria-label="${id?'Oyuncuyu düzenle':'Oyuncu ekle'}">
     <div class="ds-sheet-h"><b>${id?'Oyuncuyu düzenle':'Oyuncu ekle'}</b><button class="ds-x" data-close aria-label="Kapat">×</button></div>
-    ${fp.length ? `<div class="ds-lbl">Takip ettiklerinden seç</div><div class="ds-pick">${fp.slice(0,12).map(p=>`<button data-fp="${p.id}">${p.photo?`<img src="${esc(p.photo)}" alt="">`:''}${esc(p.name)}</button>`).join('')}</div><div class="ds-or">ya da elle yaz</div>` : ''}
-    <label class="ds-lbl" for="dfName">Ad soyad</label><input id="dfName" class="ds-in" value="${esc(d.name||'')}" placeholder="Örn. Arda Yılmaz" autocomplete="off">
-    <div class="ds-2"><div><label class="ds-lbl" for="dfTeam">Takım</label><input id="dfTeam" class="ds-in" value="${esc(d.team||'')}" placeholder="Örn. Bursaspor U19"></div>
+    ${fp.length ? `<div class="ds-lbl">Takip ettiklerinden seç</div><div class="ds-pick">${fp.slice(0,12).map(p=>`<button data-fp="${p.id}">${p.photo?`<img src="${esc(p.photo)}" alt="">`:''}${esc(p.name)}</button>`).join('')}</div><div class="ds-or">ya da ara</div>` : ''}
+    <label class="ds-lbl" for="dfName">Ad soyad</label><div class="df-acw"><input id="dfName" class="ds-in" value="${esc(d.name||'')}" placeholder="Oyuncu ara ya da adını yaz" autocomplete="off" autocapitalize="words" enterkeyhint="search"><div class="df-ac" id="dfNameAc" hidden></div></div>
+    <div class="df-picked" id="dfPicked" hidden></div>
+    <div class="ds-2"><div><label class="ds-lbl" for="dfTeam">Takım</label><div class="df-acw"><input id="dfTeam" class="ds-in" value="${esc(d.team||'')}" placeholder="Takım ara" autocomplete="off" enterkeyhint="search"><div class="df-ac" id="dfTeamAc" hidden></div></div></div>
       <div><label class="ds-lbl" for="dfBy">Doğum yılı</label><input id="dfBy" class="ds-in" inputmode="numeric" value="${d.birthYear||''}" placeholder="2007"></div></div>
     <div class="ds-lbl">Mevki</div><div class="ds-chips" id="dfPos">${DS_POS.map(p=>`<button data-v="${p}" class="${d.pos===p?'on':''}" title="${DS_POS_LONG[p]}">${p}</button>`).join('')}</div>
     <div class="ds-lbl">Kullandığı ayak</div><div class="ds-seg" id="dfFoot">${['Sağ','Sol','İki ayak'].map(x=>`<button data-v="${x}" class="${d.foot===x?'on':''}">${x}</button>`).join('')}</div>
@@ -9556,6 +9578,7 @@ async function openDossierForm(id, onDone, prefill){
   ['#dfPos','#dfFoot','#dfSt'].forEach(sel=> ov.querySelectorAll(sel+' button').forEach(b=> b.onclick = ()=>{ const was = b.classList.contains('on'); ov.querySelectorAll(sel+' button').forEach(x=>x.classList.remove('on')); if(!was || sel==='#dfSt') b.classList.add('on'); }));
   let apiPick = null;
   ov.querySelectorAll('[data-fp]').forEach(b=> b.onclick = ()=>{ const p = state.followedPlayers.find(x=>String(x.id)===b.getAttribute('data-fp')); if(!p) return; apiPick = p; ov.querySelector('#dfName').value = p.name; ov.querySelector('#dfTeam').value = (p.team&&p.team.name)||''; ov.querySelectorAll('[data-fp]').forEach(x=>x.classList.toggle('on', x===b)); });
+  dfAttachSearch(ov, p=>{ apiPick = p; ov.querySelectorAll('[data-fp]').forEach(x=>x.classList.remove('on')); });
   const close = ()=> ov.remove();
   ov.addEventListener('click', e=>{ if(e.target===ov || e.target.closest('[data-close]')) close(); });
   ov.querySelector('#dfSave').onclick = async ()=>{
@@ -11493,7 +11516,105 @@ async function sxFixtures(sl, box){
   }catch(e){ box.innerHTML = '<div class="sx-empty"><b>Fikstür yüklenemedi</b><span>'+esc(e.message)+'</span></div>'; }
 }
 
-var APP_BUILD = '2026-12-13.7';
+
+// ---------- oyuncu ekle: API araması ve kadrodan seçim ----------
+const DF_POS = {Goalkeeper:'KL', Defender:'STP', Midfielder:'MO', Attacker:'SF', G:'KL', D:'STP', M:'MO', F:'SF'};
+const DF_POS_TR = {Goalkeeper:'Kaleci', Defender:'Defans', Midfielder:'Orta saha', Attacker:'Forvet'};
+function dfAttachSearch(ov, setPick){
+  const nIn = ov.querySelector('#dfName'), tIn = ov.querySelector('#dfTeam');
+  const nAc = ov.querySelector('#dfNameAc'), tAc = ov.querySelector('#dfTeamAc');
+  const picked = ov.querySelector('#dfPicked');
+  let team = null, squad = null, nSeq = 0, tSeq = 0, nT, tT, items = {};
+  const row = (it)=>{ items[it.key] = it; return `<button type="button" class="df-ac-row" data-key="${esc(it.key)}">${it.kind==='team' ? `<span class="df-av df-av-l">${sxImg(it.img,'')}</span>` : sxImg(it.img,'df-av')}<span class="df-ac-m"><b>${esc(it.name)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span></button>`; };
+  const msg = (t, cls)=> `<div class="df-ac-msg ${cls||''}">${t}</div>`;
+  const show = (box, html)=>{ box.innerHTML = html; box.hidden = !html; };
+  const hideAll = ()=>{ nAc.hidden = true; tAc.hidden = true; };
+  const age = (p)=> p.age ? p.age+' yaş' : '';
+  const mapP = (p, tm)=>({key:'p'+p.id, kind:'player', id:p.id, name:p.name, img:p.photo, age:p.age, birth:p.birth && p.birth.date, pos:p.position, nat:p.nationality, team:tm||null,
+    sub:[tm && tm.name, DF_POS_TR[p.position]||p.position, age(p), p.nationality].filter(Boolean).join(', ')});
+
+  // ---- oyuncu ----
+  function squadList(q){
+    const n = sxNorm(q);
+    const l = squad.filter(p=> !n || sxNorm(p.name).includes(n));
+    if(!l.length) return msg('Kadroda bu isimde oyuncu yok. Adı elle yazıp devam edebilirsin.');
+    return `<div class="df-ac-h">${esc(team.name)} kadrosu</div>` + l.slice(0,40).map(p=> row(mapP(p, team))).join('');
+  }
+  async function nSearch(){
+    const q = nIn.value.trim(), aq = sxNorm(q), seq = ++nSeq;
+    if(squad){ show(nAc, squadList(q)); return; }
+    if(aq.length < 3){ show(nAc, q ? msg('Aramak için en az 3 harf yaz.') : ''); return; }
+    const local = state.followedPlayers.filter(p=> sxNorm(p.name).includes(aq)).map(p=>({key:'p'+p.id, kind:'player', id:p.id, name:p.name, img:p.photo, pos:p.position, team:p.team||null, sub:[p.team&&p.team.name, 'takip ediyorsun'].filter(Boolean).join(', ')}));
+    show(nAc, local.map(row).join('') + msg('Aranıyor…', 'busy'));
+    let r = [];
+    try{ r = await apiFetch('/players/profiles', {search:aq}, 'high'); }
+    catch(e){ if(seq!==nSeq) return; show(nAc, local.map(row).join('') + msg('Arama yapılamadı: '+esc(e.message||'bağlantı hatası')+'. Adı elle yazabilirsin.', 'err')); return; }
+    if(seq!==nSeq) return;
+    const ids = new Set(local.map(x=>x.id));
+    const rem = (r||[]).filter(x=> x && x.player && !ids.has(x.player.id) && ids.add(x.player.id)).slice(0,20).map(x=> mapP(x.player, x.statistics && x.statistics[0] && x.statistics[0].team));
+    const all = local.concat(rem);
+    show(nAc, all.length ? all.map(row).join('') : msg('“'+esc(q)+'” için oyuncu bulunamadı. Önce takımı seçersen kadrodan seçebilirsin, ya da adı elle yazıp devam et.'));
+  }
+  async function pickPlayer(it){
+    setPick({id:it.id, name:it.name, photo:it.img||null, team:it.team});
+    nIn.value = it.name;
+    const by = ov.querySelector('#dfBy');
+    const y = it.birth ? parseInt(it.birth.slice(0,4),10) : (it.age ? new Date().getFullYear() - it.age : null);
+    if(y && !by.value) by.value = y;
+    const code = DF_POS[it.pos];
+    if(code && !ov.querySelector('#dfPos .on')){ const b = ov.querySelector(`#dfPos [data-v="${code}"]`); b && b.classList.add('on'); }
+    if(it.team && it.team.name && !tIn.value.trim()) tIn.value = it.team.name;
+    picked.innerHTML = `${sxImg(it.img,'df-av')}<span class="df-ac-m"><b>${esc(it.name)}</b><small>Maç verileri bu oyuncudan gelecek</small></span><button type="button" class="df-unpick">Kaldır</button>`;
+    picked.hidden = false;
+    picked.querySelector('.df-unpick').onclick = ()=>{ setPick(null); picked.hidden = true; };
+    hideAll();
+    if(!tIn.value.trim()){
+      try{ const r = await apiFetch('/players', {id:it.id, season:state.season}, 'high'); const tm = r && r[0] && r[0].statistics && r[0].statistics[0] && r[0].statistics[0].team; if(tm && tm.name && !tIn.value.trim()) tIn.value = tm.name; }catch(e){}
+    }
+  }
+
+  // ---- takım ----
+  async function tSearch(){
+    const q = tIn.value.trim(), aq = sxNorm(q), seq = ++tSeq;
+    if(aq.length < 3){ show(tAc, q ? msg('En az 3 harf yaz.') : ''); return; }
+    const local = state.followed.filter(t=> sxNorm(t.name).includes(aq)).map(t=>({key:'t'+t.id, kind:'team', id:t.id, name:t.name, img:t.logo, sub:'takip ediyorsun'}));
+    show(tAc, local.map(row).join('') + msg('Aranıyor…', 'busy'));
+    let r = [];
+    try{ r = await apiFetch('/teams', {search:aq}, 'high'); }
+    catch(e){ if(seq!==tSeq) return; show(tAc, local.map(row).join('') + msg('Arama yapılamadı. Takımı elle yazabilirsin.', 'err')); return; }
+    if(seq!==tSeq) return;
+    const ids = new Set(local.map(x=>x.id));
+    const rem = (r||[]).filter(x=> x && x.team && !ids.has(x.team.id) && ids.add(x.team.id)).slice(0,15).map(x=>({key:'t'+x.team.id, kind:'team', id:x.team.id, name:x.team.name, img:x.team.logo, sub:[x.team.country, x.venue && x.venue.city].filter(Boolean).join(', ')}));
+    const all = local.concat(rem);
+    show(tAc, all.length ? all.map(row).join('') : msg('Takım bulunamadı. Elle yazıp devam edebilirsin.'));
+  }
+  async function pickTeam(it){
+    team = {id:it.id, name:it.name, logo:it.img}; squad = null;
+    tIn.value = it.name; hideAll();
+    nIn.placeholder = 'Kadrodan oyuncu seç';
+    show(nAc, msg('Kadro yükleniyor…', 'busy'));
+    try{
+      const r = await apiFetch('/players/squads', {team:it.id}, 'high');
+      squad = (r && r[0] && r[0].players) || [];
+      if(!squad.length){ squad = null; show(nAc, msg('Bu takımın kadrosu bulunamadı. Oyuncunun adını yazıp ara.')); return; }
+      if(!nIn.value.trim() || document.activeElement===nIn) show(nAc, squadList(nIn.value.trim()));
+      nIn.focus();
+    }catch(e){ squad = null; show(nAc, msg('Kadro yüklenemedi. Oyuncunun adını yazıp ara.', 'err')); }
+  }
+
+  nIn.addEventListener('input', ()=>{ setPick(null); picked.hidden = true; clearTimeout(nT); nT = setTimeout(nSearch, squad ? 0 : 450); });
+  nIn.addEventListener('focus', ()=>{ tAc.hidden = true; if(squad) show(nAc, squadList(nIn.value.trim())); });
+  tIn.addEventListener('input', ()=>{ team = null; squad = null; nIn.placeholder = 'Oyuncu ara ya da adını yaz'; clearTimeout(tT); tT = setTimeout(tSearch, 450); });
+  tIn.addEventListener('focus', ()=>{ nAc.hidden = true; });
+  [nAc, tAc].forEach(box=>{
+    box.addEventListener('pointerdown', e=>{ if(e.target.closest('.df-ac-row')) e.preventDefault(); });
+    box.addEventListener('click', e=>{ const b = e.target.closest('.df-ac-row'); if(!b) return; const it = items[b.getAttribute('data-key')]; if(!it) return; it.kind==='team' ? pickTeam(it) : pickPlayer(it); });
+  });
+  [nIn, tIn].forEach(i=> i.addEventListener('keydown', e=>{ if(e.key==='Escape'){ hideAll(); e.stopPropagation(); } if(e.key==='Enter'){ e.preventDefault(); const box = i===nIn ? nAc : tAc; const f = box.querySelector('.df-ac-row'); if(f && !box.hidden) f.click(); } }));
+  ov.addEventListener('click', e=>{ if(!e.target.closest('.df-acw')) hideAll(); });
+}
+
+var APP_BUILD = '2026-12-13.8';
 // ---------- init ----------
 (async function init(){
   await loadSettings();

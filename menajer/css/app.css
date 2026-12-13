@@ -1241,3 +1241,10 @@ select.cs-native{display:none!important}
 @media (max-width:900px){.mt-kpis{grid-template-columns:repeat(3,1fr)}.mt-shg{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:600px){.sheet .pane.wide{width:100%;max-height:94vh}.mt-hd,.mt-kpis,.mt-body,.mt-ft{padding-left:12px;padding-right:12px}.mt-tabs{margin:12px 12px 0}.mt-kpis{grid-template-columns:repeat(2,1fr)}.mt-kpis .op{grid-column:span 2}.mt-shg{grid-template-columns:repeat(2,1fr)}.mt-roles{grid-template-columns:1fr}.mt-ft .btn{flex:1}}
 .mt-hd,.mt-kpis,.mt-tabs,.mt-ft{flex:none}
+
+/* v11: maç sonu çıkışı her zaman erişilebilir (iOS Safari araç çubuğu) */
+.ftbar{position:sticky;bottom:0;z-index:5;margin:16px -12px 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,rgba(9,15,20,0),rgba(9,15,20,.94) 30%)}
+.ftbar .btn{height:54px;font-size:17px}
+.sheet .pane{max-height:88vh;max-height:88dvh}
+.sheet .pane.wide{max-height:92dvh}
+.sh-ft{position:sticky;bottom:calc(-18px - var(--safeB,0px));margin:14px -16px calc(-18px - var(--safeB,0px));padding:12px 16px calc(14px + var(--safeB,0px));background:var(--s1);border-top:1px solid var(--line)}

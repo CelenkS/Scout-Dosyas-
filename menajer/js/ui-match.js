@@ -85,8 +85,8 @@ function talkSheet(ctx, done) {
     const rs = Game.doTeamTalk(x.m, ctx, b.dataset.k); const avg = rs.reduce((s, r) => s + r.v, 0) / Math.max(1, rs.length);
     const pn2 = UI.sheet(`<h2>Oyuncuların tepkisi</h2><p class="tx2">${avg >= 4 ? 'Takım çok motive oldu, gözlerinde ateş var.' : avg >= 1 ? 'Oyuncular sözlerini olumlu karşıladı.' : avg >= -2 ? 'Konuşma soyunma odasında pek karşılık bulmadı.' : 'Bazı oyuncular sözlerine tepki gösterdi; atmosfer gergin.'}</p>
       <div class="react">${rs.filter(r => !r.p.out || r.p.subbed === undefined).slice(0, 16).map(r => `<div class="r">${face(r.p, 26)}<span class="grow"><b class="ell" style="display:block">${esc(r.p.sn)}</b><span style="color:${r.v >= 3 ? 'var(--win)' : r.v <= -3 ? 'var(--loss)' : 'var(--mu)'}">${esc(r.txt)}</span></span></div>`).join('')}</div>
-      <button class="btn pri wide" style="margin-top:14px" id="tgo">Devam</button>`, { lock: true });
-    pn2.querySelector('#tgo').onclick = () => { UI.closeSheet(); done(); };
+      <div class="sh-ft"><button class="btn pri wide" id="tgo">Devam</button></div>`, { lock: true });
+    pn2.querySelector('#tgo').onclick = () => { UI.closeSheet(); try { done(); } catch (e) { console.error(e); finish(); } };
   });
 }
 // ---------------- canlı maç ----------------
@@ -638,20 +638,26 @@ function finalScreen() {
     <div class="card" style="margin-top:12px"><div class="row">${UI.face({ name: nm(motm[1], motm[0].id), img: (Game.P(motm[0].id) || {}).img }, 46)}<div class="grow"><div class="mu xs">Maçın oyuncusu</div><b style="font:700 19px var(--fh)">${esc(nm(motm[1], motm[0].id))}</b></div><span class="rate r-hi" style="font-size:18px;height:32px;min-width:46px">${motm[0].rating.toFixed(1)}</span></div></div>
     <div class="grid2" style="margin-top:12px">${[0, 1].map(s => `<div><div class="sec" style="margin-top:0"><h3>${esc(m.teams[s].short)}</h3></div><div class="card flat list">${res.players[s].slice().sort((a, b) => b.rating - a.rating).map(r => `<div class="li"><span class="grow ell sm">${esc(nm(s, r.id))}${r.goals ? ' ⚽'.repeat(r.goals) : ''}${r.ast ? ' <span class="mu xs">A' + r.ast + '</span>' : ''}${r.inj ? ' <span class="tag inj">Sakat ' + r.inj + 'g</span>' : ''}${r.red ? ' 🟥' : r.yc ? ' 🟨' : ''}</span><span class="mu xs">${r.mins}'</span><span class="rate ${rateCls(r.rating)}">${r.rating.toFixed(1)}</span></div>`).join('')}</div></div>`).join('')}</div>
     <div class="sec"><h2>İstatistikler</h2></div>${statsHtml(m)}
-    <button class="btn club wide" style="height:54px;font-size:17px;margin:16px 0" id="ftgo">${x.talks.ft ? 'Devam' : 'Soyunma odasına'}</button></div>`;
+    <div class="ftbar"><button class="btn club wide" id="ftgo">${x.talks.ft ? 'Devam' : 'Soyunma odasına'}</button></div></div>`;
   window.scrollTo(0, 0);
+  // canlı maç kaynaklarını bırak (iOS Safari'de canvas belleği dolunca sayfa çizilemiyor / dokunuşlar takılıyordu)
+  window.onresize = null; cancelAnimationFrame(x.raf); if (x.cv) { try { x.cv.width = 0; x.cv.height = 0; } catch (e) {} x.cv = null; }
   document.getElementById('ftgo').onclick = () => { if (!x.talks.ft) { x.talks.ft = true; talkSheet('ft', () => finish()); } else finish(); };
   if (win && !x.fast) flash('Galibiyet', '', true);
 }
 function finish() {
-  const x = M(); if (!x || x.applied) return; x.applied = true;
-  Game.applyResult(x.fx, x.res, true);
-  // maçta sakatlanan oyuncular için sağlık ekibi raporu
-  for (const r of x.res.players[x.side]) if (r.inj) { const p = Game.P(r.id); Game.mail('Sağlık ekibi', `${p.name} sakatlandı`, `${p.name} maçta sakatlandı ve yaklaşık <b>${r.inj} gün</b> sahalardan uzak kalacak.`, 'med', { pid: p.id }); }
+  const x = M(); if (!x) { UI.render(); return; }
+  // sonuç bir kez işlenir; bir adım hata verse bile oyuncu maç ekranında kilitli kalmaz
+  if (!x.applied) { x.applied = true;
+    try { Game.applyResult(x.fx, x.res, true); } catch (e) { console.error('applyResult', e); }
+    try { for (const r of x.res.players[x.side]) if (r.inj) { const p = Game.P(r.id); if (p) Game.mail('Sağlık ekibi', `${p.name} sakatlandı`, `${p.name} maçta sakatlandı ve yaklaşık <b>${r.inj} gün</b> sahalardan uzak kalacak.`, 'med', { pid: p.id }); } } catch (e) { console.error(e); } }
   let post = null; try { if (Game.S.club && Game.makePress && Game.pressSummary) post = Game.makePress('post', x.fx, Game.pressSummary(x.fx, x.m, x.side)); } catch (e) { post = null; }
   window.onresize = null; cancelAnimationFrame(x.raf); UI.match = null; UI.stack = []; UI.view = 'home';
-  UI.autosave();
-  if (post && post.qs && post.qs.length) UI.pressRoom(post, () => { UI.autosave(); UI.render(); }); else UI.render();
+  try { UI.closeSheet(); } catch (e) {}
+  try { UI.autosave(); } catch (e) {}
+  window.scrollTo(0, 0);
+  try { if (post && post.qs && post.qs.length) { UI.pressRoom(post, () => { UI.autosave(); UI.render(); }); return; } } catch (e) { console.error('pressRoom', e); }
+  UI.render();
 }
 function skipToEnd() {
   const x = M(), m = x.m; x.fast = true; x.playing = false; m.teams[x.side].assist = true;

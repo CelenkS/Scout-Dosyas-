@@ -58,8 +58,8 @@ function crest(cid, s) {
 const SIL = '<svg class="sil" viewBox="0 0 40 40"><circle cx="20" cy="15" r="7.5" fill="currentColor"/><path d="M5 40c1.5-9 7.5-14 15-14s13.5 5 15 14z" fill="currentColor"/></svg>';
 UI.SIL = SIL; UI.crest = crest; UI.esc = esc; UI.money = money; UI.clamp = clamp;
 function face(p, s) {
-  const url = DB.imgUrl(p); const fi = SIL;
-  return `<span class="face" style="--s:${s || 40}px">${url ? `<img src="${url}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=UI.SIL">` : fi}</span>`;
+  const url = DB.imgUrl(p); const gen = UI.pav && p && p.id;
+  return `<span class="face${url ? '' : ' gen'}" style="--s:${s || 40}px">${url ? `<img src="${url}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('gen');this.outerHTML=${gen ? `UI.pavById(${p.id})` : 'UI.SIL'}">` : gen ? UI.pav(p) : SIL}</span>`;
 }
 const POS_TR = { GK: 'KL', CB: 'STP', LB: 'SLB', RB: 'SĞB', DM: 'DOS', CM: 'MO', AM: 'OOS', LM: 'SLO', RM: 'SĞO', LW: 'SLK', RW: 'SĞK', ST: 'SNT', SS: 'SNT' };
 const POS_LONG = { GK: 'Kaleci', CB: 'Stoper', LB: 'Sol bek', RB: 'Sağ bek', DM: 'Defansif orta saha', CM: 'Merkez orta saha', AM: 'Ofansif orta saha', LM: 'Sol orta saha', RM: 'Sağ orta saha', LW: 'Sol kanat', RW: 'Sağ kanat', ST: 'Santrfor' };

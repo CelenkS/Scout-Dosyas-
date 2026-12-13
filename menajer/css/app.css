@@ -1063,3 +1063,5 @@ select.cs-native{display:none!important}
 }
 @media(max-width:520px){.rc-needs{grid-template-columns:repeat(5,minmax(0,1fr))}.rc-row .face,.rc-row img{display:none}}
 @media(max-width:999px){.rc-row{grid-template-columns:auto minmax(0,1fr) auto}.rc-row>.face,.rc-row>img,.rc-row>.ph{display:none}.rc-why{grid-column:1/-1}}
+.face.gen{background:radial-gradient(120% 90% at 50% 20%,#2A3E52,#101A24)}
+.face.gen>svg{width:100%;height:100%;display:block}

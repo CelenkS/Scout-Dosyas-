@@ -110,6 +110,50 @@ function avatar(av, opt) {
   return svg;
 }
 UI.avatar = avatar; UI.randAv = randAv;
+// ---------- fotoğrafı olmayan oyuncu ve ekip üyeleri için kalıcı çizim yüz ----------
+const AFR = /Nigeria|Ghana|Senegal|Ivoire|Cameroon|Mali|Congo|Guinea|Gambia|Angola|Cape Verde|Burkina|Togo|Benin|Sierra|Liberia|Kenya|Zambia|Zimbabwe|Gabon|Niger|Chad|Sudan|Uganda|Tanzania|Mozambique|Equatorial|Comoros|Mauritania|Burundi|Rwanda|Haiti|Jamaica|Trinidad|Curacao|Suriname|Martinique|Guadeloupe|Barbados|Bermuda|Grenada|Saint/;
+const MIX = /Brazil|France|England|Netherlands|Belgium|Portugal|Colombia|Ecuador|Venezuela|Panama|Costa Rica|United States|Canada|Wales|Sweden|Germany|Switzerland|Honduras|Dominican|Cuba/;
+const EAS = /Japan|Korea|China|Vietnam|Thailand|Indonesia|Malaysia|Philippines|Singapore|Hong Kong|Taiwan|Mongolia|Uzbekistan|Kyrgyzstan/;
+const NOR = /Norway|Denmark|Iceland|Finland|Scotland|Ireland|Northern Ireland|Estonia|Latvia|Lithuania|Faroe/;
+const MED = /Türkiye|Turkey|Morocco|Algeria|Tunisia|Egypt|Saudi|Iraq|Iran|Qatar|Emirates|Jordan|Syria|Lebanon|Israel|Albania|Kosovo|Greece|Italy|Spain|Argentina|Uruguay|Mexico|Paraguay|Chile|Peru|Bolivia|Georgia|Armenia|Azerbaijan|Cyprus|Malta|Kuwait|Oman|Bahrain|Libya|Palestine/;
+const PAV = new Map();
+function seedR(seed) { let s = (seed >>> 0) || 1; return n => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s % n; }; }
+function pickAv(seed, nat, age, kind) {
+  const r = seedR(seed * 2654435761); const n = String(nat || '');
+  let skin, hair;
+  if (AFR.test(n)) { skin = 4 + r(3); hair = r(2); }
+  else if (EAS.test(n)) { skin = r(2); hair = r(2); }
+  else if (NOR.test(n)) { skin = r(2); hair = [1, 2, 3, 4, 5, 5][r(6)]; }
+  else if (MIX.test(n)) { const k = r(10); skin = k < 3 ? 4 + r(3) : k < 5 ? 2 + r(2) : r(3); hair = skin >= 4 ? r(2) : [0, 1, 2, 3, 4][r(5)]; }
+  else if (MED.test(n)) { skin = 1 + r(3); hair = r(3); }
+  else { skin = r(3); hair = [0, 1, 2, 3, 4][r(5)]; }
+  if (age >= 38 && r(3) === 0) hair = 7; if (age >= 52 && r(2) === 0) hair = 8;
+  const dark = skin >= 4;
+  const styles = kind === 'staff' ? (age >= 45 ? ['short', 'side', 'receding', 'bald', 'slick', 'buzz'] : ['short', 'side', 'slick', 'buzz', 'receding'])
+    : dark ? ['buzz', 'buzz', 'curly', 'short', 'curly', 'bald'] : ['short', 'side', 'slick', 'buzz', 'short', 'curly', 'long', 'side'];
+  const beards = kind === 'staff' ? ['none', 'stubble', 'short', 'full', 'goatee', 'mous', 'none'] : age < 21 ? ['none', 'none', 'none', 'stubble'] : ['none', 'none', 'stubble', 'stubble', 'short', 'full', 'goatee'];
+  return { skin, hair, hs: styles[r(styles.length)], beard: beards[r(beards.length)], glass: kind === 'staff' && r(4) === 0 ? ['rect', 'round'][r(2)] : 'none',
+    outfit: kind === 'staff' ? ['suit', 'track', 'track', 'knit', 'coat'][r(5)] : 'track', cloth: r(6), tie: kind === 'staff' ? r(6) : 5 };
+}
+let PAVN = 0;
+function crop(svg) { return svg.replace('viewBox="0 0 200 240"', 'viewBox="52 46 96 116"').replace(/id="(av\d+)/g, 'id="$1').replace(/<ellipse cx="100" cy="236"[^>]*\/>/, ''); }
+function uniq(svg) { const u = 'q' + (++PAVN).toString(36); return svg.replace(/av(\d+)([shc])\b/g, (m, a, b) => u + a + b); }
+UI.pav = function (p) {
+  if (!p) return UI.SIL; const key = p.id + ':' + (p.club || 0);
+  let svg = PAV.get(key);
+  if (!svg) { const c = p.club && Game.C(p.club); const age = Game.age ? Game.age(p) : 25;
+    svg = crop(avatar(pickAv(p.id, p.nat, age, 'player'), { club: c ? c.color : '#3A4A5A', shadow: false })); if (PAV.size > 4000) PAV.clear(); PAV.set(key, svg); }
+  return uniq(svg);
+};
+UI.sav = function (s) {
+  if (!s) return UI.SIL; const name = s.name || ''; let h = 7; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const key = 's' + h; let svg = PAV.get(key);
+  if (!svg) { const age = s.age || (s.born ? 2026 - s.born : 45); const c = Game.S && Game.S.club ? Game.myClub() : null;
+    svg = crop(avatar(pickAv(h, s.nat, age, 'staff'), { club: c ? c.color : null, shadow: false })); PAV.set(key, svg); }
+  return uniq(svg);
+};
+UI.pavById = id => UI.pav(Game.P(id));
+
 
 // ---------------- yardımcılar ----------------
 const ago = ts => { const m = Math.round((Date.now() - ts) / 60000); if (m < 1) return 'az önce'; if (m < 60) return m + ' dk önce'; const h = Math.round(m / 60); if (h < 24) return h + ' saat önce'; const d = Math.round(h / 24); return d < 30 ? d + ' gün önce' : new Date(ts).toLocaleDateString('tr-TR'); };

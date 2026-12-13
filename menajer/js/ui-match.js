@@ -5,12 +5,13 @@ const Game = window.Game, E = window.Engine, DB = window.DB, UI = window.UI;
 const { esc, crest, face, posB, ovr, bar, form, money, ic } = UI;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const app = () => document.getElementById('app');
-const SPEEDS = [[18, 'Yavaş'], [45, 'Normal'], [120, 'Hızlı'], [380, 'Turbo']];
+const SPEEDS = [[2.4, 'Yavaş'], [5, 'Normal'], [14, 'Hızlı'], [90, 'Turbo']];
+const spdGet = () => { try { const r = localStorage.getItem('menajer_speed'); const v = r == null ? 1 : +r; return v >= 0 && v <= 3 ? v : 1; } catch (e) { return 1; } };
 
 UI.openMatch = function (fx) {
   const S = Game.S;
   const side = fx.h === S.club ? 0 : 1;
-  UI.match = { view: (() => { try { return localStorage.getItem('menajer_view') || '3d'; } catch (e) { return '3d'; } })(), fx, side, phase: 'pre', m: null, speed: 1, playing: false, tab: 'comm', preTab: 'opp', shown: 0, pressDone: {}, talks: {} };
+  UI.match = { view: (() => { try { return localStorage.getItem('menajer_view') || '3d'; } catch (e) { return '3d'; } })(), fx, side, phase: 'pre', m: null, speed: spdGet(), playing: false, tab: 'comm', preTab: 'opp', shown: 0, pressDone: {}, talks: {} };
   window.scrollTo(0, 0);
   drawPre();
 };
@@ -67,7 +68,7 @@ const MA = {
   skippress() { Game.S.pendingPress = null; Game.S.board.conf = clamp(Game.S.board.conf - 1, 0, 100); M().preTab = 'opp'; drawPre(); },
   totalk() { const x = M(); x.m = Game.buildMatch(x.fx); x.att = Game.attendance(x.fx); x.m.on(onEvent); talkSheet('pre', () => { try { x.m.say(Game.crowdLine('kickoff', x), 'crowd'); } catch (e) {} startLive(); }); },
   play() { const x = M(); x.playing = !x.playing; if (x.playing) loop(); drawCtl(); },
-  speed(d) { M().speed = +d.v; drawCtl(); },
+  speed(d) { M().speed = +d.v; try { localStorage.setItem('menajer_speed', d.v); } catch (e) {} drawCtl(); },
   view() { const x = M(); x.view = x.view === '2d' ? '3d' : '2d'; try { localStorage.setItem('menajer_view', x.view); } catch (e) {} drawCtl(); paint(1); },
   subs() { subsSheet(); }, tac() { tacSheet(); }, skip() { skipToEnd(); },
 };
@@ -117,7 +118,9 @@ function loop() {
   const x = M(); if (!x || !x.playing || x.phase !== 'live') return;
   const now = performance.now(); let dt = Math.min(0.25, (now - (x.last || now)) / 1000); x.last = now;
   if (x.hold > 0) { x.hold -= dt; dt = 0; }
-  x.acc += dt * SPEEDS[x.speed][0];
+  // tehlikeli bölgede (kaleye yakın) yavaş ve normal hızda oyunu biraz daha ağırlaştır: pozisyonlar okunabilsin
+  const bx = x.m.ball ? x.m.ball.x : 52; const near = bx < 30 || bx > 75; const slow = x.speed <= 1 && near ? 0.6 : x.speed === 2 && near ? 0.8 : 1;
+  x.acc += dt * SPEEDS[x.speed][0] * slow;
   let steps = 0;
   while (x.acc >= 0.5 && steps < 400 && x.phase === 'live' && !(x.hold > 0)) { snap(); x.m.step(0.5); x.acc -= 0.5; steps++; if (x.m.state !== 'play') break; }
   paint(clamp(x.acc / 0.5, 0, 1));

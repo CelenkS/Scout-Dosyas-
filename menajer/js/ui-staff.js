@@ -14,7 +14,7 @@ function starsH(v) {
 }
 UI.starsH = starsH;
 const initials = n => String(n).split(' ').filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
-function avatar(s, sz) { return `<span class="face sf" style="--s:${sz || 40}px"><span class="fi">${esc(initials(s.name))}</span></span>`; }
+function avatar(s, sz) { return UI.sav ? `<span class="face sf gen" style="--s:${sz || 40}px">${UI.sav(s)}</span>` : `<span class="face sf" style="--s:${sz || 40}px"><span class="fi">${esc(initials(s.name))}</span></span>`; }
 const SHORT = { tac: 'Taktik', att: 'Hücum', def: 'Savunma', gkc: 'Kaleci', fit: 'Kondisyon', spc: 'Duran top', yng: 'Gençler', mot: 'Motivasyon', dis: 'Disiplin', phy: 'Fizyo', ana: 'Analiz', jud: 'Yetenek', jpo: 'Potansiyel', adp: 'Uyum' };
 function keyAttrs(s) { return Object.keys(R()[s.role].key).map(k => [k, SHORT[k] || k, s.a[k]]); }
 function staffRow(s, opts) {

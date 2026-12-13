@@ -43,7 +43,7 @@ function ageAt(dob, d) { if (!dob) return 25; const b = new Date(dob + 'T12:00:0
 // ---------- isim havuzları (üretilmiş oyuncular için) ----------
 const NAMES = {
   TR: { f:'Ahmet Mehmet Mustafa Emre Burak Can Kaan Arda Kerem Yusuf Eren Berk Mert Onur Serkan Hakan Oğuz Furkan Enes Batuhan Umut Cenk Barış Doğukan Alper Taha Efe Ömer Halil Sinan Tolga Volkan Emirhan Yiğit Selim Recep Bora Deniz Koray Uğur'.split(' '), l:'Yılmaz Kaya Demir Şahin Çelik Yıldız Yıldırım Öztürk Aydın Özdemir Arslan Doğan Kılıç Aslan Çetin Kara Koç Kurt Özkan Şimşek Polat Korkmaz Erdoğan Güneş Aktaş Tekin Bulut Keskin Ünal Turan Ekinci Akın Bozkurt Sarı Avcı Uçar Tuna Kaplan Altun Taş'.split(' '), n:'Turkey' },
-  GB: { f:'James Jack Harry Oliver Charlie George Thomas Joe Lewis Ben Sam Daniel Luke Ryan Adam Callum Kieran Josh Liam Connor Jordan Tom Alfie Max Jake Ethan Owen Matt Reece Kyle'.split(' '), l:'Smith Jones Taylor Brown Williams Wilson Johnson Davies Robinson Wright Thompson Evans Walker White Roberts Green Hall Wood Jackson Clarke Hughes Edwards Harris Lewis Turner Cooper Hill Ward Morris Bennett'.split(' '), n:'England' },
+  GB: { f:'James Jack Harry Oliver Charlie George Thomas Joe Lewis Ben Sam Daniel Luke Ryan Adam Callum Kieran Josh Liam Connor Jordan Tom Alfie Max Jake Ethan Owen Matt Reece Kyle'.split(' '), l:'Smith Jones Taylor Brown Williams Wilson Johnson Davies Robinson Wright Thompson Evans Walker White Roberts Green Hall Wood Jackson Clarke Hughes Edwards Harris Lewis Turner Cooper Hill Ward Morris Bennett Shaw Palmer Mason Barnes Knight Holmes Lloyd Murray Fletcher Webb Chapman Butler Marshall Stevens Bailey Mills Hunt Dixon Harding Pearce Rowe Simpson Gibbs Foster Kerr Doyle Sharp Hayes'.split(' '), n:'England' },
   ES: { f:'Pablo Álvaro Sergio Javier Daniel Adrián Carlos Iván Rubén Raúl Alejandro Diego Marcos Hugo Mario Jorge Víctor Alberto Unai Iker Aitor Borja Óscar Nacho Dani'.split(' '), l:'García Fernández González Rodríguez López Martínez Sánchez Pérez Gómez Martín Jiménez Ruiz Hernández Díaz Moreno Muñoz Álvarez Romero Alonso Gutiérrez Navarro Torres Domínguez Vázquez Ramos Gil Serrano Blanco Molina Castro'.split(' '), n:'Spain' },
   IT: { f:'Luca Marco Andrea Matteo Lorenzo Alessandro Davide Simone Federico Riccardo Francesco Gabriele Nicolò Tommaso Filippo Giacomo Leonardo Stefano Pietro Daniele Mattia Emanuele Michele Antonio Samuele'.split(' '), l:'Rossi Russo Ferrari Esposito Bianchi Romano Colombo Ricci Marino Greco Bruno Gallo Conti De Luca Mancini Costa Giordano Rizzo Lombardi Moretti Barbieri Fontana Santoro Mariani Rinaldi Caruso Ferrara Galli Martini Leone'.split(' '), n:'Italy' },
   DE: { f:'Lukas Leon Jonas Felix Maximilian Paul Niklas Tim Jan Finn Moritz Luca Julian Tobias Florian Marcel Kevin Dennis Philipp Fabian Nico Simon David Marvin Robin'.split(' '), l:'Müller Schmidt Schneider Fischer Weber Meyer Wagner Becker Schulz Hoffmann Koch Richter Klein Wolf Schröder Neumann Schwarz Braun Zimmermann Krüger Hofmann Hartmann Lange Werner Krause Lehmann Köhler Maier Kaiser Fuchs'.split(' '), n:'Germany' },
@@ -169,7 +169,7 @@ function build(raw) {
   for (const c of Object.values(clubs)) {
     const lg = leagues[c.lg]; if (!lg) continue;
     const rnd = E.mkRng(hash('club' + c.id));
-    const have = {}; c.players.forEach(pid => { const p = players[pid]; have[p.pos] = (have[p.pos] || 0) + 1; });
+    const have = {}; const usedLn = new Set(); c.players.forEach(pid => { const p = players[pid]; have[p.pos] = (have[p.pos] || 0) + 1; usedLn.add(String(p.name).split(' ').pop()); });
     const lvl = LG_LEVEL[c.lg] || null;
     if (!lvl && c.players.length >= 18) continue;
     const pool = NAMES[LG_NAMES[c.lg]] || NAMES.TR;
@@ -181,7 +181,7 @@ function build(raw) {
         const caT = clamp(Math.round(clubLvl + (rnd() - 0.5) * 22 - (age < 21 ? 8 : 0)), 45, 150);
         const v = Math.round(valueFor(caT, caT, age) * (age < 23 ? 1.4 : 1));
         const id = gid++;
-        const fn = pool.f[Math.floor(rnd() * pool.f.length)], ln = pool.l[Math.floor(rnd() * pool.l.length)];
+        const fn = pool.f[Math.floor(rnd() * pool.f.length)]; let ln = pool.l[Math.floor(rnd() * pool.l.length)]; for (let k = 0; k < 8 && usedLn.has(ln); k++) ln = pool.l[Math.floor(rnd() * pool.l.length)]; usedLn.add(ln);
         const by = 2026 - age;
         const pl = { id, name: fn + ' ' + ln, dob: by + '-0' + (1 + Math.floor(rnd() * 9)) + '-1' + Math.floor(rnd() * 9), pos, foot: pos === 'LB' || pos === 'LW' ? (rnd() < 0.7 ? 'L' : 'R') : (rnd() < 0.2 ? 'L' : 'R'), height: pos === 'GK' || pos === 'CB' ? 184 + Math.floor(rnd() * 10) : 172 + Math.floor(rnd() * 14),
           nat: pool.n, value: v, peak: v, contract: 2027 + Math.floor(rnd() * 3), club: c.id, apps: 0, mins: 0, goals: 0, ast: 0, yc: 0, rc: 0, caps: 0, img: '', real: false, caT };

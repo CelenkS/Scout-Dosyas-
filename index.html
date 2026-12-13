@@ -1701,6 +1701,78 @@ button .ui-i,a .ui-i{opacity:.92}
 .tm-link{display:inline-flex;align-items:center;padding:8px 12px;border-radius:999px;background:var(--soft);color:var(--ink);font:600 12.5px var(--font-ui);text-decoration:none}
 .tm-season select{border:0!important;height:auto!important;min-height:0!important;box-shadow:none!important;border-radius:0!important;width:auto!important;padding:0 18px 0 0!important;background-color:transparent!important}
 .note-review-row .badge .ui-i{width:15px;height:15px;vertical-align:-3px}
+
+/* ================== v5: "projektör" görsel kimliği ================== */
+:root{
+  --bg:#EDF0F3; --bg2:#EDF0F3; --surface:#FFFFFF; --ink:#0E1726; --ink2:#5B6676; --line:#DCE1E7;
+  --accent:#12804F; --accent-ink:#FFFFFF; --soft:#E5E9EE; --soft2:#F3F5F8; --sel:#DDEFE5;
+  --home:#12804F; --away:#D2621F; --live:#E5484D; --good:#12804F; --bad:#D4483B; --warn:#C98A12; --hl:#E0A21A;
+  --bar-ink:#0E1726;
+  --shadow:0 1px 2px rgba(14,23,38,.06),0 0 0 1px rgba(14,23,38,.03); --shadow-lg:0 6px 22px rgba(14,23,38,.08);
+  --font-ui:"Outfit","Helvetica Neue",Arial,sans-serif; --font-head:"Barlow Semi Condensed","Outfit",sans-serif; --font-num:"Barlow Semi Condensed","Outfit",sans-serif;
+  --hero1:#13283F; --hero2:#0B1726; --night:#0B1726;
+  --chip-on:#0E1726; --chip-on-ink:#FFFFFF;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0A1018; --bg2:#0A1018; --surface:#111A25; --ink:#E9EEF4; --ink2:#8F9BAB; --line:#223041;
+  --accent:#3DCB86; --accent-ink:#06170E; --soft:#1A2431; --soft2:#141E2A; --sel:#16302A;
+  --home:#3DCB86; --away:#FF9A57; --live:#FF6166; --good:#3DCB86; --bad:#F27A6E; --warn:#F2C14E; --hl:#F2C14E; --bar-ink:#E9EEF4;
+  --shadow:0 0 0 1px rgba(255,255,255,.04); --shadow-lg:0 8px 26px rgba(0,0,0,.4);
+  --hero1:#14304B; --hero2:#0A1520; --chip-on:#E9EEF4; --chip-on-ink:#0A1018;
+}}
+:root[data-theme="dark"]{
+  --bg:#0A1018; --bg2:#0A1018; --surface:#111A25; --ink:#E9EEF4; --ink2:#8F9BAB; --line:#223041;
+  --accent:#3DCB86; --accent-ink:#06170E; --soft:#1A2431; --soft2:#141E2A; --sel:#16302A;
+  --home:#3DCB86; --away:#FF9A57; --live:#FF6166; --good:#3DCB86; --bad:#F27A6E; --warn:#F2C14E; --hl:#F2C14E; --bar-ink:#E9EEF4;
+  --shadow:0 0 0 1px rgba(255,255,255,.04); --shadow-lg:0 8px 26px rgba(0,0,0,.4);
+  --hero1:#14304B; --hero2:#0A1520; --chip-on:#E9EEF4; --chip-on-ink:#0A1018;
+}
+body{font-family:var(--font-ui)}
+/* sayılar skorbord gibi */
+.sr .sc,.sr .score,.sr b.g,.md-min,.md-score,.md-sep b,.mf-ticks,.fxh-sc,.fxh-time,.daystrip button b,.md-ks-v b,.s5-k .dual,.st-num,.pts,.tk-meta b{font-variant-numeric:tabular-nums}
+/* başlıklar */
+.ab-title,.sx-title{font:700 26px/1 var(--font-head)!important;letter-spacing:-.005em}
+.sect-h{font:700 16px var(--font-head)!important;letter-spacing:.005em;color:var(--ink)!important}
+/* maç ekranı üstü: gece stadyumu */
+.fxh{background:
+   radial-gradient(120% 70% at 8% -10%,rgba(255,244,214,.20),transparent 55%),
+   radial-gradient(120% 70% at 92% -10%,rgba(214,236,255,.18),transparent 55%),
+   linear-gradient(180deg,var(--hero1),var(--hero2))!important}
+.fxh::before{display:block!important;inset:auto 0 0 0;height:100%;opacity:1;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 260' fill='none' stroke='white' stroke-opacity='.07' stroke-width='1.5'%3E%3Cpath d='M-10 250H410M200 250V120'/%3E%3Ccircle cx='200' cy='250' r='62'/%3E%3Cpath d='M120 250v-40h160v40M160 250v-16h80v16'/%3E%3C/svg%3E") bottom center/100% auto no-repeat}
+.fxh-sc{font:800 64px/0.95 var(--font-num)!important;letter-spacing:0}
+.fxh-sc i{opacity:.4;margin:0 12px}
+.fxh-time{font:700 44px/1 var(--font-num)!important}
+.fxh-tm b{font:600 17px/1.15 var(--font-head)!important}
+.fxh-tm .lg{box-shadow:0 0 0 4px rgba(255,255,255,.08),0 8px 24px rgba(0,0,0,.35)!important}
+.fxh-st{font:700 12px var(--font-head)!important;letter-spacing:.04em}
+.fxh-lg{font:600 13px var(--font-ui)!important;color:rgba(255,255,255,.7)!important}
+.fxh-facts{color:rgba(255,255,255,.6)!important}
+.fxh-links a{background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.16)!important;backdrop-filter:blur(6px)}
+/* maç satırları */
+.sr .st b{font:700 14px var(--font-num)!important}
+.lgrp{border-radius:20px!important;box-shadow:var(--shadow)!important;background:var(--surface)!important}
+/* gün şeridi */
+.daystrip button{border-radius:14px!important;box-shadow:var(--shadow)!important}
+.daystrip button b{font:700 18px/1.1 var(--font-num)!important}
+/* alt menü */
+.bnav{box-shadow:0 14px 36px rgba(14,23,38,.18),inset 0 0 0 1px var(--line)!important}
+.bnav button.active{box-shadow:0 4px 12px rgba(14,23,38,.25)}
+/* olaylar ve akış */
+.md-min{font:700 14px var(--font-num)!important}
+.md-score{font:800 18px var(--font-num)!important}
+.md-sep b{font:800 15px var(--font-num)!important}
+.md-ks-v b{font:700 16px var(--font-num)!important}
+.mf-ticks{font:600 12px var(--font-num)!important}
+.s5-k .dual{font-family:var(--font-num)!important}
+/* takım sayfası */
+.tm-name{font:700 30px/1 var(--font-head)!important}
+.tm-hero{position:relative;overflow:hidden}
+.tm-hero::after{content:'';position:absolute;right:-40px;top:-40px;width:180px;height:180px;border-radius:50%;border:1.5px solid var(--line);pointer-events:none}
+.tm-hero>*{position:relative;z-index:1}
+
+.sr .scs,.sr .scs span{font:800 21px/1.25 var(--font-num)!important;font-variant-numeric:tabular-nums;min-width:26px}
+.sr .scs .l{color:var(--ink2)!important;font-weight:600!important}
+.sr .st{font-family:var(--font-num)!important}
 </style>
 </head>
 <body>
@@ -10931,7 +11003,7 @@ function uiIconize(root){
   }).observe(document.documentElement, {childList:true, subtree:true});
 })();
 
-var APP_BUILD = '2026-12-13.2';
+var APP_BUILD = '2026-12-13.3';
 // ---------- init ----------
 (async function init(){
   await loadSettings();

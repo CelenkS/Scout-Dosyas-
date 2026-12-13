@@ -1421,6 +1421,158 @@ h1,h2,h3,.display{font-family:var(--font-head)}
 .ab-row:has(.ab-title:not(:empty)) .ab-name{display:none}
 .ds-search{min-width:0}
 .ds-tools select{flex:none;max-width:132px}
+
+/* ================== v3: arama her yerde, Ligler, Takip ================== */
+:root{ --sx-h:108px; --sx-r:18px; }
+.sx-bar{padding:env(safe-area-inset-top,0px) 14px 10px}
+.sx-row{display:flex;align-items:center;gap:8px;height:52px}
+.sx-mark{width:32px;height:32px;border-radius:11px;display:grid;place-items:center;background:var(--ink);color:var(--surface);flex:none}
+.sx-mark svg{width:19px;height:19px}
+.sx-title{flex:1;min-width:0;margin:0 0 0 4px;font:600 21px/1.1 var(--font-ui);letter-spacing:-.025em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sx-ic{width:38px;height:38px;border:0;border-radius:50%;display:grid;place-items:center;background:transparent;color:var(--ink);cursor:pointer;flex:none}
+.sx-ic:hover{background:var(--soft)}
+.sx-ic svg{width:21px;height:21px}
+.sx-ic svg,.sx-mark svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sx-back{margin-left:-6px}
+.sx-back svg{width:24px;height:24px}
+.sx-field{width:100%;height:46px;display:flex;align-items:center;gap:10px;padding:0 16px;border:0;border-radius:15px;background:var(--surface);color:var(--ink2);font:400 15.5px var(--font-ui);text-align:left;cursor:text;box-shadow:inset 0 0 0 1px var(--line)}
+.sx-field svg{width:19px;height:19px;flex:none;color:var(--ink)}
+.sx-field:focus-visible,.sx-ic:focus-visible,.sx-row:focus-visible,.lg-card:focus-visible,.lg-row:focus-visible,.tk-team:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.daystrip{top:calc(var(--sx-h) + env(safe-area-inset-top,0px))!important}
+.lgrp-h{top:calc(var(--sx-h) + 62px + env(safe-area-inset-top,0px))!important}
+.sx-content{padding-top:4px}
+
+/* alt menü: 4 sekme */
+.sx-nav{width:min(420px,calc(100% - 32px))}
+.sx-nav button{font-size:11.5px}
+
+/* arama katmanı */
+html.sx-lock,html.sx-lock body{overflow:hidden}
+.sx-ov{position:fixed;inset:0;z-index:300;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);animation:sxIn .18s ease-out}
+@keyframes sxIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.sx-ov{animation:none}}
+.sx-ov-top{display:flex;align-items:center;gap:10px;padding:10px 14px 8px}
+.sx-in{flex:1;min-width:0;height:46px;display:flex;align-items:center;gap:10px;padding:0 6px 0 15px;border-radius:15px;background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.sx-in>svg{width:19px;height:19px;flex:none;color:var(--ink)}
+.sx-in input{flex:1;min-width:0;border:0;background:none;outline:none;font:400 16px var(--font-ui);color:var(--ink);padding:0;-webkit-appearance:none;appearance:none}
+.sx-in input::-webkit-search-cancel-button{display:none}
+.sx-in input::placeholder{color:var(--ink2)}
+.sx-clear{width:32px;height:32px;border:0;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--ink2);flex:none;cursor:pointer}
+.sx-clear svg{width:14px;height:14px}
+.sx-cancel{border:0;background:none;color:var(--ink);font:500 15px var(--font-ui);padding:8px 2px;cursor:pointer}
+.sx-filt{display:flex;gap:6px;padding:2px 14px 10px;overflow-x:auto;scrollbar-width:none}
+.sx-filt::-webkit-scrollbar{display:none}
+.sx-filt button{flex:none;border:0;border-radius:999px;padding:8px 15px;background:var(--surface);color:var(--ink2);font:500 13.5px var(--font-ui);cursor:pointer;box-shadow:inset 0 0 0 1px var(--line)}
+.sx-filt button.on{background:var(--chip-on);color:var(--chip-on-ink);box-shadow:none}
+.sx-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 14px calc(30px + env(safe-area-inset-bottom,0px));overscroll-behavior:contain}
+.sx-sec{margin-bottom:18px}
+.sx-sec-h{display:flex;align-items:baseline;justify-content:space-between;padding:0 4px 8px;font:600 13px var(--font-ui);color:var(--ink2)}
+.sx-sec-h button{border:0;background:none;color:var(--ink);font:500 13px var(--font-ui);cursor:pointer;padding:2px}
+.sx-list{background:var(--surface);border-radius:var(--sx-r);overflow:hidden;box-shadow:var(--shadow)}
+.sx-row{width:100%;display:flex;align-items:center;gap:12px;padding:10px 14px;border:0;background:none;color:var(--ink);text-align:left;cursor:pointer;font:inherit;position:relative}
+.sx-row+.sx-row::before,.sx-row+.sx-skel::before{content:'';position:absolute;left:62px;right:0;top:0;height:1px;background:var(--line)}
+.sx-row:active{background:var(--soft2)}
+.sx-row>svg{width:16px;height:16px;color:var(--ink2);flex:none;opacity:.6}
+.sx-row-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.sx-row-m b{font:500 15px/1.25 var(--font-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sx-row-m small{display:flex;align-items:center;gap:5px;font:400 12.5px var(--font-ui);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sx-flag{width:16px;height:11px;border-radius:2px;object-fit:cover;flex:none}
+.sx-av{width:38px;height:38px;flex:none;display:grid;place-items:center}
+.sx-av-l{border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+.sx-av-l img{width:26px;height:26px;object-fit:contain}
+.sx-av-p{border-radius:50%;object-fit:cover;background:var(--soft)}
+.sx-noimg{background:var(--soft);border-radius:inherit}
+.sx-fav{color:var(--hl);display:grid;place-items:center}
+.sx-fav svg{width:15px;height:15px}
+.sx-skel{height:58px;position:relative;background:linear-gradient(90deg,transparent,var(--soft2),transparent) no-repeat;background-size:40% 100%;animation:sxSk 1.1s linear infinite}
+@keyframes sxSk{from{background-position:-40% 0}to{background-position:140% 0}}
+.sx-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.sx-tile{display:flex;flex-direction:column;align-items:center;gap:7px;padding:12px 4px 10px;border:0;border-radius:var(--sx-r);background:var(--surface);color:var(--ink);font:500 12px/1.2 var(--font-ui);cursor:pointer;box-shadow:var(--shadow);min-width:0}
+.sx-tile>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
+.sx-hint{padding:10px 6px;font:400 13px/1.45 var(--font-ui);color:var(--ink2);text-align:center}
+.sx-hint.is-err{color:var(--bad)}
+.sx-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 20px;text-align:center}
+.sx-empty b{font:600 16px var(--font-ui);color:var(--ink)}
+.sx-empty span{font:400 13.5px/1.45 var(--font-ui);color:var(--ink2);max-width:30ch}
+
+/* segment */
+.sx-seg{display:flex;gap:4px;padding:4px;border-radius:15px;background:var(--soft);margin:6px 0 14px}
+.sx-seg button{flex:1;border:0;border-radius:11px;padding:9px 6px;background:none;color:var(--ink2);font:500 14px var(--font-ui);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.sx-seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.sx-seg button i{font-style:normal;font:500 11.5px var(--font-ui);min-width:20px;padding:1px 6px;border-radius:9px;background:var(--soft2);color:var(--ink2)}
+.sx-seg button.on i{background:var(--soft)}
+
+/* Ligler */
+.lg-sec{margin:4px 0 20px}
+.lg-h{display:flex;align-items:center;gap:8px;padding:0 4px 10px}
+.lg-h h2{margin:0;font:600 17px var(--font-ui);letter-spacing:-.015em;color:var(--ink)}
+.lg-h h3{margin:0;font:600 14px var(--font-ui);color:var(--ink)}
+.lg-flag{width:20px;height:14px}
+.lg-org{font:700 9.5px var(--font-ui);letter-spacing:.04em;padding:2px 5px;border-radius:5px;background:var(--ink);color:var(--surface)}
+.lg-shelf{display:grid;grid-auto-flow:column;grid-auto-columns:132px;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:2px 14px 6px;scroll-snap-type:x mandatory}
+.lg-shelf::-webkit-scrollbar{display:none}
+.lg-card{scroll-snap-align:start;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:14px;border:0;border-radius:20px;background:var(--surface);color:var(--ink);text-align:left;cursor:pointer;box-shadow:var(--shadow);min-width:0}
+.lg-card b{font:600 14.5px/1.2 var(--font-ui);margin-top:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg-card small{font:400 12px var(--font-ui);color:var(--ink2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg-card-logo{width:48px;height:48px;border-radius:15px;background:#fff;display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06);color:#15181A}
+.lg-card-logo img{width:34px;height:34px;object-fit:contain}
+.lg-card-logo svg{width:22px;height:22px}
+.lg-card-add{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
+.lg-card-add .lg-card-logo{background:var(--soft);color:var(--ink);box-shadow:none}
+.lg-empty{width:100%;display:flex;align-items:center;gap:14px;padding:14px;border:0;border-radius:20px;background:var(--surface);color:var(--ink);text-align:left;cursor:pointer;box-shadow:inset 0 0 0 1.5px var(--line)}
+.lg-empty .lg-card-logo{background:var(--soft);color:var(--ink);box-shadow:none;flex:none}
+.lg-empty b{display:block;font:600 15px var(--font-ui)}
+.lg-empty small{display:block;font:400 13px/1.4 var(--font-ui);color:var(--ink2);margin-top:2px}
+.lg-list{background:var(--surface);border-radius:var(--sx-r);overflow:hidden;box-shadow:var(--shadow)}
+.lg-row{width:100%;display:flex;align-items:center;gap:12px;padding:9px 14px;border:0;background:none;color:var(--ink);text-align:left;cursor:pointer;position:relative}
+.lg-row+.lg-row::before{content:'';position:absolute;left:64px;right:0;top:0;height:1px;background:var(--line)}
+.lg-row b{flex:1;min-width:0;font:500 15px var(--font-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lg-row>svg{width:16px;height:16px;color:var(--ink2);opacity:.6;flex:none}
+.lg-row:active{background:var(--soft2)}
+.lg-more{width:100%;height:48px;display:flex;align-items:center;justify-content:center;gap:9px;border:0;border-radius:15px;background:var(--soft);color:var(--ink);font:500 14.5px var(--font-ui);cursor:pointer;margin-bottom:10px}
+.lg-more svg{width:18px;height:18px}
+.lg-hero{display:flex;align-items:center;gap:14px;padding:16px;border-radius:22px;background:var(--surface);box-shadow:var(--shadow);margin:4px 0 10px}
+.lg-hero-logo{width:60px;height:60px;border-radius:18px;background:#fff;display:grid;place-items:center;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+.lg-hero-logo img{width:44px;height:44px;object-fit:contain}
+.lg-hero-m{flex:1;min-width:0}
+.lg-hero-m h2{margin:0;font:600 20px/1.15 var(--font-ui);letter-spacing:-.02em;color:var(--ink)}
+.lg-hero-sub{display:flex;align-items:center;gap:6px;margin-top:5px;font:400 13px var(--font-ui);color:var(--ink2)}
+.lg-dot{width:3px;height:3px;border-radius:50%;background:currentColor;opacity:.6}
+.lg-follow{flex:none;display:flex;align-items:center;gap:6px;height:38px;padding:0 14px;border:0;border-radius:999px;background:var(--chip-on);color:var(--chip-on-ink);font:500 13.5px var(--font-ui);cursor:pointer}
+.lg-follow svg{width:16px;height:16px}
+.lg-follow.on{background:var(--soft);color:var(--ink)}
+.lg-follow.on svg{color:var(--hl)}
+.lg-note{font:400 12.5px/1.4 var(--font-ui);color:var(--ink2);margin:-2px 4px 10px}
+.lg-body{margin-bottom:12px}
+.lg-rank{width:20px;text-align:center;font:600 13px var(--font-num);color:var(--ink2);flex:none}
+.lg-goals{display:flex;flex-direction:column;align-items:flex-end;flex:none}
+.lg-goals b{font:500 20px/1 var(--font-num);color:var(--ink);letter-spacing:-.02em}
+.lg-goals small{font:400 11px var(--font-ui);color:var(--ink2)}
+.lg-scorers .sx-row+.sx-row::before{left:92px}
+
+/* Takip */
+.tk-seg{margin-top:4px}
+.tk-teams{display:flex;flex-direction:column;gap:8px}
+.tk-team{display:flex;align-items:center;gap:13px;padding:12px 14px;border:0;border-radius:var(--sx-r);background:var(--surface);color:var(--ink);text-align:left;cursor:pointer;box-shadow:var(--shadow)}
+.tk-team>svg{width:16px;height:16px;color:var(--ink2);opacity:.6;flex:none}
+.tk-team-logo{width:46px;height:46px;border-radius:14px;background:#fff;display:grid;place-items:center;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+.tk-team-logo img{width:32px;height:32px;object-fit:contain}
+.tk-team-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tk-team-m b{font:600 15.5px var(--font-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-team-m small{font:400 12.5px var(--font-ui);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-next{display:flex;align-items:center;gap:6px;flex:none}
+.tk-next small{font:500 11.5px var(--font-ui);color:var(--ink2)}
+.tk-next img{width:22px;height:22px;object-fit:contain}
+.tk-add{width:100%;height:48px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:15px;background:var(--soft);color:var(--ink);font:500 14.5px var(--font-ui);cursor:pointer;margin:12px 0}
+.tk-add svg{width:18px;height:18px}
+.tk-empty{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:36px 18px 10px}
+.tk-empty b{font:600 17px var(--font-ui);color:var(--ink)}
+.tk-empty span{font:400 13.5px/1.45 var(--font-ui);color:var(--ink2);max-width:32ch}
+.tk-empty .tk-add{width:auto;padding:0 20px;background:var(--chip-on);color:var(--chip-on-ink)}
+.tk-leagues{margin-bottom:4px}
+/* takip dosyası: yeni dile uyum */
+.ds-tabs.subtabs{margin-top:0}
+.ds-hero{border-radius:22px!important}
 </style>
 </head>
 <body>
@@ -10073,6 +10225,360 @@ async function loadLeaderboards(league, season, standingGroups, box){
     }catch(e){ showToast('Kart oluşturulamadı'); }
   };
   draw();
+}
+
+
+// ================== v3: her sayfada arama, yeni Ligler ve Takip ==================
+VIEW_META.takip = VIEW_META.takip || {label:'Takip', title:'Takip'};
+var SX_COUNTRY = {'Türkiye':'tr','İngiltere':'gb-eng','İspanya':'es','İtalya':'it','Almanya':'de','Fransa':'fr','Hollanda':'nl','Portekiz':'pt','Belçika':'be','İskoçya':'gb-sct','Brezilya':'br','Arjantin':'ar','ABD':'us','Suudi Arabistan':'sa'};
+var SX_LEAGUES = [
+  [203,'Süper Lig','Türkiye'],[204,'1. Lig','Türkiye'],[206,'Türkiye Kupası','Türkiye'],
+  [39,'Premier League','İngiltere'],[40,'Championship','İngiltere'],[45,'FA Cup','İngiltere'],
+  [140,'La Liga','İspanya'],[141,'La Liga 2','İspanya'],[135,'Serie A','İtalya'],[136,'Serie B','İtalya'],
+  [78,'Bundesliga','Almanya'],[79,'2. Bundesliga','Almanya'],[61,'Ligue 1','Fransa'],[62,'Ligue 2','Fransa'],
+  [88,'Eredivisie','Hollanda'],[94,'Primeira Liga','Portekiz'],[144,'Pro League','Belçika'],[179,'Premiership','İskoçya'],
+  [307,'Saudi Pro League','Suudi Arabistan'],[71,'Serie A','Brezilya'],[128,'Liga Profesional','Arjantin'],[253,'MLS','ABD'],
+  [2,'Şampiyonlar Ligi','UEFA'],[3,'Avrupa Ligi','UEFA'],[848,'Konferans Ligi','UEFA'],[1,'Dünya Kupası','FIFA'],[4,'Avrupa Şampiyonası','UEFA'],[5,'Uluslar Ligi','UEFA']
+];
+var SX_POS = {Goalkeeper:'Kaleci', Defender:'Defans', Midfielder:'Orta saha', Attacker:'Forvet'};
+function sxNorm(s){ return String(s||'').toLocaleLowerCase('tr-TR').replace(/ı/g,'i').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ş/g,'s').replace(/ö/g,'o').replace(/ç/g,'c').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim(); }
+function sxFlag(country){ const c = SX_COUNTRY[country]; return c ? 'https://media.api-sports.io/flags/'+c+'.svg' : ''; }
+function sxImg(src, cls){ return src ? `<img class="${cls||''}" loading="lazy" decoding="async" src="${esc(src)}" alt="" onerror="this.style.visibility='hidden'">` : `<span class="${cls||''} sx-noimg"></span>`; }
+function sxScoutLeaguesSync(){ try{ return JSON.parse(localStorage.getItem(LS_PREFIX+'scoutLeagues')||'[]'); }catch(e){ return []; } }
+function sxMyLeagues(){
+  const mine = sxScoutLeaguesSync().map(l=>({id:l.id, name:l.name, logo:l.logo||leagueLogo(l.id), country:l.country||'', own:true}));
+  state.followed.forEach(t=>{ if(t.league && t.league.id && !mine.some(m=>m.id===t.league.id)) mine.push({id:t.league.id, name:t.league.name, logo:t.league.logo||leagueLogo(t.league.id), country:t.country||'', own:false}); });
+  return mine;
+}
+function sxRecent(){ try{ return JSON.parse(localStorage.getItem('scoutdosyasi_sx_recent')||'[]'); }catch(e){ return []; } }
+function sxPushRecent(it){
+  const r = sxRecent().filter(x=> !(x.k===it.k && x.id===it.id)); r.unshift(it);
+  try{ localStorage.setItem('scoutdosyasi_sx_recent', JSON.stringify(r.slice(0,10))); }catch(e){}
+}
+
+function renderHeader(){
+  const v = state.view;
+  const titles = {matches:'Maçlar', standings:'Ligler', takip:'Takip', myteams:'Takip', myplayers:'Takip', notes:'Notlar', sozluk:'Sözlük', discover:'Ara'};
+  const isTeam = v==='team' && state.currentTeam;
+  const isLeague = v==='standings' && state.standingsLeague;
+  const back = isTeam || isLeague;
+  const title = isTeam ? state.currentTeam.name : isLeague ? state.standingsLeague.name : (titles[v]||'Scout');
+  return `<header class="appbar sx-bar"><div class="sx-row">
+      ${back ? `<button class="sx-ic sx-back" id="sxBack" aria-label="Geri">${SX_IC.back}</button>` : `<span class="sx-mark" aria-hidden="true">${ICONS.matches}</span>`}
+      <h1 class="sx-title">${esc(title)}</h1>
+      <button class="sx-ic" data-go="sozluk" aria-label="Taktik sözlüğü">${ICONS.sozluk}</button>
+      <button class="sx-ic" id="settingsBtn" aria-label="Ayarlar">${ICONS.settings}</button>
+    </div>
+    <button class="sx-field" id="sxOpen" type="button" aria-label="Takım, oyuncu ya da lig ara">${SX_IC.search}<span>Takım, oyuncu ya da lig ara</span></button>
+  </header>`;
+}
+var SX_IC = {
+  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>',
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>',
+  chev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  star:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z"/></svg>',
+  starO:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'
+};
+function renderNav(){
+  const items = [['matches','Maçlar'],['standings','Ligler'],['takip','Takip'],['notes','Notlar']];
+  const v = state.view;
+  const cur = v==='team' ? (state.prevView==='standings' ? 'standings' : state.prevView==='matches' ? 'matches' : 'takip') : (v==='myteams'||v==='myplayers') ? 'takip' : v;
+  const ic = {matches:ICONS.matches, standings:ICONS.standings, takip:ICONS.takip||ICONS.myplayers, notes:ICONS.notes};
+  return '<nav class="bnav sx-nav">'+items.map(([k,l])=>`<button data-go="${k}" class="${cur===k?'active':''}" aria-current="${cur===k?'page':'false'}">${ic[k]||''}<span>${l}</span></button>`).join('')+'</nav>';
+}
+function renderSideNav(){ return ''; }
+function attachHeaderEvents(){
+  const sb = document.getElementById('settingsBtn'); if(sb) sb.onclick = openSettingsModal;
+  document.querySelectorAll('[data-go]').forEach(b=>{ b.onclick = ()=>{ const g = b.getAttribute('data-go'); if(g==='standings' && state.view==='standings') state.standingsLeague = null; if(g==='discover'){ sxOpenSearch(); return; } goView(g); }; });
+  const so = document.getElementById('sxOpen'); if(so) so.onclick = ()=> sxOpenSearch();
+  const bk = document.getElementById('sxBack');
+  if(bk) bk.onclick = ()=>{
+    if(state.view==='standings' && state.standingsLeague){ state.standingsLeague = null; render(); window.scrollTo({top:0}); return; }
+    goView(state.prevView && state.prevView!=='team' ? state.prevView : 'takip');
+  };
+}
+
+function render(){
+  if(state.view==='setup'){ renderSetup(); return; }
+  if(state.view==='home') state.view = 'matches';
+  if(state.view==='discover'){ state.view = state.prevView && state.prevView!=='discover' ? state.prevView : 'matches'; setTimeout(sxOpenSearch, 0); }
+  if(state.view==='myteams'){ state.view = 'takip'; state.tkTab = 'teams'; }
+  if(state.view==='myplayers'){ state.view = 'takip'; state.tkTab = 'players'; state.dsTab = 'stats'; }
+  app.innerHTML = renderHeader() + '<div id="content" class="sx-content"></div>' + renderNav();
+  const content = document.getElementById('content');
+  if(state.error){ content.innerHTML = '<div class="banner">'+esc(state.error)+'</div>'; }
+  attachHeaderEvents();
+  if(state.view==='matches') renderMatchesHome(content);
+  else if(state.view==='takip') sxRenderTakip(content);
+  else if(state.view==='team') renderTeamDetail(content);
+  else if(state.view==='standings') renderStandings(content);
+  else if(state.view==='notes') renderNotesReview(content);
+  else if(state.view==='sozluk') renderGlossary(content);
+  else renderMatchesHome(content);
+  if(state.view==='team'){ const bb = content.querySelector('#backBtn'); if(bb) bb.style.display = 'none'; }
+}
+
+// ---------- arama ----------
+var __sx = null;
+function sxOpenSearch(filter){
+  if(document.querySelector('.sx-ov')) return;
+  const ov = document.createElement('div');
+  ov.className = 'sx-ov'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-label','Ara');
+  __sx = { q:'', f: filter || 'all', res:{teams:null, players:null, leagues:null}, busy:{}, seq:0, err:null };
+  ov.innerHTML = `<div class="sx-ov-top">
+      <label class="sx-in">${SX_IC.search}<input id="sxQ" type="search" placeholder="Takım, oyuncu ya da lig" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="sx-clear" id="sxClear" aria-label="Temizle" hidden>${SX_IC.x}</button></label>
+      <button class="sx-cancel" id="sxCancel">Vazgeç</button>
+    </div>
+    <div class="sx-filt" role="tablist">${[['all','Tümü'],['teams','Takımlar'],['players','Oyuncular'],['leagues','Ligler']].map(([k,l])=>`<button role="tab" data-sxf="${k}" class="${__sx.f===k?'on':''}" aria-selected="${__sx.f===k}">${l}</button>`).join('')}</div>
+    <div class="sx-body" id="sxBody"></div>`;
+  document.body.appendChild(ov);
+  document.documentElement.classList.add('sx-lock');
+  const q = ov.querySelector('#sxQ'), clr = ov.querySelector('#sxClear');
+  const close = ()=>{ ov.remove(); document.documentElement.classList.remove('sx-lock'); document.removeEventListener('keydown', esck); };
+  const esck = (e)=>{ if(e.key==='Escape') close(); };
+  document.addEventListener('keydown', esck);
+  ov.querySelector('#sxCancel').onclick = close;
+  __sx.close = close;
+  let t;
+  q.addEventListener('input', ()=>{
+    __sx.q = q.value; clr.hidden = !q.value;
+    clearTimeout(t); sxDraw();
+    if(sxNorm(q.value).length >= 3) t = setTimeout(()=> sxRemote(q.value), 550);
+  });
+  q.addEventListener('keydown', e=>{ if(e.key==='Enter'){ clearTimeout(t); if(sxNorm(q.value).length>=3) sxRemote(q.value); q.blur(); } });
+  clr.onclick = ()=>{ q.value=''; __sx.q=''; clr.hidden = true; sxDraw(); q.focus(); };
+  ov.querySelectorAll('[data-sxf]').forEach(b=> b.onclick = ()=>{ __sx.f = b.getAttribute('data-sxf'); ov.querySelectorAll('[data-sxf]').forEach(x=>{ x.classList.toggle('on', x===b); x.setAttribute('aria-selected', x===b); }); sxDraw();
+    const n = sxNorm(__sx.q); if(__sx.f==='leagues' && n.length>=3 && !(__sx.res.leagues && __sx.res.leagues.list.length)){ __sx.busy.leagues = true; sxDraw(); apiFetch('/leagues', {search:n}, 'high').then(r=>{ __sx.res.leagues = {q:__sx.q, list:(r||[]).map(x=>({k:'league', id:x.league.id, name:x.league.name, img:x.league.logo, sub:[x.country && x.country.name, x.league.type==='Cup'?'Kupa':'Lig'].filter(Boolean).join(' · '), flag:x.country && x.country.flag, country:x.country && x.country.name}))}; __sx.busy.leagues = false; sxDraw(); }).catch(()=>{ __sx.busy.leagues = false; sxDraw(); }); } });
+  ov.querySelector('#sxBody').addEventListener('click', sxBodyClick);
+  sxDraw();
+  setTimeout(()=> q.focus(), 30);
+}
+function sxLocal(q){
+  const n = sxNorm(q); if(!n) return {teams:[], players:[], leagues:[]};
+  const hit = (s)=> sxNorm(s).split(' ').some(w=> w.startsWith(n)) || sxNorm(s).includes(n);
+  const teams = state.followed.filter(t=> hit(t.name)).map(t=>({k:'team', id:t.id, name:t.name, img:t.logo, sub:[t.league&&t.league.name, t.country].filter(Boolean).join(' · '), raw:t, fav:true}));
+  const players = state.followedPlayers.filter(p=> hit(p.name)).map(p=>({k:'player', id:p.id, name:p.name, img:p.photo, sub:[p.team&&p.team.name, SX_POS[p.position]||p.position].filter(Boolean).join(' · '), fav:true}));
+  try{ ((typeof __ds!=='undefined' && __ds)||[]).forEach(d=>{ if(d.apiId && !players.some(p=>p.id===d.apiId) && hit(d.name)) players.push({k:'player', id:d.apiId, name:d.name, img:d.photo, sub:[d.team, 'takip dosyanda'].filter(Boolean).join(' · '), fav:true}); }); }catch(e){}
+  const seen = new Set();
+  const leagues = sxMyLeagues().concat(SX_LEAGUES.map(([id,name,c])=>({id, name, country:c, logo:leagueLogo(id)}))).filter(l=>{ if(seen.has(l.id)) return false; seen.add(l.id); return hit(l.name) || hit(l.country||''); })
+    .map(l=>({k:'league', id:l.id, name:l.name, img:l.logo||leagueLogo(l.id), sub:l.country||'', flag:sxFlag(l.country), fav: sxMyLeagues().some(m=>m.id===l.id)}));
+  return {teams, players, leagues};
+}
+async function sxRemote(q){
+  const seq = ++__sx.seq, aq = sxNorm(q);
+  __sx.busy = {teams:true, players:true, leagues:true}; __sx.err = null; sxDraw();
+  const done = (k, v)=>{ if(seq!==__sx.seq) return; __sx.res[k] = {q, list:v}; __sx.busy[k] = false; sxDraw(); };
+  const fail = (k, e)=>{ if(seq!==__sx.seq) return; __sx.busy[k] = false; __sx.res[k] = {q, list:[]}; if(!__sx.err) __sx.err = (e && e.message) || 'Bağlantı hatası'; sxDraw(); };
+  apiFetch('/teams', {search:aq}, 'high').then(r=> done('teams', (r||[]).map(x=>({k:'team', id:x.team.id, name:x.team.name, img:x.team.logo, sub:[x.team.country, x.venue && x.venue.city].filter(Boolean).join(' · '), raw:Object.assign({}, x.team), national:x.team.national})))).catch(e=> fail('teams', e));
+  // ligler çoğunlukla yerel listede bulunur; ücretsiz planda dakikada 10 istek sınırı var, boşa harcama
+  if(__sx.f!=='leagues' && sxLocal(q).leagues.length){ __sx.busy.leagues = false; __sx.res.leagues = {q, list:[]}; }
+  else apiFetch('/leagues', {search:aq}, 'high').then(r=> done('leagues', (r||[]).map(x=>({k:'league', id:x.league.id, name:x.league.name, img:x.league.logo, sub:[x.country && x.country.name, x.league.type==='Cup'?'Kupa':'Lig'].filter(Boolean).join(' · '), flag:x.country && x.country.flag, country:x.country && x.country.name})))).catch(e=> fail('leagues', e));
+  sxFindPlayers(aq).then(v=> done('players', v)).catch(e=> fail('players', e));
+}
+async function sxFindPlayers(aq){
+  let r = [];
+  try{ r = await apiFetch('/players/profiles', {search:aq}, 'high'); }
+  catch(e){
+    // yedek (profil araması kapalıysa): ilk takip ettiğin ligin kadrolarında ara
+    const l = sxMyLeagues()[0];
+    if(!l) throw e;
+    r = await apiFetch('/players', {search:aq, league:l.id, season:state.season}, 'high');
+  }
+  const seen = new Set();
+  return (r||[]).filter(x=> x && x.player && !seen.has(x.player.id) && seen.add(x.player.id)).slice(0,25).map(x=>{
+    const p = x.player, st = (x.statistics||[])[0];
+    const team = st && st.team;
+    return {k:'player', id:p.id, name:p.name, img:p.photo, sub:[team && team.name, SX_POS[p.position || (st&&st.games&&st.games.position)] || p.position, p.age ? p.age+' yaş' : '', p.nationality].filter(Boolean).join(' · '), team:team||null};
+  });
+}
+function sxRow(it){
+  const fav = it.fav ? `<span class="sx-fav" title="Takip ediyorsun">${SX_IC.star}</span>` : '';
+  const img = it.k==='player' ? sxImg(it.img, 'sx-av sx-av-p') : `<span class="sx-av sx-av-l">${sxImg(it.img,'')}</span>`;
+  return `<button class="sx-row" data-k="${it.k}" data-id="${it.id}">${img}<span class="sx-row-m"><b>${esc(it.name)}</b><small>${it.flag ? `<img class="sx-flag" src="${esc(it.flag)}" alt="" onerror="this.remove()">` : ''}${esc(it.sub||'')}</small></span>${fav}${SX_IC.chev}</button>`;
+}
+function sxSection(title, k, list, busy, limit){
+  if(!list.length && !busy) return '';
+  const shown = limit ? list.slice(0, limit) : list;
+  return `<section class="sx-sec"><div class="sx-sec-h"><span>${title}</span>${limit && list.length>limit ? `<button data-more="${k}">Tümü (${list.length})</button>` : ''}</div>
+    <div class="sx-list">${shown.map(sxRow).join('')}${busy ? '<div class="sx-skel"></div><div class="sx-skel"></div>' : ''}</div></section>`;
+}
+function sxMerge(local, remote){
+  const ids = new Set(local.map(x=>x.id));
+  return local.concat((remote||[]).filter(x=> !ids.has(x.id)).map(x=>{ if(x.k==='league') x.fav = sxMyLeagues().some(m=>m.id===x.id); if(x.k==='team') x.fav = state.followed.some(f=>f.id===x.id); return x; }));
+}
+function sxDraw(){
+  const body = document.getElementById('sxBody'); if(!body || !__sx) return;
+  __sx.items = {};
+  const q = __sx.q.trim(), n = sxNorm(q), f = __sx.f;
+  const keep = (arr)=>{ arr.forEach(x=>{ __sx.items[x.k+':'+x.id] = x; }); return arr; };
+  if(!n){
+    const rec = sxRecent();
+    const favT = state.followed.slice(0,8), myL = sxMyLeagues();
+    let h = '';
+    if(rec.length) h += `<section class="sx-sec"><div class="sx-sec-h"><span>Son aramalar</span><button data-clear-recent>Temizle</button></div><div class="sx-list">${keep(rec.filter(x=> f==='all' || x.k+'s'===f)).map(sxRow).join('')}</div></section>`;
+    if((f==='all'||f==='teams') && favT.length) h += `<section class="sx-sec"><div class="sx-sec-h"><span>Takip ettiğin takımlar</span></div><div class="sx-tiles">${keep(favT.map(t=>({k:'team', id:t.id, name:t.name, img:t.logo, raw:t}))).map(t=>`<button class="sx-tile" data-k="team" data-id="${t.id}"><span class="sx-av sx-av-l">${sxImg(t.img,'')}</span><span>${esc(t.name)}</span></button>`).join('')}</div></section>`;
+    if(f==='all'||f==='leagues'){
+      const pop = SX_LEAGUES.filter(l=> !myL.some(m=>m.id===l[0])).slice(0, f==='leagues' ? 30 : 8);
+      const ll = keep(myL.map(l=>({k:'league', id:l.id, name:l.name, img:l.logo, sub:l.country, fav:true})).concat(pop.map(([id,name,c])=>({k:'league', id, name, img:leagueLogo(id), sub:c, flag:sxFlag(c)}))));
+      h += `<section class="sx-sec"><div class="sx-sec-h"><span>${myL.length ? 'Ligler' : 'Popüler ligler'}</span></div><div class="sx-list">${ll.map(sxRow).join('')}</div></section>`;
+    }
+    if(f==='players') h += `<div class="sx-hint">Oyuncu adının en az 3 harfini yaz. Türkçe karakter kullanmana gerek yok.</div>`;
+    body.innerHTML = h || `<div class="sx-hint">Takım, oyuncu ya da lig adı yaz.</div>`;
+    return;
+  }
+  const loc = sxLocal(q), rs = __sx.res, b = __sx.busy;
+  const remoteFor = (k)=> rs[k] && sxNorm(rs[k].q)===n ? rs[k].list : [];
+  const teams = keep(sxMerge(loc.teams, remoteFor('teams'))), players = keep(sxMerge(loc.players, remoteFor('players'))), leagues = keep(sxMerge(loc.leagues, remoteFor('leagues')));
+  const short = n.length < 3;
+  let h = '';
+  if(f==='all'){
+    h += sxSection('Takımlar', 'teams', teams, b.teams, 4) + sxSection('Oyuncular', 'players', players, b.players, 4) + sxSection('Ligler', 'leagues', leagues, b.leagues, 4);
+  } else {
+    const map = {teams:['Takımlar', teams], players:['Oyuncular', players], leagues:['Ligler', leagues]};
+    h += sxSection(map[f][0], f, map[f][1], b[f], 0);
+  }
+  if(short) h += `<div class="sx-hint">Daha fazla sonuç için en az 3 harf yaz.</div>`;
+  else if(!h && !b.teams && !b.players && !b.leagues) h = `<div class="sx-empty"><b>“${esc(q)}” için sonuç yok</b><span>Yazımı kontrol et ya da farklı bir kelime dene. Oyuncularda soyadı daha iyi sonuç verir.</span></div>`;
+  if(__sx.err) h += `<div class="sx-hint is-err">Bazı sonuçlar alınamadı: ${esc(__sx.err)}</div>`;
+  body.innerHTML = h;
+}
+async function sxBodyClick(e){
+  const more = e.target.closest('[data-more]');
+  if(more){ const k = more.getAttribute('data-more'); const b = document.querySelector(`.sx-ov [data-sxf="${k}"]`); if(b) b.click(); return; }
+  if(e.target.closest('[data-clear-recent]')){ try{ localStorage.removeItem('scoutdosyasi_sx_recent'); }catch(_){} sxDraw(); return; }
+  const r = e.target.closest('[data-k]'); if(!r) return;
+  const k = r.getAttribute('data-k'), id = parseInt(r.getAttribute('data-id'),10);
+  const it = (__sx.items && __sx.items[k+':'+id]) || sxRecent().find(x=>x.k===k && x.id===id);
+  if(!it) return;
+  sxPushRecent({k:it.k, id:it.id, name:it.name, img:it.img, sub:it.sub, flag:it.flag||null, raw: it.raw ? {id:it.raw.id, name:it.raw.name, logo:it.raw.logo, country:it.raw.country} : null});
+  __sx.close();
+  sxOpenItem(it);
+}
+function sxOpenItem(it){
+  if(it.k==='team'){
+    const t = it.raw || state.followed.find(f=>f.id===it.id) || {id:it.id, name:it.name, logo:it.img};
+    openTeam(Object.assign({}, t, {id:it.id, name:t.name||it.name, logo:t.logo||it.img}));
+  } else if(it.k==='league'){
+    if(state.view!=='standings') state.prevView = state.view;
+    state.standingsLeague = {id:it.id, name:it.name, logo:it.img||leagueLogo(it.id), country:it.country||it.sub||''};
+    state.view = 'standings'; render(); window.scrollTo({top:0});
+  } else if(it.k==='player'){
+    sxOpenPlayer(it.id, it.team);
+  }
+}
+async function sxOpenPlayer(id, team){
+  for(const s of [state.season, state.season-1]){
+    try{ const r = await apiFetch('/players', {id, season:s}); if(r && r.length){ openPlayerModal(r[0], team || null, s, null); return; } }catch(e){ showToast('Oyuncu yüklenemedi: '+e.message); return; }
+  }
+  showToast('Bu oyuncunun son iki sezonda kaydı yok.');
+}
+
+// ---------- Ligler ----------
+function renderStandings(content){
+  const sl = state.standingsLeague;
+  if(sl) return sxRenderLeague(content, sl);
+  const mine = sxMyLeagues();
+  const groups = {};
+  SX_LEAGUES.forEach(([id,name,c])=>{ (groups[c] = groups[c] || []).push({id, name, c}); });
+  const order = ['Türkiye','UEFA','İngiltere','İspanya','İtalya','Almanya','Fransa','Hollanda','Portekiz','Belçika','İskoçya','Suudi Arabistan','Brezilya','Arjantin','ABD','FIFA'];
+  content.innerHTML = `
+    <section class="lg-sec">
+      <div class="lg-h"><h2>Takip ettiğin ligler</h2>${mine.length ? '' : ''}</div>
+      ${mine.length ? `<div class="lg-shelf">${mine.map(l=>`<button class="lg-card" data-lid="${l.id}" data-lname="${esc(l.name)}" data-llogo="${esc(l.logo)}" data-lc="${esc(l.country||'')}">
+          <span class="lg-card-logo">${sxImg(l.logo,'')}</span><b>${esc(l.name)}</b><small>${esc(l.country||(l.own?'Scout listende':'Takımından'))}</small></button>`).join('')}
+        <button class="lg-card lg-card-add" id="lgAdd"><span class="lg-card-logo">${SX_IC.plus}</span><b>Lig ekle</b><small>Ara ve takibe al</small></button></div>`
+      : `<button class="lg-empty" id="lgAdd"><span class="lg-card-logo">${SX_IC.plus}</span><span><b>Takip ettiğin lig yok</b><small>Bir lig açıp yıldıza dokun, burada en üstte dursun.</small></span></button>`}
+    </section>
+    ${order.filter(c=>groups[c]).map(c=>`<section class="lg-sec"><div class="lg-h lg-h-c">${sxFlag(c) ? `<img class="sx-flag lg-flag" src="${sxFlag(c)}" alt="" onerror="this.remove()">` : `<span class="lg-org">${c==='UEFA'?'UEFA':'FIFA'}</span>`}<h3>${c==='UEFA'?'Avrupa kupaları':c==='FIFA'?'Milli takım turnuvaları':esc(c)}</h3></div>
+      <div class="lg-list">${groups[c].map(l=>`<button class="lg-row" data-lid="${l.id}" data-lname="${esc(l.name)}" data-llogo="${leagueLogo(l.id)}" data-lc="${esc(c)}"><span class="sx-av sx-av-l">${sxImg(leagueLogo(l.id),'')}</span><b>${esc(l.name)}</b>${mine.some(m=>m.id===l.id) ? `<span class="sx-fav">${SX_IC.star}</span>` : ''}${SX_IC.chev}</button>`).join('')}</div></section>`).join('')}
+    <button class="lg-more" id="lgMore">${SX_IC.search}<span>Başka bir lig ya da ülke ara</span></button>`;
+  content.querySelectorAll('[data-lid]').forEach(b=> b.onclick = ()=>{
+    state.prevView = 'standings';
+    state.standingsLeague = {id:parseInt(b.getAttribute('data-lid'),10), name:b.getAttribute('data-lname'), logo:b.getAttribute('data-llogo'), country:b.getAttribute('data-lc')};
+    render(); window.scrollTo({top:0});
+  });
+  const add = content.querySelector('#lgAdd'); if(add) add.onclick = ()=> sxOpenSearch('leagues');
+  content.querySelector('#lgMore').onclick = ()=> sxOpenSearch('leagues');
+}
+function sxRenderLeague(content, sl){
+  const isMine = ()=> sxScoutLeaguesSync().some(l=>l.id===sl.id);
+  const fromTeam = state.followed.some(t=>t.league && t.league.id===sl.id);
+  const tab = state.lgTab || 'table';
+  content.innerHTML = `
+    <section class="lg-hero">
+      <span class="lg-hero-logo">${sxImg(sl.logo||leagueLogo(sl.id),'')}</span>
+      <div class="lg-hero-m"><h2>${esc(sl.name)}</h2><div class="lg-hero-sub">${sxFlag(sl.country) ? `<img class="sx-flag" src="${sxFlag(sl.country)}" alt="" onerror="this.remove()">` : ''}<span>${esc(sl.country||'')}</span><span class="lg-dot"></span><span>${state.season}/${String(state.season+1).slice(2)}</span></div></div>
+      <button class="lg-follow ${isMine()?'on':''}" id="lgFollow" aria-pressed="${isMine()}">${isMine()?SX_IC.star:SX_IC.starO}<span>${isMine()?'Takipte':'Takip et'}</span></button>
+    </section>
+    ${fromTeam && !isMine() ? '<p class="lg-note">Takip ettiğin bir takım bu ligde oynadığı için listende görünüyor.</p>' : ''}
+    <div class="sx-seg" role="tablist"><button data-lgt="table" class="${tab==='table'?'on':''}">Puan durumu</button><button data-lgt="scorers" class="${tab==='scorers'?'on':''}">Gol krallığı</button></div>
+    <div id="stResults" class="lg-body"></div>`;
+  content.querySelector('#lgFollow').onclick = async (e)=>{
+    const b = e.currentTarget;
+    if(isMine()){ await removeScoutLeague(sl.id); showToast(sl.name+' takipten çıkarıldı'); }
+    else { await addScoutLeague({id:sl.id, name:sl.name, logo:sl.logo||leagueLogo(sl.id), country:sl.country||''}); showToast(sl.name+' takibe alındı'); }
+    const on = isMine(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.innerHTML = (on?SX_IC.star:SX_IC.starO)+'<span>'+(on?'Takipte':'Takip et')+'</span>';
+  };
+  content.querySelectorAll('[data-lgt]').forEach(b=> b.onclick = ()=>{ state.lgTab = b.getAttribute('data-lgt'); sxRenderLeague(content, sl); });
+  const box = content.querySelector('#stResults');
+  if(tab==='scorers') sxScorers(sl, box); else loadStandingsTable(sl, box);
+}
+async function sxScorers(sl, box){
+  box.innerHTML = '<div class="sx-list">'+'<div class="sx-skel"></div>'.repeat(6)+'</div>';
+  try{
+    const r = await apiFetch('/players/topscorers', {league:sl.id, season:state.season});
+    if(!r.length){ box.innerHTML = '<div class="sx-empty"><b>Gol krallığı verisi yok</b><span>Bu lig için bu sezonun verisi henüz yayınlanmamış olabilir.</span></div>'; return; }
+    box.innerHTML = '<div class="sx-list lg-scorers">'+r.slice(0,20).map((x,i)=>{ const s = x.statistics[0]||{}; return `<button class="sx-row" data-pid="${x.player.id}"><span class="lg-rank">${i+1}</span>${sxImg(x.player.photo,'sx-av sx-av-p')}<span class="sx-row-m"><b>${esc(x.player.name)}</b><small>${esc((s.team&&s.team.name)||'')}${s.games&&s.games.appearences ? ' · '+s.games.appearences+' maç' : ''}</small></span><span class="lg-goals"><b>${(s.goals&&s.goals.total)||0}</b><small>gol</small></span></button>`; }).join('')+'</div>';
+    box.querySelectorAll('[data-pid]').forEach(b=> b.onclick = ()=>{ const x = r.find(y=>String(y.player.id)===b.getAttribute('data-pid')); if(x) openPlayerModal(x, x.statistics[0] && x.statistics[0].team, state.season, null); });
+  }catch(e){ box.innerHTML = '<div class="sx-empty"><b>Yüklenemedi</b><span>'+esc(e.message)+'</span></div>'; }
+}
+
+// ---------- Takip ----------
+async function sxRenderTakip(content){
+  const tab = state.tkTab || 'players';
+  let dsCount = 0; try{ dsCount = (await dsLoad()).length; }catch(e){}
+  const myL = sxMyLeagues();
+  content.innerHTML = `<div class="sx-seg tk-seg" role="tablist">
+      <button data-tk="players" class="${tab==='players'?'on':''}">Oyuncular<i>${dsCount}</i></button>
+      <button data-tk="teams" class="${tab==='teams'?'on':''}">Takımlar<i>${state.followed.length}</i></button>
+      <button data-tk="leagues" class="${tab==='leagues'?'on':''}">Ligler<i>${myL.length}</i></button>
+    </div><div id="tkBody"></div>`;
+  content.querySelectorAll('[data-tk]').forEach(b=> b.onclick = ()=>{ state.tkTab = b.getAttribute('data-tk'); sxRenderTakip(content); });
+  const body = content.querySelector('#tkBody');
+  if(tab==='players') return renderDossierPage(body);
+  if(tab==='teams') return sxRenderTeams(body);
+  body.innerHTML = myL.length ? `<div class="sx-list tk-leagues">${myL.map(l=>`<button class="sx-row" data-lid="${l.id}" data-lname="${esc(l.name)}" data-llogo="${esc(l.logo)}" data-lc="${esc(l.country||'')}"><span class="sx-av sx-av-l">${sxImg(l.logo,'')}</span><span class="sx-row-m"><b>${esc(l.name)}</b><small>${esc(l.country||'')}${l.own?'':' · takımından'}</small></span>${SX_IC.chev}</button>`).join('')}</div><button class="tk-add" data-add="leagues">${SX_IC.plus}<span>Lig ekle</span></button>`
+    : sxEmpty('Takip ettiğin lig yok', 'Bir lig açıp Takip et\'e dokun; maçları ve puan durumu burada hazır olsun.', 'leagues', 'Lig bul');
+  body.querySelectorAll('[data-lid]').forEach(b=> b.onclick = ()=>{ state.prevView = 'takip'; state.standingsLeague = {id:+b.getAttribute('data-lid'), name:b.getAttribute('data-lname'), logo:b.getAttribute('data-llogo'), country:b.getAttribute('data-lc')}; state.view = 'standings'; render(); window.scrollTo({top:0}); });
+  body.querySelectorAll('[data-add]').forEach(b=> b.onclick = ()=> sxOpenSearch(b.getAttribute('data-add')));
+}
+function sxEmpty(title, text, addKind, btn){
+  return `<div class="tk-empty"><b>${title}</b><span>${text}</span><button class="tk-add" data-add="${addKind}">${SX_IC.search}<span>${btn}</span></button></div>`;
+}
+async function sxRenderTeams(body){
+  const teams = state.followed;
+  if(!teams.length){ body.innerHTML = sxEmpty('Takip ettiğin takım yok', 'Aramadan bir takım bul, sayfasında Takip et\'e dokun.', 'teams', 'Takım bul'); body.querySelector('[data-add]').onclick = ()=> sxOpenSearch('teams'); return; }
+  body.innerHTML = `<div class="tk-teams">${teams.map(t=>`<button class="tk-team" data-tid="${t.id}">
+      <span class="tk-team-logo">${sxImg(t.logo,'')}</span>
+      <span class="tk-team-m"><b>${esc(t.name)}</b><small>${esc([t.league&&t.league.name, t.country].filter(Boolean).join(' · '))}</small></span>
+      <span class="tk-next" id="tkn-${t.id}"></span>${SX_IC.chev}</button>`).join('')}</div>
+    <button class="tk-add" data-add="teams">${SX_IC.plus}<span>Takım ekle</span></button>`;
+  body.querySelectorAll('[data-tid]').forEach(b=> b.onclick = ()=>{ const t = teams.find(x=>String(x.id)===b.getAttribute('data-tid')); if(t){ state.prevView = 'takip'; openTeam(t); } });
+  body.querySelector('[data-add]').onclick = ()=> sxOpenSearch('teams');
+  // sıradaki maç (önbellekten; yoksa sessizce geç)
+  teams.slice(0,8).forEach(async t=>{
+    try{
+      const r = await apiFetch('/fixtures', {team:t.id, next:1}, 'low');
+      const fx = r && r[0]; const el = document.getElementById('tkn-'+t.id); if(!fx || !el) return;
+      const opp = fx.teams.home.id===t.id ? fx.teams.away : fx.teams.home;
+      const d = new Date(fx.fixture.date);
+      el.innerHTML = `<small>${d.toLocaleDateString('tr-TR',{day:'numeric', month:'short'})}</small>${sxImg(opp.logo,'')}`;
+      el.title = 'Sıradaki maç: '+opp.name;
+    }catch(e){}
+  });
 }
 
 // ---------- init ----------

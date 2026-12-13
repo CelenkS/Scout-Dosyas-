@@ -1573,6 +1573,87 @@ html.sx-lock,html.sx-lock body{overflow:hidden}
 /* takip dosyası: yeni dile uyum */
 .ds-tabs.subtabs{margin-top:0}
 .ds-hero{border-radius:22px!important}
+
+/* ================== v3: maç detayı ================== */
+.mf{background:var(--surface);border-radius:20px;box-shadow:var(--shadow);padding:14px 16px 12px;margin:4px 0 6px}
+.mf-teams{display:flex;justify-content:space-between;gap:10px;margin-bottom:4px}
+.mf-t{display:flex;align-items:center;gap:7px;font:600 13px var(--font-ui);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mf-t img{width:20px;height:20px;object-fit:contain;flex:none}
+.mf-t.h{color:var(--home)} .mf-t.a{color:var(--away)}
+.mf-lane{position:relative;height:calc(var(--tiers) * 22px + 6px);margin:0 10px}
+.mf-lane.h{display:block}
+.mf-mk{position:absolute;width:20px;height:20px;margin-left:-10px;display:grid;place-items:center;border-radius:50%;background:var(--surface)}
+.mf-lane.h .mf-mk{bottom:calc(var(--t) * 22px + 2px)}
+.mf-lane.a .mf-mk{top:calc(var(--t) * 22px + 2px)}
+.mf-mk svg{width:18px;height:18px}
+.mf-mk.is-goal{box-shadow:0 0 0 2px var(--surface)}
+.mf-lane.h .mf-mk::after,.mf-lane.a .mf-mk::after{content:'';position:absolute;left:50%;width:2px;margin-left:-1px;height:6px;border-radius:1px}
+.mf-lane.h .mf-mk::after{top:100%;background:var(--home)}
+.mf-lane.a .mf-mk::after{bottom:100%;background:var(--away)}
+.mf-track{position:relative;height:8px;border-radius:4px;background:var(--soft);margin:2px 10px}
+.mf-fill{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:color-mix(in srgb,var(--ink) 22%,transparent)}
+.mf-ht{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink2);opacity:.5}
+.mf-now{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--live);box-shadow:0 0 0 3px color-mix(in srgb,var(--live) 25%,transparent);animation:mfPulse 1.6s ease-in-out infinite}
+@keyframes mfPulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--live) 8%,transparent)}}
+@media (prefers-reduced-motion:reduce){.mf-now{animation:none}}
+.mf-ticks{position:relative;height:16px;margin:4px 10px 0;font:500 11px var(--font-num);color:var(--ink2)}
+.mf-ticks span{position:absolute;top:0}
+.mf-ticks span:first-child{left:0}
+.mf-ticks span:nth-child(2){transform:translateX(-50%)}
+.mf-ticks span:last-child{right:0}
+.mf-empty{margin:8px 0 2px;text-align:center;font:400 13px var(--font-ui);color:var(--ink2)}
+
+.md-legend{display:flex;justify-content:space-between;gap:10px;padding:0 6px 8px;font:600 12.5px var(--font-ui)}
+.md-legend span{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md-legend img{width:18px;height:18px;object-fit:contain}
+.md-legend .h{color:var(--home)} .md-legend .a{color:var(--away)}
+.md-evs{display:flex;flex-direction:column;gap:6px;padding:2px 0 4px}
+.md-ev{position:relative;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 10px;border-radius:14px;background:var(--surface);box-shadow:var(--shadow);min-width:0}
+.md-ev::before{content:'';position:absolute;top:8px;bottom:8px;width:4px;border-radius:2px}
+.md-ev.h{margin-right:22px} .md-ev.a{margin-left:22px}
+.md-ev.h::before{left:-2px;background:var(--home)} .md-ev.a::before{left:-2px;background:var(--away)}
+.md-min{flex:none;min-width:40px;text-align:center;padding:3px 5px;box-sizing:border-box;border-radius:8px;background:var(--soft);font:600 12.5px var(--font-num);color:var(--ink)}
+.md-ic{width:22px;height:22px;flex:none;display:grid;place-items:center;color:var(--ink2)}
+.md-ic svg{width:21px;height:21px}
+.md-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.md-tag{display:flex;align-items:center;gap:5px;font:500 11.5px var(--font-ui);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md-tag i{font-style:normal;opacity:.6}
+.md-ev.h .md-tag{color:color-mix(in srgb,var(--home) 75%,var(--ink2))}
+.md-ev.a .md-tag{color:color-mix(in srgb,var(--away) 75%,var(--ink2))}
+.md-crest{width:15px;height:15px;object-fit:contain;flex:none}
+.md-nm{font:600 14px/1.25 var(--font-ui);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md-nm a,.md-sub a{color:inherit;text-decoration:none}
+.md-sub{font:400 12px var(--font-ui);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md-sw::before{content:'Çıkan: ';opacity:.8}
+.md-unk{color:var(--ink2);font-weight:500}
+.md-ev.h.k-goal{background:color-mix(in srgb,var(--surface) 88%,var(--home))}
+.md-ev.a.k-goal{background:color-mix(in srgb,var(--surface) 88%,var(--away))}
+.md-ev.k-goal .md-min{background:var(--ink);color:var(--surface)}
+.md-ev.k-goal .md-nm{font-size:15px}
+.md-score{flex:none;display:flex;align-items:center;gap:3px;padding:4px 9px;border-radius:10px;background:var(--surface);font:600 15px var(--font-num);color:var(--ink2)}
+.md-score b{font-weight:600} .md-score b.on{color:var(--ink)} .md-score i{font-style:normal;opacity:.5}
+.md-ev.k-sub,.md-ev.k-var{box-shadow:none;background:var(--soft2)}
+.md-sep{align-self:center;display:flex;align-items:center;gap:8px;margin:6px 0;padding:5px 14px;border-radius:999px;background:var(--soft);font:500 12px var(--font-ui);color:var(--ink2)}
+.md-sep b{font:600 13px var(--font-num);color:var(--ink)}
+.md-sep.is-end{background:var(--ink);color:var(--surface)} .md-sep.is-end b{color:var(--surface)}
+.md-none{text-align:center;padding:16px;font:400 13px var(--font-ui);color:var(--ink2);background:var(--surface);border-radius:14px}
+
+.md-ks{background:var(--surface);border-radius:20px;box-shadow:var(--shadow);padding:10px 16px 14px}
+.md-ks-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.md-ks-h img{width:22px;height:22px;object-fit:contain}
+.md-ks-r{padding:7px 0}
+.md-ks-v{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.md-ks-v span{font:400 12.5px var(--font-ui);color:var(--ink2);text-align:center}
+.md-ks-v b{min-width:44px;font:600 14px var(--font-num);color:var(--ink);padding:2px 0;border-radius:8px}
+.md-ks-v b:last-child{text-align:right}
+.md-ks-v b.win{padding:2px 8px;min-width:0}
+.md-ks-v b.win.h{background:var(--home);color:var(--surface)}
+.md-ks-v b.win.a{background:var(--away);color:var(--surface)}
+.md-ks-bar{display:flex;gap:4px;height:6px}
+.md-ks-bar i{border-radius:3px;opacity:.35;min-width:3px}
+.md-ks-bar i.h{background:var(--home);margin-left:auto} .md-ks-bar i.a{background:var(--away)}
+.md-ks-bar i.lead{opacity:1}
+.md-ks-bar{justify-content:center}
 </style>
 </head>
 <body>
@@ -10579,6 +10660,122 @@ async function sxRenderTeams(body){
       el.title = 'Sıradaki maç: '+opp.name;
     }catch(e){}
   });
+}
+
+
+// ================== v3: maç detayı (akış, olaylar, istatistikler) ==================
+var MD_VAR = {'goal cancelled':'Gol iptal edildi','goal disallowed':'Gol iptal edildi','goal disallowed - offside':'Ofsayt, gol iptal','goal disallowed - handball':'El, gol iptal','goal disallowed - foul':'Faul, gol iptal','goal confirmed':'Gol onaylandı','penalty confirmed':'Penaltı onaylandı','penalty cancelled':'Penaltı iptal','card upgrade':'Kart yükseltildi','card reviewed':'Kart incelendi','red card cancelled':'Kırmızı kart iptal','red card confirmed':'Kırmızı kart onaylandı','goal awarded':'Gol verildi','penalty awarded':'Penaltı verildi'};
+function mdVarText(ev){ const k = String(ev.detail||ev.comments||'').toLowerCase().trim(); return MD_VAR[k] || (ev.detail ? ev.detail : 'VAR incelemesi'); }
+var MD_IC = {
+  goal:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="#fff" stroke="#15181A" stroke-width="1.6"/><path d="M12 7.6l3.2 2.3-1.2 3.8h-4l-1.2-3.8z" fill="#15181A"/><path d="M12 7.6V3.2M15.2 9.9l4.1-1.4M14 13.7l2.6 3.6M10 13.7l-2.6 3.6M8.8 9.9 4.7 8.5" stroke="#15181A" stroke-width="1.3"/></svg>',
+  yellow:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="3.5" width="11" height="17" rx="2" fill="#F5C518"/></svg>',
+  red:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="3.5" width="11" height="17" rx="2" fill="#E5484D"/></svg>',
+  second:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="10" height="16" rx="2" fill="#F5C518"/><rect x="9.5" y="5.5" width="10" height="16" rx="2" fill="#E5484D"/></svg>',
+  sub:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20V5m0 0L4.5 8.5M8 5l3.5 3.5" stroke="#2FA866"/><path d="M16 4v15m0 0 3.5-3.5M16 19l-3.5-3.5" stroke="#E5484D"/></svg>',
+  var:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
+  miss:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="#fff" stroke="#15181A" stroke-width="1.6" opacity=".55"/><path d="M7 7l10 10M17 7 7 17" stroke="#E5484D" stroke-width="2.4" stroke-linecap="round"/></svg>'
+};
+function mdKind(ev){
+  if(ev.type==='Goal') return ev.detail==='Missed Penalty' ? 'miss' : 'goal';
+  if(ev.type==='Card') return /second/i.test(ev.detail||'') ? 'second' : /red/i.test(ev.detail||'') ? 'red' : 'yellow';
+  if(ev.type==='subst') return 'sub';
+  if(ev.type==='Var') return 'var';
+  return 'other';
+}
+function mdMin(ev){ return (ev.time.elapsed||0) + (ev.time.extra ? '+'+ev.time.extra : '') + "'"; }
+function mdMinNum(ev){ return (ev.time.elapsed||0) + (ev.time.extra||0)*0.01; }
+function mdLink(pl, team, cls){ return pl && pl.name ? `<a href="#" class="ev-player-link ${cls||''}" data-pid="${pl.id||''}" data-team-id="${team.id}" data-team-name="${esc(team.name)}" data-team-logo="${esc(team.logo||'')}">${esc(pl.name)}</a>` : '<span class="md-unk">Bilinmiyor</span>'; }
+
+function matchFlowSvg(events, fx){
+  const s = fx.fixture.status.short, live = LIVE_STATUSES.includes(s), played = ['FT','AET','PEN'].includes(s);
+  const rel = events.filter(e=> (e.type==='Goal' && e.detail!=='Missed Penalty') || e.type==='Card');
+  const maxMin = Math.max(90, ...rel.map(e=> (e.time.elapsed||0)+(e.time.extra||0)), live ? (fx.fixture.status.elapsed||0) : 0);
+  const now = live ? (fx.fixture.status.elapsed||0) : played ? maxMin : 0;
+  const pct = m => Math.min(100, Math.max(0, m/maxMin*100));
+  const lane = (side)=>{
+    const team = fx.teams[side];
+    const evs = rel.filter(e=> e.team && e.team.id===team.id).sort((a,b)=> mdMinNum(a)-mdMinNum(b));
+    // çakışmayı önle: aynı satırda birbirine %7'den yakın işaretleri bir üst kata al
+    const tiers = [];
+    const marks = evs.map(e=>{
+      const p = pct((e.time.elapsed||0)+(e.time.extra||0));
+      let t = 0; while(tiers[t]!==undefined && p - tiers[t] < 7) t++; tiers[t] = p;
+      const k = mdKind(e);
+      return `<span class="mf-mk ${k==='goal'?'is-goal':''}" style="left:${p}%;--t:${t}" title="${esc(mdMin(e)+' '+((e.player&&e.player.name)||''))}">${MD_IC[k]}</span>`;
+    }).join('');
+    return `<div class="mf-lane ${side==='home'?'h':'a'}" style="--tiers:${Math.max(1,tiers.length)}">${marks}</div>`;
+  };
+  return `<section class="mf">
+    <div class="mf-teams"><span class="mf-t h"><img src="${fx.teams.home.logo}" alt="" onerror="this.remove()">${esc(fx.teams.home.name)}</span><span class="mf-t a">${esc(fx.teams.away.name)}<img src="${fx.teams.away.logo}" alt="" onerror="this.remove()"></span></div>
+    ${lane('home')}
+    <div class="mf-track"><i class="mf-fill" style="width:${pct(now)}%"></i><span class="mf-ht" style="left:${pct(45)}%"></span>${live?`<span class="mf-now" style="left:${pct(now)}%"></span>`:''}</div>
+    ${lane('away')}
+    <div class="mf-ticks"><span>0'</span><span style="left:${pct(45)}%">45'</span><span>${maxMin}'</span></div>
+    ${rel.length ? '' : `<p class="mf-empty">${live || played ? 'Henüz gol ya da kart yok' : 'Maç başlayınca goller ve kartlar burada görünecek'}</p>`}
+  </section>`;
+}
+
+function modernEventsHtml(events, fx){
+  const H = fx.teams.home, A = fx.teams.away;
+  let h = 0, a = 0, htShown = false;
+  const out = [];
+  const sorted = events.slice().sort((x,y)=> mdMinNum(x)-mdMinNum(y));
+  sorted.forEach(ev=>{
+    if(!htShown && (ev.time.elapsed||0) > 45){ htShown = true; out.push(`<div class="md-sep"><span>Devre arası</span><b>${h} – ${a}</b></div>`); }
+    const k = mdKind(ev), isH = ev.team && ev.team.id===H.id, team = isH ? H : A;
+    if(k==='goal'){ if(ev.detail==='Own Goal'){ /* API: own goal golü yapan takım hanesine yazılır */ } if(isH) h++; else a++; }
+    let title = mdLink(ev.player, team), sub = '', tag = '';
+    if(k==='goal'){
+      tag = ev.detail==='Own Goal' ? 'Kendi kalesine' : ev.detail==='Penalty' ? 'Penaltı' : 'Gol';
+      if(ev.assist && ev.assist.name) sub = 'Asist: '+mdLink(ev.assist, team);
+    } else if(k==='miss'){ tag = 'Kaçan penaltı'; }
+    else if(k==='yellow'){ tag = 'Sarı kart'; }
+    else if(k==='red'){ tag = 'Kırmızı kart'; }
+    else if(k==='second'){ tag = 'İkinci sarı'; }
+    else if(k==='sub'){ tag = 'Değişiklik'; if(ev.assist && ev.assist.name) sub = '<span class="md-sw">'+mdLink(ev.assist, team)+'</span>'; }
+    else if(k==='var'){ tag = 'VAR · '+esc(mdVarText(ev)); }
+    else tag = esc(ev.detail||ev.type||'');
+    if(ev.comments && k!=='var' && k!=='goal') sub = sub || esc(ev.comments);
+    out.push(`<div class="md-ev ${isH?'h':'a'} k-${k}">
+      <span class="md-min">${mdMin(ev)}</span>
+      <span class="md-ic">${MD_IC[k]||'•'}</span>
+      <span class="md-tx"><span class="md-tag"><img class="md-crest" src="${team.logo}" alt="" onerror="this.remove()">${esc(team.name)}<i>·</i>${tag}</span><span class="md-nm">${title}</span>${sub?`<span class="md-sub">${sub}</span>`:''}</span>
+      ${k==='goal'?`<span class="md-score"><b class="${isH?'on':''}">${h}</b><i>–</i><b class="${isH?'':'on'}">${a}</b></span>`:''}
+    </div>`);
+  });
+  const st = fx.fixture.status.short;
+  if(['FT','AET','PEN'].includes(st)) out.push(`<div class="md-sep is-end"><span>Maç sonu</span><b>${fx.goals.home ?? h} – ${fx.goals.away ?? a}</b></div>`);
+  const uid = fx.fixture.id+Math.random().toString(36).slice(2,6);
+  setTimeout(()=>{ fillBestPlayers(fx, document.getElementById('bp'+uid)); fillKeyStats(fx, document.getElementById('ks'+uid)); }, 0);
+  return `${matchFlowSvg(events, fx)}
+    <div class="bestp" id="bp${uid}"></div>
+    <div id="ks${uid}"></div>
+    <div class="sect-h">Maç olayları</div>
+    <div class="md-legend"><span class="h"><img src="${H.logo}" alt="" onerror="this.remove()">${esc(H.name)}</span><span class="a">${esc(A.name)}<img src="${A.logo}" alt="" onerror="this.remove()"></span></div>
+    <div class="md-evs">${out.join('') || '<div class="md-none">Henüz olay yok</div>'}</div>
+    ${matchInfoHtml(fx)}`;
+}
+
+async function fillKeyStats(fx, el){
+  if(!el) return;
+  const s = fx.fixture.status.short;
+  if(!(['FT','AET','PEN'].includes(s) || LIVE_STATUSES.includes(s))) return;
+  try{
+    const stats = await apiFetch('/fixtures/statistics', {fixture:fx.fixture.id}, 'high');
+    if(!stats || stats.length<2 || !document.body.contains(el)) return;
+    const f = (i,t)=>{ const x = ((stats[i]||{}).statistics||[]).find(z=>z.type===t); return x && x.value!=null ? x.value : null; };
+    const n = v => parseFloat(String(v??0).replace('%',''))||0;
+    const items = [['Ball Possession','Topa sahip olma'],['expected_goals','Gol beklentisi (xG)'],['Total Shots','Şut'],['Shots on Goal','İsabetli şut'],['Corner Kicks','Korner'],['Fouls','Faul'],['Passes %','Pas isabeti']]
+      .map(([t,l])=>[l, f(0,t), f(1,t)])
+      .filter(r=> (r[1]!==null || r[2]!==null) && !(r[0].indexOf('xG')>=0 && n(r[1])===0 && n(r[2])===0));
+    if(!items.length) return;
+    el.innerHTML = `<div class="sect-h">Önemli istatistikler</div><div class="md-ks">
+      <div class="md-ks-h"><img src="${fx.teams.home.logo}" alt="" onerror="this.remove()"><span></span><img src="${fx.teams.away.logo}" alt="" onerror="this.remove()"></div>
+      ${items.map(([l,hv0,av0])=>{ const hv=n(hv0), av=n(av0), tot=(hv+av)||1; return `<div class="md-ks-r">
+        <div class="md-ks-v"><b class="${hv>av?'win h':''}">${esc(hv0??0)}</b><span>${l}</span><b class="${av>hv?'win a':''}">${esc(av0??0)}</b></div>
+        <div class="md-ks-bar"><i class="h ${hv>=av?'lead':''}" style="width:${hv/tot*100}%"></i><i class="a ${av>=hv?'lead':''}" style="width:${av/tot*100}%"></i></div></div>`; }).join('')}
+    </div>`;
+  }catch(e){}
 }
 
 // ---------- init ----------

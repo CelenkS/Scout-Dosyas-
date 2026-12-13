@@ -6,9 +6,10 @@ const { esc, crest, face, posB, ovr, bar, money, ic, shortD } = UI;
 const R = () => Game.STAFF_ROLES;
 const SINGLE = ['asst', 'fit', 'sp', 'att', 'def', 'gk', 'yth', 'phy', 'ana'];
 
+let SGN = 0;
 function starsH(v) {
-  let h = '<span class="stars">';
-  for (let i = 1; i <= 5; i++) { const f = v >= i ? 1 : v >= i - 0.5 ? 0.5 : 0; h += `<svg viewBox="0 0 24 24"><defs><linearGradient id="sg${i}${Math.round(v * 2)}"><stop offset="${f * 100}%" stop-color="currentColor"/><stop offset="${f * 100}%" stop-color="var(--s3)"/></linearGradient></defs><path fill="url(#sg${i}${Math.round(v * 2)})" d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>`; }
+  let h = '<span class="stars">'; const u = (++SGN).toString(36);
+  for (let i = 1; i <= 5; i++) { const f = v >= i ? 1 : v >= i - 0.5 ? 0.5 : 0; h += `<svg viewBox="0 0 24 24"><defs><linearGradient id="sg${u}_${i}"><stop offset="${f * 100}%" stop-color="currentColor"/><stop offset="${f * 100}%" stop-color="var(--s3)"/></linearGradient></defs><path fill="url(#sg${u}_${i})" d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>`; }
   return h + '</span>';
 }
 UI.starsH = starsH;

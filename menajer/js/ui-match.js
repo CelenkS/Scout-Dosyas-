@@ -11,7 +11,7 @@ const spdGet = () => { try { const r = localStorage.getItem('menajer_speed'); co
 UI.openMatch = function (fx) {
   const S = Game.S;
   const side = fx.h === S.club ? 0 : 1;
-  UI.match = { view: (() => { try { return localStorage.getItem('menajer_view') || '3d'; } catch (e) { return '3d'; } })(), fx, side, phase: 'pre', m: null, speed: spdGet(), playing: false, tab: 'comm', preTab: 'opp', shown: 0, pressDone: {}, talks: {} };
+  UI.match = { zoom: (() => { try { const v = localStorage.getItem('menajer_zoom'); return v == null ? 1 : +v; } catch (e) { return 1; } })(), view: (() => { try { return localStorage.getItem('menajer_view') || '2d'; } catch (e) { return '2d'; } })(), fx, side, phase: 'pre', m: null, speed: spdGet(), playing: false, tab: 'comm', preTab: 'opp', shown: 0, pressDone: {}, talks: {} };
   window.scrollTo(0, 0);
   drawPre();
 };
@@ -69,6 +69,7 @@ const MA = {
   totalk() { const x = M(); x.m = Game.buildMatch(x.fx); x.att = Game.attendance(x.fx); x.m.on(onEvent); talkSheet('pre', () => { try { x.m.say(Game.crowdLine('kickoff', x), 'crowd'); } catch (e) {} startLive(); }); },
   play() { const x = M(); x.playing = !x.playing; if (x.playing) loop(); drawCtl(); },
   speed(d) { M().speed = +d.v; try { localStorage.setItem('menajer_speed', d.v); } catch (e) {} drawCtl(); },
+  zoom() { const x = M(); x.zoom = ((x.zoom == null ? 1 : x.zoom) + 1) % 3; try { localStorage.setItem('menajer_zoom', x.zoom); } catch (e) {} drawCtl(); paint(1); },
   view() { const x = M(); x.view = x.view === '2d' ? '3d' : '2d'; try { localStorage.setItem('menajer_view', x.view); } catch (e) {} drawCtl(); paint(1); },
   subs() { subsSheet(); }, tac() { tacSheet(); }, skip() { skipToEnd(); },
 };
@@ -111,7 +112,7 @@ function drawCtl() {
   const x = M(); const el = document.getElementById('mctl'); if (!el) return;
   el.innerHTML = `<button class="btn ${x.playing ? '' : 'pri'}" data-m="play" aria-label="${x.playing ? 'Duraklat' : 'Oynat'}">${ic(x.playing ? 'pause' : 'play')}</button>
     <div class="seg grow">${SPEEDS.map((s, i) => `<button class="${x.speed === i ? 'on' : ''}" data-m="speed" data-v="${i}">${s[1]}</button>`).join('')}</div>
-    <button class="btn" data-m="view" aria-label="Kamera">${x.view === '2d' ? '3D' : '2D'}</button><button class="btn" data-m="subs">${ic('swap')} <span class="sm">${x.m.teams[x.side].subsLeft}</span></button><button class="btn" data-m="tac">${ic('tactic')}</button><button class="btn" data-m="skip" aria-label="Sonuca git">${ic('ff')}</button>`;
+    <button class="btn" data-m="view" aria-label="Kamera">${x.view === '2d' ? '3D' : '2D'}</button>${x.view === '2d' ? `<button class="btn" data-m="zoom" aria-label="Yakınlık"><span class="sm">${['Geniş', 'Orta', 'Yakın'][x.zoom == null ? 1 : x.zoom]}</span></button>` : ''}<button class="btn" data-m="subs">${ic('swap')} <span class="sm">${x.m.teams[x.side].subsLeft}</span></button><button class="btn" data-m="tac">${ic('tactic')}</button><button class="btn" data-m="skip" aria-label="Sonuca git">${ic('ff')}</button>`;
   bindM(el);
 }
 function loop() {
@@ -340,42 +341,53 @@ function drawFooty(g, px, py, dir, ph, run, h, L, kit, isGK, num, hl, pose) {
   else { g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.ellipse(3, -101, 3.5, 2.2, 0, 0, 7); g.fill(); }
   g.restore();
 }
-function paintPitch2d(W, H, k) {
-  const o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d');
-  // çim: biçilmiş şeritler + doku + kenar karartma
-  const base = g.createLinearGradient(0, 0, 0, H); base.addColorStop(0, '#2A7A49'); base.addColorStop(1, '#236B3F'); g.fillStyle = base; g.fillRect(0, 0, W, H);
-  for (let i = 0; i < 18; i++) if (i % 2) { g.fillStyle = 'rgba(255,255,255,.045)'; g.fillRect(i * W / 18, 0, W / 18 + 1, H); }
-  for (let i = 0; i < 9; i++) if (i % 2) { g.fillStyle = 'rgba(0,0,0,.03)'; g.fillRect(0, i * H / 9, W, H / 9 + 1); }
+function grassPat(g, x) {
+  if (x.gpat) return x.gpat; const o = document.createElement('canvas'); o.width = o.height = 96; const c = o.getContext('2d');
   let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < W * H / 90; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.035)'; g.fillRect(rnd() * W, rnd() * H, 1.2, 1.2 + rnd() * 2); }
-  // ceza sahası önü aşınma
-  for (const gx of [11, 94]) { const rg = g.createRadialGradient(gx * k, 34 * k, 0, gx * k, 34 * k, 12 * k); rg.addColorStop(0, 'rgba(120,96,50,.10)'); rg.addColorStop(1, 'rgba(120,96,50,0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H); }
-  g.strokeStyle = 'rgba(255,255,255,.82)'; g.lineWidth = Math.max(1.2, k * 0.14); g.shadowColor = 'rgba(255,255,255,.25)'; g.shadowBlur = k * 0.2;
+  for (let i = 0; i < 900; i++) { c.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.05)'; c.fillRect(rnd() * 96, rnd() * 96, 1, 1 + rnd() * 2.5); }
+  return x.gpat = g.createPattern(o, 'repeat');
+}
+function drawPitch2d(g, k, x) {
+  const W = 105 * k, H = 68 * k;
+  // saha çevresi: pist ve reklam panoları
+  g.fillStyle = '#1F5A3A'; g.fillRect(-12 * k, -12 * k, W + 24 * k, H + 24 * k);
+  const ads = ['#F4C542', '#1D4ED8', '#E8EEF2', '#C2443B', '#0F766E'];
+  for (let i = 0; i < 14; i++) { const c = ads[i % ads.length]; g.fillStyle = c; g.fillRect((i * 8 - 3) * k, -4.2 * k, 7.6 * k, 1.4 * k); g.fillRect((i * 8 - 3) * k, 70.8 * k, 7.6 * k, 1.4 * k);
+    g.fillStyle = c === '#E8EEF2' || c === '#F4C542' ? '#14181F' : '#fff'; g.font = `800 ${k * 1}px "Barlow Semi Condensed",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('MENAJER', (i * 8 + 0.8) * k, -3.45 * k); g.fillText('MENAJER', (i * 8 + 0.8) * k, 71.55 * k); }
+  const base = g.createLinearGradient(0, 0, 0, H); base.addColorStop(0, '#2B7B4A'); base.addColorStop(1, '#246C40'); g.fillStyle = base; g.fillRect(-2.5 * k, -2.5 * k, W + 5 * k, H + 5 * k);
+  for (let i = 0; i < 18; i++) if (i % 2) { g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(i * W / 18, -2.5 * k, W / 18, H + 5 * k); }
+  g.fillStyle = grassPat(g, x); g.fillRect(-2.5 * k, -2.5 * k, W + 5 * k, H + 5 * k);
+  for (const gx of [11, 94]) { const rg = g.createRadialGradient(gx * k, 34 * k, 0, gx * k, 34 * k, 12 * k); rg.addColorStop(0, 'rgba(120,96,50,.12)'); rg.addColorStop(1, 'rgba(120,96,50,0)'); g.fillStyle = rg; g.fillRect((gx - 12) * k, 22 * k, 24 * k, 24 * k); }
+  g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = k * 0.12;
   const R = (a, b, c, d) => g.strokeRect(a * k, b * k, c * k, d * k);
-  R(0.6, 0.6, 103.8, 66.8); g.beginPath(); g.moveTo(52.5 * k, 0.6 * k); g.lineTo(52.5 * k, 67.4 * k); g.stroke();
+  R(0, 0, 105, 68); g.beginPath(); g.moveTo(52.5 * k, 0); g.lineTo(52.5 * k, 68 * k); g.stroke();
   g.beginPath(); g.arc(52.5 * k, 34 * k, 9.15 * k, 0, 7); g.stroke();
-  R(0.6, 13.85, 16.5, 40.3); R(87.9, 13.85, 16.5, 40.3); R(0.6, 24.85, 5.5, 18.3); R(98.9, 24.85, 5.5, 18.3);
-  g.beginPath(); g.arc(11 * k, 34 * k, 9.15 * k, -0.93, 0.93); g.stroke(); g.beginPath(); g.arc(94 * k, 34 * k, 9.15 * k, Math.PI - 0.93, Math.PI + 0.93); g.stroke();
-  for (const [cx, cy, a0] of [[0.6, 0.6, 0], [104.4, 0.6, Math.PI / 2], [104.4, 67.4, Math.PI], [0.6, 67.4, -Math.PI / 2]]) { g.beginPath(); g.arc(cx * k, cy * k, k, a0, a0 + Math.PI / 2); g.stroke(); }
-  g.shadowBlur = 0; g.fillStyle = '#fff'; for (const [cx, cy] of [[52.5, 34], [11, 34], [94, 34]]) { g.beginPath(); g.arc(cx * k, cy * k, Math.max(1.6, k * 0.25), 0, 7); g.fill(); }
-  // kaleler: file + direkler
-  for (const sd of [0, 1]) { const gx = sd ? 104.4 * k : 0.6 * k, dir = sd ? 1 : -1, d = 2.2 * k; const y0 = 30.34 * k, y1 = 37.66 * k;
-    g.fillStyle = 'rgba(230,240,245,.12)'; g.fillRect(Math.min(gx, gx + dir * d), y0, d, y1 - y0);
-    g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 1; for (let yy = y0; yy <= y1; yy += k * 0.55) { g.beginPath(); g.moveTo(gx, yy); g.lineTo(gx + dir * d, yy); g.stroke(); } for (let xx = 0; xx <= d; xx += k * 0.55) { g.beginPath(); g.moveTo(gx + dir * xx, y0); g.lineTo(gx + dir * xx, y1); g.stroke(); }
-    g.strokeStyle = '#F7F9FA'; g.lineWidth = Math.max(2, k * 0.3); g.beginPath(); g.moveTo(gx + dir * d, y0); g.lineTo(gx, y0); g.lineTo(gx, y1); g.lineTo(gx + dir * d, y1); g.stroke(); }
-  // köşe bayrakları
-  for (const [cx, cy] of [[0.6, 0.6], [104.4, 0.6], [104.4, 67.4], [0.6, 67.4]]) { g.fillStyle = '#F4C542'; g.beginPath(); g.moveTo(cx * k, cy * k); g.lineTo(cx * k + (cx < 50 ? 1 : -1) * k * 1.1, cy * k + (cy < 30 ? 1 : -1) * k * 0.4); g.lineTo(cx * k, cy * k + (cy < 30 ? 1 : -1) * k * 0.8); g.fill(); }
-  const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.72); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.32)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
-  return o;
+  R(0, 13.84, 16.5, 40.32); R(88.5, 13.84, 16.5, 40.32); R(0, 24.84, 5.5, 18.32); R(99.5, 24.84, 5.5, 18.32);
+  g.beginPath(); g.arc(11 * k, 34 * k, 9.15 * k, -0.927, 0.927); g.stroke(); g.beginPath(); g.arc(94 * k, 34 * k, 9.15 * k, Math.PI - 0.927, Math.PI + 0.927); g.stroke();
+  for (const [cx, cy, a0] of [[0, 0, 0], [105, 0, Math.PI / 2], [105, 68, Math.PI], [0, 68, -Math.PI / 2]]) { g.beginPath(); g.arc(cx * k, cy * k, k, a0, a0 + Math.PI / 2); g.stroke(); }
+  g.fillStyle = '#fff'; for (const [cx, cy] of [[52.5, 34], [11, 34], [94, 34]]) { g.beginPath(); g.arc(cx * k, cy * k, k * 0.22, 0, 7); g.fill(); }
+  for (const sd of [0, 1]) { const gx = sd ? 105 * k : 0, dir = sd ? 1 : -1, d = 2 * k; const y0 = 30.34 * k, y1 = 37.66 * k;
+    g.fillStyle = 'rgba(230,240,245,.14)'; g.fillRect(Math.min(gx, gx + dir * d), y0, d, y1 - y0);
+    g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = k * 0.04; for (let yy = y0; yy <= y1; yy += k * 0.4) { g.beginPath(); g.moveTo(gx, yy); g.lineTo(gx + dir * d, yy); g.stroke(); } for (let xx = 0; xx <= d; xx += k * 0.4) { g.beginPath(); g.moveTo(gx + dir * xx, y0); g.lineTo(gx + dir * xx, y1); g.stroke(); }
+    g.strokeStyle = '#F7F9FA'; g.lineWidth = k * 0.22; g.beginPath(); g.moveTo(gx + dir * d, y0); g.lineTo(gx, y0); g.lineTo(gx, y1); g.lineTo(gx + dir * d, y1); g.stroke(); }
+  for (const [cx, cy] of [[0, 0], [105, 0], [105, 68], [0, 68]]) { g.strokeStyle = '#ddd'; g.lineWidth = k * 0.1; g.beginPath(); g.moveTo(cx * k, cy * k); g.lineTo(cx * k, cy * k - 1.6 * k); g.stroke(); g.fillStyle = '#F4C542'; g.beginPath(); g.moveTo(cx * k, cy * k - 1.6 * k); g.lineTo(cx * k + (cx < 50 ? 1 : -1) * k * 1.1, cy * k - 1.3 * k); g.lineTo(cx * k, cy * k - 1.0 * k); g.fill(); }
 }
 function paint(alpha) {
   const x0 = M(); if (x0 && x0.cv && x0.m && x0.view !== '2d') return paint3d(alpha);
   const x = M(); if (!x || !x.cv || !x.m) return; const cv = x.cv, g = cv.getContext('2d'); const W = cv.width, H = cv.height; const k = W / 105;
-  if (!x.pitch2 || x.pitch2.width !== W || x.pitch2.height !== H) x.pitch2 = paintPitch2d(W, H, k);
-  g.clearRect(0, 0, W, H); g.drawImage(x.pitch2, 0, 0);
   const pr = x.prev || {}; const lerp = (a, b) => a + (b - a) * alpha;
   const m = x.m; const own = m.ball.owner; const b = m.ball; const qb = pr.ball || [b.x, b.y, b.z || 0];
   const bx = lerp(qb[0], b.x), by = lerp(qb[1], b.y), bz = lerp(qb[2], b.z || 0);
+  // yayın kamerası: topu takip eder, hücum yönüne biraz önden bakar
+  const Z = [1, 1.55, 2.1][x.zoom == null ? 1 : x.zoom]; const vw = 105 / Z, vh = H / (k * Z);
+  let tx = bx + (m.dir ? m.dir(m.poss) * 7 : 0), ty = by;
+  tx = vw >= 105 ? 52.5 : clamp(tx, vw / 2 - 4, 105 - vw / 2 + 4); ty = vh >= 68 ? 34 : clamp(ty, vh / 2 - 5, 68 - vh / 2 + 5);
+  const cam = x.cam = x.cam || { x: tx, y: ty }; if (x.camZ !== Z) { cam.x = tx; cam.y = ty; x.camZ = Z; }
+  cam.x += (tx - cam.x) * 0.07; cam.y += (ty - cam.y) * 0.07;
+  const fsc = 1 / Math.pow(Z, 0.72);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1B4F33'; g.fillRect(0, 0, W, H);
+  g.setTransform(Z, 0, 0, Z, W / 2 - cam.x * k * Z, H / 2 - cam.y * k * Z);
+  drawPitch2d(g, k, x);
   const fl = m.ball.flight;
   if (fl && x.speed < 3) { // pasın/şutun gittiği yol
     g.save(); g.lineCap = 'round'; const tcol = m.teams[fl.side] ? m.teams[fl.side].color : '#fff';
@@ -387,7 +399,7 @@ function paint(alpha) {
     const rc = fl.rcv || fl.to; if (rc && !rc.out && fl.kind === 'pass') { g.beginPath(); g.ellipse(rc.x * k, rc.y * k, k * 1.5, k * 0.55, 0, 0, 7); g.strokeStyle = tcol; g.lineWidth = Math.max(2, k * 0.25); g.stroke(); }
     g.restore();
   }
-  const an = x.anim = x.anim || {}; const hh = Math.max(26, k * 4.3);
+  const an = x.anim = x.anim || {}; const hh = k * (Z >= 2 ? 2.6 : Z >= 1.5 ? 3.1 : 4.3);
   const list = [];
   for (const t of m.teams) for (const p of t.on) { if (p.out) continue; const q = pr[p.id] || [p.x, p.y]; list.push([p, t, lerp(q[0], p.x), lerp(q[1], p.y)]); }
   list.sort((u, v) => u[3] - v[3]);
@@ -403,26 +415,40 @@ function paint(alpha) {
     drawFooty(g, wx * k, wy * k, A.dir, A.ph, A.run, hh, lookOf(p), kitOf(t), p.slot === 'GK', p.num, own === p ? '#F4C542' : null, pose);
   }
   // isimler: top sahibinde belirgin, diğerlerinde soluk
-  if (W > 520) { g.textAlign = 'center'; g.textBaseline = 'top';
-    for (const [p, t, wx, wy] of list) { const own2 = own === p; if (!own2 && W < 900) continue; const fs = Math.round(Math.max(9, k * (own2 ? 1.25 : 0.95)));
+  if (W * Z > 520) { g.textAlign = 'center'; g.textBaseline = 'top';
+    for (const [p, t, wx, wy] of list) { const own2 = own === p; if (!own2 && W * Z < 900) continue; const fs = Math.max(9 * fsc, k * (own2 ? 1.25 : 0.95) * fsc);
       g.font = `${own2 ? 700 : 600} ${fs}px "Barlow Semi Condensed",Outfit,sans-serif`; const tx = p.sn, tw = g.measureText(tx).width; const yy = wy * k + hh * 0.12;
       g.fillStyle = own2 ? 'rgba(8,14,20,.86)' : 'rgba(8,14,20,.45)'; g.beginPath(); g.roundRect ? g.roundRect(wx * k - tw / 2 - 4, yy - 1, tw + 8, fs + 3, 3) : g.rect(wx * k - tw / 2 - 4, yy - 1, tw + 8, fs + 3); g.fill();
       if (own2) { g.fillStyle = t.color; g.fillRect(wx * k - tw / 2 - 4, yy - 1, 2, fs + 3); }
       g.fillStyle = own2 ? '#fff' : 'rgba(255,255,255,.78)'; g.fillText(tx, wx * k, yy + 0.5); } }
   // olay göstergeleri: çalım, top kapma, araya girme...
   if (x.fxs && x.fxs.length) { const now = performance.now(); x.fxs = x.fxs.filter(f => now - f.t0 < 1300);
-    for (const f of x.fxs) { const e = list.find(q => q[0].id === f.pid); if (!e) continue; const a2 = (now - f.t0) / 1300; const [lb, col] = FXT[f.k];
-      const fs = Math.round(Math.max(11, k * 1.5)); const yy = e[3] * k - hh * 1.15 - a2 * k * 2.2; g.globalAlpha = a2 < 0.15 ? a2 / 0.15 : a2 > 0.7 ? (1 - a2) / 0.3 : 1;
+    const placed = [];
+    for (const f of [...x.fxs].reverse()) { const e = list.find(q => q[0].id === f.pid); if (!e) continue; const a2 = (now - f.t0) / 1300; const [lb, col] = FXT[f.k];
+      const fs = Math.max(11 * fsc, k * 1.5 * fsc); let yy = e[3] * k - hh * 1.15 - a2 * k * 2.2 * fsc; g.globalAlpha = a2 < 0.15 ? a2 / 0.15 : a2 > 0.7 ? (1 - a2) / 0.3 : 1;
       g.font = `800 ${fs}px "Barlow Semi Condensed",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; const tw = g.measureText(lb).width;
+      for (let it = 0; it < 6 && placed.some(r => Math.abs(r.x - e[2] * k) < (r.w + tw) / 2 + 14 && Math.abs(r.y - yy) < fs * 1.5); it++) yy -= fs * 1.55;
+      placed.push({ x: e[2] * k, y: yy, w: tw });
       g.fillStyle = 'rgba(8,14,20,.85)'; g.beginPath(); g.roundRect ? g.roundRect(e[2] * k - tw / 2 - 7, yy - fs * 0.7, tw + 14, fs * 1.4, fs * 0.7) : g.rect(e[2] * k - tw / 2 - 7, yy - fs * 0.7, tw + 14, fs * 1.4); g.fill();
       g.fillStyle = col; g.fillText(lb, e[2] * k, yy + 0.5); g.globalAlpha = 1; } }
   // top: yükseklik, gölge, desen
-  const br = Math.max(3.2, k * 0.6) * (1 + bz * 0.07); const sx = bx * k, sy = by * k;
+  const br = Math.max(3.2, k * (Z >= 2 ? 0.42 : 0.6)) * (1 + bz * 0.07); const sx = bx * k, sy = by * k;
   g.beginPath(); g.ellipse(sx + bz * k * 0.35, sy + bz * k * 0.45 + br * 0.3, br * 1.05, br * 0.75, 0, 0, 7); g.fillStyle = `rgba(0,0,0,${Math.max(0.12, 0.35 - bz * 0.02)})`; g.fill();
   const cy = sy - bz * k * 0.25; const bg = g.createRadialGradient(sx - br * 0.35, cy - br * 0.35, br * 0.1, sx, cy, br); bg.addColorStop(0, '#fff'); bg.addColorStop(1, '#C9D2D8');
   g.beginPath(); g.arc(sx, cy, br, 0, 7); g.fillStyle = bg; g.fill(); g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 0.8; g.stroke();
   const rot = (b.x + b.y) * 0.9; g.fillStyle = '#1A222B'; for (let i = 0; i < 3; i++) { const aa = rot + i * 2.09; g.beginPath(); g.arc(sx + Math.cos(aa) * br * 0.5, cy + Math.sin(aa) * br * 0.5, br * 0.22, 0, 7); g.fill(); }
   g.beginPath(); g.arc(sx, cy, br * 0.24, 0, 7); g.fill();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  if (Z > 1.05) { // küçük saha haritası
+    const mw = Math.min(W * 0.2, 340 * (window.devicePixelRatio || 1)), mh = mw * 68 / 105, mx = W - mw - W * 0.012, my = W * 0.012, mk = mw / 105;
+    g.fillStyle = 'rgba(10,30,20,.78)'; g.fillRect(mx - 3, my - 3, mw + 6, mh + 6); g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1; g.strokeRect(mx, my, mw, mh);
+    g.beginPath(); g.moveTo(mx + mw / 2, my); g.lineTo(mx + mw / 2, my + mh); g.stroke(); g.beginPath(); g.arc(mx + mw / 2, my + mh / 2, 9.15 * mk, 0, 7); g.stroke();
+    g.strokeRect(mx, my + 13.85 * mk, 16.5 * mk, 40.3 * mk); g.strokeRect(mx + mw - 16.5 * mk, my + 13.85 * mk, 16.5 * mk, 40.3 * mk);
+    { const x0 = Math.max(0, cam.x - vw / 2), x1 = Math.min(105, cam.x + vw / 2), y0 = Math.max(0, cam.y - vh / 2), y1 = Math.min(68, cam.y + vh / 2); g.strokeStyle = 'rgba(244,197,66,.85)'; g.lineWidth = 1.5; g.strokeRect(mx + x0 * mk, my + y0 * mk, (x1 - x0) * mk, (y1 - y0) * mk); }
+    for (const [p, t, wx, wy] of list) { g.beginPath(); g.arc(mx + wx * mk, my + wy * mk, Math.max(2.4, mk * 1.1), 0, 7); g.fillStyle = p.slot === 'GK' ? kitOf(t).gk : t.color; g.fill(); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1; g.stroke(); }
+    g.beginPath(); g.arc(mx + bx * mk, my + by * mk, Math.max(2, mk * 0.8), 0, 7); g.fillStyle = '#fff'; g.fill();
+  }
 }
 // ---------------- 3D yayın kamerası ----------------
 // Saha koordinatı: X 0–105 (uzunluk), Y 0–68 (0 = karşı taç çizgisi), Z yükseklik (m). Kamera yakın tribünde, yüksekte ve topu takip eder.

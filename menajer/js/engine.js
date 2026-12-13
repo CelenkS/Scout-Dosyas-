@@ -342,14 +342,19 @@ MP.targets = function () {
         const def = /CB|LB|RB|LWB|RWB/.test(p.slot);
         x = bx * 0.86 + (qx - 50) * 0.52 + (def ? lineAdj : lineAdj * 0.55) - 3 + push * 0.3;
         if (tac.regroup && this.t < (this.cpUntil[1 - side] || 0) + 4) x -= 4;
-        y = CY + (by - CY) * 0.76 + (qy - CY) * 0.42;
+        y = CY + (by - CY) * 0.7 + (qy - CY) * 0.5;
         if (def) x = Math.max(clamp(x, 7, 60), Math.min(qx - 18, 40) * (tac.lineHeight === 0 ? 0.6 : 0.75));
         x = clamp(x, 3, qx + 6);
         // markaj
         const opp = this.nearestOpp(p, 12, true);
         if (opp && (def || qx < 30)) { const k = (tac.tightMark ? 0.55 : 0.3) + (qx < 26 ? 0.3 : 0); const [ox, oy] = this.tp(side, opp.x, opp.y); x += (ox - x - 1.5) * k; y += (oy - y) * k; }
         if (guard.has(p)) { [x, y] = guard.get(p); }
-        if (pressers.includes(p) && b.owner) { const [ox, oy] = this.tp(side, b.owner.x, b.owner.y); x = ox - 1.2; y = oy + (CY - oy) * 0.06; }
+        const pi = pressers.indexOf(p);
+        if (pi >= 0 && b.owner) { const [ox, oy] = this.tp(side, b.owner.x, b.owner.y);
+          if (pi === 0) { const gx = -ox, gy = CY - oy, gl = hyp(gx, gy) || 1; x = ox + gx / gl * 1.1; y = oy + gy / gl * 1.1; }
+          else { // pas yolunu kapat: topçunun en yakın takım arkadaşına giden hat
+            let mate = null, md = 99; for (const q of this.active(b.owner.side)) { if (q === b.owner || q.slot === 'GK') continue; const d2 = hyp(q.x - b.owner.x, q.y - b.owner.y); if (d2 < md && d2 > 4) { md = d2; mate = q; } }
+            if (mate) { const [mx, my] = this.tp(side, mate.x, mate.y); x = ox + (mx - ox) * 0.38; y = oy + (my - oy) * 0.38; } else { x = ox - 2.5; y = oy + (oy < CY ? 2 : -2); } } }
         // ortaları engelle: kanattaki rakibe yaklaş
         if (tac.preventCrosses && /LB|RB|LM|RM|LW|RW|LWB|RWB/.test(p.slot) && b.owner && Math.abs(qy - CY) > 14 && (qy < CY) === (by < CY)) { x += (qx - 2 - x) * 0.4; y += (qy - y) * 0.5; }
         x = clamp(x, 2, 103);
@@ -360,20 +365,24 @@ MP.targets = function () {
   this.duelDef();
 };
 MP.pressers = function (side) {
+  // pres: en yakın oyuncu topa basar; tetikleyicilerde ikinci oyuncu pas yolunu kapatır
   const tac = this.teams[side].tactic, b = this.ball;
   if (!b.owner || b.owner.side === side) return [];
-  const [qx] = this.tp(side, b.x, b.y);
+  const o = b.owner; const [qx] = this.tp(side, b.x, b.y);
   const cp = this.t < this.cpUntil[side];
-  const zone = [36, 62, 120][tac.engagement];
-  if (qx > zone && !cp) {
-    // blok dışında: yalnızca çok yakındaki oyuncu topa çıkar
-    const near = this.active(side).filter(p => p.slot !== 'GK').map(p => [p, hyp(p.x - b.x, p.y - b.y)]).sort((a, c) => a[1] - c[1]);
-    return near[0] && near[0][1] < 6 ? [near[0][0]] : [];
-  }
-  const inten = (cp ? 1.6 : [0.65, 1, 1.45][tac.pressing]) * (0.7 + 0.4 * this.teams[side].famPress);
-  const near = this.active(side).filter(p => p.slot !== 'GK').map(p => [p, hyp(p.x - b.x, p.y - b.y) / (p.prm.press * inten)]).sort((a, c) => a[1] - c[1]);
-  const n = (cp || inten >= 1.4) && qx > 25 ? 2 : 1;
-  return near.slice(0, n).filter(e => e[1] < 22).map(e => e[0]);
+  const zone = [40, 64, 120][tac.engagement];
+  const engaged = qx <= zone || cp;
+  const inten = (cp ? 1.6 : [0.7, 1, 1.4][tac.pressing]) * (0.75 + 0.35 * this.teams[side].famPress);
+  const cand = this.active(side).filter(p => p.slot !== 'GK' && !((p.stunUntil || 0) > this.t) && !((p.beatenUntil || 0) > this.t)).map(p => [p, hyp(p.x - b.x, p.y - b.y) / (p.prm.press || 1)]).sort((u, v) => u[1] - v[1]);
+  if (!cand.length) return [];
+  const reach = engaged ? 12 + 11 * inten : 6 + 3 * inten;
+  const out = [];
+  if (cand[0][1] < reach) out.push(cand[0][0]);
+  const [ox, oy] = this.tp(o.side, o.x, o.y);
+  const trig = cp || Math.abs(oy - CY) > 25 || (engaged && ox < 32 && tac.engagement >= 1) || (o.fx != null && o.fx * this.dir(o.side) < -0.3);
+  if (engaged && (inten >= 1.25 || trig) && cand[1] && cand[1][1] < reach * 0.85) out.push(cand[1][0]);
+  if (engaged && cp && inten >= 1.5 && cand[2] && cand[2][1] < 12) out.push(cand[2][0]);
+  return out;
 };
 MP.nearestOpp = function (p, maxD, any) {
   let best = null, bd = maxD || 99;

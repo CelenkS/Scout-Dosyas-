@@ -1773,6 +1773,126 @@ body{font-family:var(--font-ui)}
 .sr .scs,.sr .scs span{font:800 21px/1.25 var(--font-num)!important;font-variant-numeric:tabular-nums;min-width:26px}
 .sr .scs .l{color:var(--ink2)!important;font-weight:600!important}
 .sr .st{font-family:var(--font-num)!important}
+
+/* ================== v5: oyuncu kartı ================== */
+.pm{background:var(--bg)!important;overflow-x:hidden}
+.pm-close{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:12px;z-index:5;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.12)!important;color:#fff!important;border:0;font-size:22px;line-height:1;display:grid;place-items:center}
+.pm-hero{position:relative;display:flex;align-items:center;gap:16px;padding:calc(30px + env(safe-area-inset-top,0px)) 18px 22px;color:#fff;overflow:hidden;
+  background:radial-gradient(110% 80% at 0% -20%,rgba(255,244,214,.22),transparent 55%),radial-gradient(110% 80% at 100% -20%,rgba(214,236,255,.18),transparent 55%),linear-gradient(180deg,var(--hero1),var(--hero2))}
+.pm-hero::after{content:'';position:absolute;inset:auto 0 0 0;height:100%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 200' fill='none' stroke='white' stroke-opacity='.07' stroke-width='1.5'%3E%3Cpath d='M-10 196H410M200 196V100'/%3E%3Ccircle cx='200' cy='196' r='54'/%3E%3C/svg%3E") bottom center/100% auto no-repeat;pointer-events:none}
+.pm-hero>*{position:relative;z-index:1}
+.pm-photo{position:relative;flex:none}
+.pm-ph{width:96px;height:96px;border-radius:50%;overflow:hidden;background:#20344C;display:grid;place-items:center;box-shadow:0 0 0 3px rgba(255,255,255,.14),0 12px 28px rgba(0,0,0,.4)}
+.pm-ph img{width:100%;height:100%;object-fit:cover;grid-area:1/1}
+.pm-ph span{grid-area:1/1;font:700 30px var(--font-head);color:rgba(255,255,255,.6)}
+.pm-ph img+span{display:none}
+.pm-rt{position:absolute;right:-6px;bottom:-2px}
+.pm-rt>span{display:inline-block;font:800 15px var(--font-num)!important;padding:4px 9px!important;border-radius:10px!important;box-shadow:0 0 0 3px var(--hero2)}
+.pm-id{min-width:0;flex:1;padding-right:30px}
+.pm-name{margin:0;font:700 30px/1.02 var(--font-head);color:#fff;letter-spacing:-.005em;overflow-wrap:anywhere}
+.pm-sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:7px;font:500 13.5px var(--font-ui);color:rgba(255,255,255,.75)}
+.pm-nat{display:inline-flex;align-items:center;gap:6px}
+.pm-nat img{width:18px;height:13px;object-fit:cover;border-radius:2px}
+.pm-team{margin-top:10px}
+.pm-team #pTeamBadgeBtn{background:rgba(255,255,255,.12)!important;color:#fff!important;border-radius:999px!important;padding:5px 11px 5px 6px!important;font:600 13px var(--font-ui)!important;gap:7px!important}
+.pm-team #pTeamBadgeBtn img{width:20px!important;height:20px!important;background:#fff;border-radius:50%;padding:2px}
+.pm-acts{display:flex;gap:8px;padding:12px 16px 0;flex-wrap:wrap}
+.pm-acts .follow-btn{flex:1 1 0;min-width:0;height:44px;border-radius:14px!important;font:600 14px var(--font-ui)!important;border:0!important;background:var(--surface)!important;color:var(--ink)!important;box-shadow:var(--shadow)!important;padding:0 10px!important;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.pm-acts #followPlayerBtn{background:var(--accent)!important;color:var(--accent-ink)!important}
+.pm-acts #followPlayerBtn.on{background:var(--sel)!important;color:var(--accent)!important}
+.pm-acts #watchPlayerBtn{flex-basis:100%}
+.pm-body{padding:12px 16px 28px}
+.pm-bio{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border-radius:20px;box-shadow:var(--shadow);padding:14px 4px;margin-bottom:12px}
+.pm-bio>div{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;text-align:center;padding:0 4px}
+.pm-bio>div+div{border-left:1px solid var(--line)}
+.pm-bio span{font:500 11.5px var(--font-ui);color:var(--ink2)}
+.pm-bio b{font:700 24px/1.1 var(--font-num);color:var(--ink)}
+.pm-bio b small{font:600 12px var(--font-ui);color:var(--ink2);margin-left:2px}
+.pm-bio b.t{font:600 16px/1.5 var(--font-ui)}
+.pm-bio em{font:400 10.5px var(--font-ui);font-style:normal;color:var(--ink2);white-space:nowrap}
+.pm-card{background:var(--surface);border-radius:20px;box-shadow:var(--shadow);padding:14px 16px 16px;margin-bottom:12px}
+.pm-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.pm-h h3{margin:0;font:700 19px var(--font-head);color:var(--ink)}
+.pm-h2{margin:18px 0 6px}
+.pm-h h4{margin:0;font:600 13px var(--font-ui);color:var(--ink2)}
+.pm-season select{appearance:none;-webkit-appearance:none;border:0!important;height:34px!important;min-height:0!important;border-radius:999px!important;background:var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23778' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/12px!important;padding:0 28px 0 12px!important;font:600 13px var(--font-ui)!important;color:var(--ink)!important;width:auto!important;box-shadow:none!important}
+.pm-load:empty{display:none}
+.pm-load{font:500 12px var(--font-ui);color:var(--ink2);margin:-6px 0 8px}
+.pm-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pm-kpis>div{background:var(--soft2);border-radius:14px;padding:12px 4px 10px;text-align:center;min-width:0}
+.pm-kpis b{display:block;font:800 28px/1 var(--font-num);color:var(--ink);font-variant-numeric:tabular-nums}
+.pm-kpis b.g{color:var(--home)} .pm-kpis b.a{color:#3B82F6}
+.pm-kpis span{display:block;margin-top:5px;font:500 11.5px var(--font-ui);color:var(--ink2)}
+.pm-rating{margin-top:14px}
+.pm-rating-t{display:flex;align-items:baseline;justify-content:space-between}
+.pm-rating-t span{font:500 13px var(--font-ui);color:var(--ink2)}
+.pm-rating-t b{font:800 26px var(--font-num)}
+.pm-meter{height:8px;border-radius:4px;background:var(--soft);margin-top:6px;overflow:hidden}
+.pm-meter i{display:block;height:100%;border-radius:4px}
+.pm-scale{display:flex;justify-content:space-between;margin-top:4px;font:500 11px var(--font-num);color:var(--ink2)}
+.pm-per90{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font:500 13px var(--font-ui);color:var(--ink2)}
+.pm-per90 b{font:700 18px var(--font-num);color:var(--ink)}
+.pm-empty{margin:4px 0;font:400 13px var(--font-ui);color:var(--ink2)}
+.pm-ml{display:flex;flex-direction:column}
+.pm-mr{display:grid;grid-template-columns:24px 50px 1fr auto auto 38px;align-items:center;gap:8px;padding:9px 2px;border-top:1px solid var(--line);cursor:pointer}
+.pm-mr:first-child{border-top:0}
+.pm-mr.open{background:var(--soft2);border-radius:12px}
+.pm-res{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font:700 12px var(--font-num);color:#fff;background:var(--ink2)}
+.pm-res.w{background:var(--good)} .pm-res.l{background:var(--bad)} .pm-res.d{background:#8B95A3} .pm-res.n{background:var(--soft);color:var(--ink2)}
+.pm-md{display:flex;flex-direction:column;line-height:1.15}
+.pm-md b{font:700 14px var(--font-num);color:var(--ink)} .pm-md em{font:400 10.5px var(--font-ui);font-style:normal;color:var(--ink2)}
+.pm-opp{display:flex;align-items:center;gap:7px;min-width:0;font:500 13.5px var(--font-ui);color:var(--ink)}
+.pm-opp img{width:20px;height:20px;object-fit:contain;flex:none}
+.pm-opp span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pm-sc{font:700 15px var(--font-num);color:var(--ink);font-variant-numeric:tabular-nums}
+.pm-cts{display:flex;align-items:center;gap:4px;justify-content:flex-end;min-width:34px}
+.pm-cts em{font:500 11.5px var(--font-num);font-style:normal;color:var(--ink2)}
+.pm-ct{display:inline-flex;align-items:center;gap:1px;font:700 11px var(--font-num)}
+.pm-ct svg{width:14px;height:14px}
+.pm-ct.a{color:#3B82F6}
+.pm-r{height:24px;border-radius:7px;display:grid;place-items:center;font:700 13px var(--font-num);color:#fff;background:var(--soft)}
+.pm-mdet{padding:6px 2px 12px}
+.pm-pos-t{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
+.pm-pos-t span{font:700 19px var(--font-head);color:var(--ink)}
+.pm-pos-t b{font:600 14px var(--font-ui);color:var(--accent)}
+.pm-pos-t em{margin-left:auto;font:500 11.5px var(--font-ui);font-style:normal;color:var(--ink2)}
+.pm-pitch{display:block;width:100%;height:auto;color:var(--ink)}
+.pm-pitch .pf{fill:color-mix(in srgb,var(--accent) 7%,var(--surface))}
+.pm-pitch .zone{fill:color-mix(in srgb,var(--accent) 22%,transparent)}
+.pm-pitch .dot{fill:var(--accent);stroke:var(--surface);stroke-width:3}
+.pm-note{margin:8px 0 0;font:400 11px var(--font-ui);color:var(--ink2)}
+.pm-car-h,.pm-car-r{display:grid;grid-template-columns:1fr 44px 44px 44px;align-items:center;gap:4px}
+.pm-car-h{font:500 11.5px var(--font-ui);color:var(--ink2);padding-bottom:6px;border-bottom:1px solid var(--line)}
+.pm-car-h span:not(:first-child),.pm-car-r>b{text-align:center}
+.pm-car-r{padding:10px 0;border-bottom:1px solid var(--line)}
+.pm-car-r:last-child{border-bottom:0}
+.pm-car-r .c{display:flex;align-items:center;gap:10px;min-width:0}
+.pm-car-r .c img{width:28px;height:28px;object-fit:contain;flex:none}
+.pm-car-r .c span{min-width:0;display:flex;flex-direction:column}
+.pm-car-r .c b{font:600 14px var(--font-ui);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pm-car-r .c em{font:400 11.5px var(--font-ui);font-style:normal;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pm-car-r>b{font:700 18px var(--font-num);color:var(--ink)}
+.pm-car-r>b.g{color:var(--home)} .pm-car-r>b.a{color:#3B82F6}
+.pm-tour{margin:0 -4px 6px!important;background:transparent!important}
+.pm-stats{display:flex;flex-direction:column;gap:14px}
+.pm-sg h5{margin:0 0 4px;font:600 12.5px var(--font-ui);color:var(--accent)}
+.pm-sr{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.pm-sr:last-child{border-bottom:0}
+.pm-sr span{font:400 13.5px var(--font-ui);color:var(--ink)}
+.pm-sr b{font:700 16px var(--font-num);color:var(--ink);font-variant-numeric:tabular-nums}
+.pm-sb{grid-column:1/-1;height:4px;border-radius:2px;background:var(--soft);overflow:hidden;display:block}
+.pm-sb i{display:block;height:100%;background:var(--accent);border-radius:2px}
+.pm-links{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.pm-link{display:inline-flex;align-items:center;height:38px;padding:0 14px;border-radius:999px;border:0;background:var(--surface);box-shadow:var(--shadow);color:var(--ink);font:600 13px var(--font-ui);text-decoration:none;cursor:pointer}
+.pm-mdet .pm-link{margin-top:10px;background:var(--ink);color:var(--surface)}
+.pm .pm-sec{margin:22px 2px 10px!important;font:700 19px var(--font-head)!important;color:var(--ink)}
+.pm-hint{margin:-4px 2px 10px;font:400 12.5px var(--font-ui);color:var(--ink2)}
+.pm .card.dossier{border-radius:20px!important;box-shadow:var(--shadow)!important;border:0!important;background:var(--surface)!important}
+.pm details.scout-group{background:var(--surface);border-radius:18px;box-shadow:var(--shadow);border:0;margin-bottom:8px;padding:2px 14px}
+.pm details.scout-group summary{font:600 15px var(--font-ui);padding:12px 0}
+.pm .overall-badge{border-radius:20px;background:var(--surface);box-shadow:var(--shadow);border:0}
+.pm .save-row button{border-radius:14px;height:46px;font:600 14px var(--font-ui)}
+@media (max-width:360px){ .pm-name{font-size:26px} .pm-kpis b{font-size:24px} .pm-mr{grid-template-columns:24px 44px 1fr auto 34px} .pm-cts{display:none} }
 </style>
 </head>
 <body>
@@ -7575,92 +7695,89 @@ async function openPlayerModal(p, team, initialSeason, matchCtx){
   const games = primaryStats.games||{};
 
   const tabsHtml = `
-    <div style="display:flex; align-items:center; gap:8px; margin-top:10px; flex-wrap:wrap;">
-      <div class="season-pill">Sezon <select id="pSeasonInput"><option value="career">Kariyer (Tüm Sezonlar)</option>${seasonOptionsHtml(currentSeason)}</select></div>
-      <div id="pSeasonLoading" style="font-size:11px; color:var(--ink2);"></div>
-    </div>
-    <div class="subtabs" id="pTourTabs" style="margin-top:10px;">
+    <div class="subtabs pm-tour" id="pTourTabs">
       <button data-tidx="total" class="active">Toplam</button>
       ${tournaments.map((t,i)=>`<button data-tidx="${i}">${esc((t.league&&t.league.name)||('Turnuva '+(i+1)))}</button>`).join('')}
     </div>
     <div id="pStatsBox">${statBoxesHtml(aggregateStats(tournaments))}</div>
   `;
-
   const birthDate = p.player.birth && p.player.birth.date ? new Date(p.player.birth.date).toLocaleDateString('tr-TR') : null;
-  const infoGrid = [
-    ['📏 Boy', p.player.height || '-'],
-    ['🎂 Yaş', (p.player.age||'-')+' yaş'+(birthDate? ' · '+birthDate : '')],
-    ['⚖️ Kilo', p.player.weight || '-'],
-    ['🦶 Ayak', p.player.foot ? (p.player.foot==='Left'?'Sol':p.player.foot==='Right'?'Sağ':p.player.foot) : '-'],
-    ['🌍 Ülke', p.player.nationality || '-'],
-  ];
+  const unit = (v,u)=>{ const n = String(v||'').match(/\d+/); return n ? `${n[0]}<small>${u}</small>` : '–'; };
+  const footTr = p.player.foot ? (p.player.foot==='Left'?'Sol':p.player.foot==='Right'?'Sağ':p.player.foot==='Both'?'İki ayak':esc(p.player.foot)) : '–';
+  const posTr = pmPosTr(games.position||p.player.position);
+  const tmQ = encodeURIComponent(p.player.name.trim().split(' ').slice(-1)[0]);
+  const initials = esc(p.player.name.split(' ').map(x=>x[0]).slice(0,2).join(''));
   overlay.innerHTML = `
-    <div class="modal" style="padding:0;">
-      <button class="close" style="color:#fff; z-index:2;">&times;</button>
-      <div style="position:relative; overflow:hidden; background:linear-gradient(160deg, color-mix(in srgb, var(--hero1) 88%, #000) 0%, var(--hero2) 100%); padding:26px 24px 24px; display:flex; align-items:center; gap:18px; color:#fff; border-radius:14px 14px 0 0;">
-        <div style="position:absolute; inset:0; background:radial-gradient(120% 90% at 100% 0%, rgba(255,255,255,.14) 0%, transparent 55%), radial-gradient(85% 70% at 0% 110%, color-mix(in srgb, var(--accent) 24%, transparent) 0%, transparent 60%); pointer-events:none;"></div>
-        ${p.player.photo? `<div style="position:relative; flex-shrink:0; z-index:1;"><div style="position:absolute; inset:-4px; border-radius:50%; background:conic-gradient(from 200deg, var(--gold), rgba(255,255,255,.15), var(--gold)); opacity:.85;"></div><img loading="lazy" decoding="async" src="${p.player.photo}" onerror="this.style.display='none'" style="position:relative; width:92px; height:92px; border-radius:50%; object-fit:cover; border:3px solid #0E1419; background:#16303A; box-shadow:0 10px 22px rgba(0,0,0,.4);"><a href="https://www.transfermarkt.com/schnellsuche/ergebnis/schnellsuche?query=${encodeURIComponent(p.player.name.trim().split(' ').slice(-1)[0])}" target="_blank" rel="noopener" title="Transfermarkt'ta Ara" style="position:absolute; bottom:-2px; right:-2px; background:var(--gold); border-radius:50%; width:22px; height:22px; display:flex; align-items:center; justify-content:center; font-size:11px; text-decoration:none; box-shadow:0 2px 6px rgba(0,0,0,0.45); border:2px solid #0E1419;">🔗</a></div>` : ''}
-        <div style="flex:1; min-width:0; position:relative; z-index:1;">
-          <h2 style="margin:0; display:flex; align-items:center; flex-wrap:wrap; gap:9px; color:#fff; font-size:21px; letter-spacing:-.01em; font-weight:800;">${esc(p.player.name)} <span id="pHeaderRating"></span></h2>
-          <div id="pTeamBadge" style="margin-top:8px;"></div>
+    <div class="modal pm" style="padding:0;">
+      <button class="close pm-close" aria-label="Kapat">&times;</button>
+      <header class="pm-hero">
+        <div class="pm-photo">
+          <div class="pm-ph">${p.player.photo? `<img loading="lazy" decoding="async" src="${p.player.photo}" alt="" onerror="this.remove()">` : ''}<span>${initials}</span></div>
+          <span id="pHeaderRating" class="pm-rt"></span>
         </div>
-        <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end; position:relative; z-index:1;">
-          <button class="follow-btn" id="followPlayerBtn"></button>
-          <button class="follow-btn ds-open-btn" id="dossierPlayerBtn">Takip dosyası</button>
-          ${matchCtx ? `<button class="follow-btn" id="watchPlayerBtn" style="font-size:11px; padding:5px 10px;"></button>` : ''}
+        <div class="pm-id">
+          <h2 class="pm-name">${esc(p.player.name)}</h2>
+          <div class="pm-sub"><span>${esc(posTr)}</span>${p.player.nationality? `<span class="pm-nat"><img loading="lazy" decoding="async" id="pNatFlag" alt="" style="display:none;">${esc(p.player.nationality)}</span>`:''}</div>
+          <div id="pTeamBadge" class="pm-team"></div>
         </div>
+      </header>
+      <div class="pm-acts">
+        <button class="follow-btn" id="followPlayerBtn"></button>
+        <button class="follow-btn ds-open-btn" id="dossierPlayerBtn">Takip dosyası</button>
+        ${matchCtx ? `<button class="follow-btn" id="watchPlayerBtn"></button>` : ''}
       </div>
-
-      <div style="padding:20px 24px;">
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px,1fr)); gap:10px; margin-bottom:16px;">
-          ${infoGrid.map(([l,v])=>`<div style="background:var(--pitch); color:var(--chalk); border:1px solid var(--pitch-line); border-radius:12px; padding:12px 13px;"><div style="font-size:9.5px; color:var(--chalk-dim); letter-spacing:.6px; font-weight:700; text-transform:uppercase;">${esc(l).toUpperCase()}</div><div style="font-family:var(--font-num);font-variant-numeric:tabular-nums;font-weight:800; font-size:15px; margin-top:4px; display:flex; align-items:center; gap:6px;">${l.includes('Ülke')?`<img loading="lazy" decoding="async" id="pNatFlag" style="width:16px;height:11px;object-fit:cover; border-radius:2px; display:none;">`:''}${esc(String(v))}</div></div>`).join('')}
-          <div style="background:var(--pitch); color:var(--chalk); border:1px solid var(--pitch-line); border-radius:12px; padding:12px 13px;">
-            <div style="font-size:9.5px; color:var(--chalk-dim); letter-spacing:.6px; font-weight:700; text-transform:uppercase;">🎯 POZİSYON</div>
-            <div style="font-family:var(--font-num);font-variant-numeric:tabular-nums;font-weight:800; font-size:15px; margin-top:4px;">${esc(games.position||p.player.position||'-')}</div>
-          </div>
+      <div class="pm-body">
+        <div class="pm-bio">
+          <div><span>Yaş</span><b>${p.player.age||'–'}</b>${birthDate?`<em>${birthDate}</em>`:''}</div>
+          <div><span>Boy</span><b>${unit(p.player.height,'cm')}</b></div>
+          <div><span>Kilo</span><b>${unit(p.player.weight,'kg')}</b></div>
+          <div><span>Ayak</span><b class="t">${footTr}</b></div>
         </div>
 
-        <div style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:16px;">
-          <div style="flex:1; min-width:260px; background:var(--pitch); color:var(--chalk); border:1px solid var(--pitch-line); border-radius:14px; padding:18px; box-shadow:0 6px 18px rgba(0,0,0,.14);">
-            <div style="font-size:12.5px; font-weight:800; margin-bottom:12px; letter-spacing:.02em;">📊 Bu Sezon Öne Çıkanlar</div>
-            <div id="pRadarBox"></div>
-            <div id="pSeasonMatchesBox" style="margin-top:16px;"></div>
-          </div>
-          <div style="flex:0 0 180px; background:var(--pitch); color:var(--chalk); border:1px solid var(--pitch-line); border-radius:14px; padding:16px; box-shadow:0 6px 18px rgba(0,0,0,.14);">
-            <div style="font-size:12.5px; font-weight:800; margin-bottom:10px; letter-spacing:.02em;">⚽ Saha Bölgesi</div>
-            ${positionPitchSvg(games.position||p.player.position)}
-          </div>
-        </div>
+        <section class="pm-card">
+          <div class="pm-h"><h3>Bu sezon</h3><label class="pm-season"><select id="pSeasonInput" aria-label="Sezon"><option value="career">Kariyer</option>${seasonOptionsHtml(currentSeason)}</select></label></div>
+          <div id="pSeasonLoading" class="pm-load"></div>
+          <div id="pRadarBox"></div>
+          <div class="pm-h pm-h2"><h4>Maç maç</h4></div>
+          <div id="pSeasonMatchesBox"></div>
+        </section>
 
-        <div style="background:var(--pitch); color:var(--chalk); border:1px solid var(--pitch-line); border-radius:14px; padding:18px; margin-bottom:16px; box-shadow:0 6px 18px rgba(0,0,0,.14);">
-          <div style="font-size:12.5px; font-weight:800; margin-bottom:10px; letter-spacing:.02em;">🏆 Kariyer</div>
+        <section class="pm-card pm-poscard">
+          ${positionPitchSvg(games.position||p.player.position)}
+        </section>
+
+        <section class="pm-card">
+          <div class="pm-h"><h3>Kariyer</h3></div>
           <div id="pCareerBox">${careerTableHtml(tournaments)}</div>
-        </div>
+        </section>
 
-        ${tabsHtml}
+        <section class="pm-card">
+          <div class="pm-h"><h3>Detaylı istatistik</h3></div>
+          ${tabsHtml}
+        </section>
 
-        <div style="margin-top:10px;">
-          <a href="https://www.transfermarkt.com/schnellsuche/ergebnis/schnellsuche?query=${encodeURIComponent(p.player.name.trim().split(' ').slice(-1)[0])}" target="_blank" rel="noopener" class="follow-btn" style="display:inline-block; background:var(--pitch); color:var(--chalk); text-decoration:none;">Transfermarkt'ta Ara →</a>
-          <button class="icon-btn" id="sharePlayerCardBtn">📸 Oyuncu Kartı Paylaş</button>
-          ${matchCtx ? `<button class="icon-btn" id="shareMatchPlayerCardBtn">📸 Bu Maçın Kartını Paylaş</button>` : ''}
+        <div class="pm-links">
+          <a href="https://www.transfermarkt.com/schnellsuche/ergebnis/schnellsuche?query=${tmQ}" target="_blank" rel="noopener" class="pm-link">🔗 Transfermarkt</a>
+          <button class="pm-link" id="sharePlayerCardBtn">📸 Oyuncu kartı</button>
+          ${matchCtx ? `<button class="pm-link" id="shareMatchPlayerCardBtn">📸 Bu maçın kartı</button>` : ''}
         </div>
-        <h3 style="font-size:14px; margin-top:16px;">Asıl / Yan Mevkiler <span style="font-weight:400; font-size:11px; color:var(--ink2);">(bu sezonki dizilişlere göre)</span></h3>
+        <h3 class="pm-sec">Asıl / Yan Mevkiler</h3>
       <div id="pPosBox" class="card dossier"><div class="loading">Sezon taranıyor...</div></div>
 
-      <h3 style="font-size:14px; margin-top:16px;">Sakatlık Geçmişi</h3>
+      <h3 class="pm-sec">Sakatlık Geçmişi</h3>
       <div class="subtabs" id="pInjTabs">
         <button data-inj="season" class="active">Bu Sezon</button>
         <button data-inj="career">Kariyer (Tümü)</button>
       </div>
       <div id="pInjBox" class="card dossier"><div class="loading">Yükleniyor...</div></div>
 
-      <h3 style="font-size:14px; margin-top:16px;">Transfer Geçmişi</h3>
+      <h3 class="pm-sec">Transfer Geçmişi</h3>
       <div id="pTransferBox" class="card dossier"><div class="loading">Yükleniyor...</div></div>
 
-      <h3 style="font-size:14px; margin-top:16px;">Kupalar / Onurlar</h3>
+      <h3 class="pm-sec">Kupalar / Onurlar</h3>
       <div id="pTrophyBox" class="card dossier"><div class="loading">Yükleniyor...</div></div>
 
-      <h3 style="font-size:14px; margin-top:16px;">Scout Değerlendirmesi</h3>
+      <h3 class="pm-sec">Scout Değerlendirmesi</h3>
       <div class="overall-badge"><div><div class="num" id="pOverall" style="font-size:19px; white-space:nowrap;">--</div></div><div class="lbl">Genel Değerlendirme</div></div>
 
       <details class="scout-group" open>
@@ -7677,8 +7794,8 @@ async function openPlayerModal(p, team, initialSeason, matchCtx){
       </details>
       ${isGK ? `<details class="scout-group"><summary>Kalecilik</summary><div id="gkRows">${attrRowsHtml(GK_ATTRS, saved.gk)}</div></details>` : ''}
 
-      <h3 style="font-size:13px; margin-top:16px;">🎯 Mevkiye Özel Scout Formu</h3>
-      <p style="font-size:10.5px; color:var(--ink2); margin:0 0 8px;">Önce oyuncunun mevkisini seç, o mevkiye özel roller ve sorular otomatik çıksın.</p>
+      <h3 class="pm-sec">Mevkiye Özel Scout Formu</h3>
+      <p class="pm-hint">Önce oyuncunun mevkisini seç, o mevkiye özel roller ve sorular otomatik çıksın.</p>
       <div class="q-field">
         <select id="pPositionSelect" style="width:100%; padding:9px; border-radius:8px; border:1px solid var(--line); background:var(--soft2); font-size:13.5px; font-weight:700;">
           ${Object.entries(POSITION_SCOUT_DATA).map(([k,v])=>`<option value="${k}" ${k===(saved.scoutPosition||detectDefaultPosition(games.position))?'selected':''}>${esc(v.label)}</option>`).join('')}
@@ -7686,7 +7803,7 @@ async function openPlayerModal(p, team, initialSeason, matchCtx){
       </div>
       <div id="pPositionFormBox"></div>
 
-      <h3 style="font-size:13px; margin-top:16px;">Scout Raporu</h3>
+      <h3 class="pm-sec">Scout Raporu</h3>
       ${PLAYER_QUESTIONS.map(([key,label,placeholder,chipOptions])=> scoutChipFieldHtml(key,label,placeholder,chipOptions,saved.questions? saved.questions[key] : (key==='comment'? saved.comment : ''))).join('')}
       <div class="save-row"><button id="pSave">Formu Kaydet</button><span class="saved-flash" id="pFlash">Kaydedildi ✓</span></div>
 
@@ -7723,7 +7840,7 @@ async function openPlayerModal(p, team, initialSeason, matchCtx){
     const btn = overlay.querySelector('#followPlayerBtn');
     if(!btn) return;
     const isFollowed = state.followedPlayers.some(fp=>fp.id===p.player.id);
-    btn.textContent = isFollowed ? 'Takipte ✓' : '+ Oyuncuyu Takip Et';
+    btn.textContent = isFollowed ? 'Takip ediliyor' : 'Takip et';
     btn.classList.toggle('on', isFollowed);
   }
   renderFollowPlayerBtn();
@@ -11003,7 +11120,136 @@ function uiIconize(root){
   }).observe(document.documentElement, {childList:true, subtree:true});
 })();
 
-var APP_BUILD = '2026-12-13.3';
+
+// ================== v5: oyuncu kartı ==================
+function pmPosTr(pos){
+  const p = String(pos||'').toLowerCase();
+  if(p.includes('goal')) return 'Kaleci';
+  if(p.includes('defend')) return 'Defans';
+  if(p.includes('midfield')) return 'Orta saha';
+  if(p.includes('attack') || p.includes('forward')) return 'Forvet';
+  return pos && pos!=='-' ? pos : 'Mevki bilinmiyor';
+}
+function positionPitchSvg(positionLabel){
+  const p = String(positionLabel||'').toLowerCase();
+  let x0=null, x1=null, cx=null, label = pmPosTr(positionLabel);
+  if(p.includes('goal')){ x0=6; x1=40; cx=18; }
+  else if(p.includes('defend')){ x0=30; x1=110; cx=72; }
+  else if(p.includes('midfield')){ x0=96; x1=206; cx=150; }
+  else if(p.includes('attack')||p.includes('forward')){ x0=196; x1=294; cx=244; }
+  const L = 'stroke="currentColor" stroke-opacity=".28" stroke-width="1.5" fill="none"';
+  return `<div class="pm-pos">
+    <div class="pm-pos-t"><span>Saha bölgesi</span><b>${esc(label)}</b><em>Hücum yönü →</em></div>
+    <svg viewBox="0 0 300 150" class="pm-pitch" aria-hidden="true">
+      <rect x="1" y="1" width="298" height="148" rx="10" class="pf"/>
+      ${x0!==null?`<rect x="${x0}" y="6" width="${x1-x0}" height="138" rx="8" class="zone"/>`:''}
+      <rect x="4" y="4" width="292" height="142" rx="7" ${L}/>
+      <path d="M150 4v142M4 45h34v60H4M296 45h-34v60h34M4 62h12v26H4M296 62h-12v26h12" ${L}/>
+      <circle cx="150" cy="75" r="22" ${L}/>
+      ${cx!==null?`<circle cx="${cx}" cy="75" r="9" class="dot"/>`:''}
+    </svg>
+    <p class="pm-note">API yalnızca genel mevki veriyor; bölge buna göre gösterilir.</p>
+  </div>`;
+}
+function playerHeroStatsHtml(agg){
+  const g = agg.games||{}, go = agg.goals||{};
+  const r = g.rating ? parseFloat(g.rating) : null;
+  const mins = g.minutes||0;
+  const ga90 = mins ? (((go.total||0)+(go.assists||0))/mins*90) : null;
+  const pct = r!==null ? Math.max(0, Math.min(100, (r-5)/5*100)) : 0;
+  const n = (v)=> (v===null||v===undefined) ? 0 : v;
+  return `<div class="pm-kpis">
+      <div><b>${n(g.appearences)}</b><span>Maç</span></div>
+      <div><b class="g">${n(go.total)}</b><span>Gol</span></div>
+      <div><b class="a">${n(go.assists)}</b><span>Asist</span></div>
+      <div><b>${Number(n(mins)).toLocaleString('tr-TR')}</b><span>Dakika</span></div>
+    </div>
+    <div class="pm-rating">
+      <div class="pm-rating-t"><span>Ortalama reyting</span><b style="color:${r!==null?matchRatingColor(r):'var(--ink2)'}">${r!==null? r.toFixed(2) : '–'}</b></div>
+      <div class="pm-meter"><i style="width:${pct}%;background:${r!==null?matchRatingColor(r):'var(--line)'}"></i></div>
+      <div class="pm-scale"><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span></div>
+    </div>
+    ${ga90!==null ? `<div class="pm-per90"><span>90 dakikada gol + asist</span><b>${ga90.toFixed(2)}</b></div>` : ''}`;
+}
+function careerTableHtml(tournaments){
+  const byTeam = new Map();
+  (tournaments||[]).forEach(t=>{
+    if(!t.team || !t.team.id) return;
+    if(!byTeam.has(t.team.id)) byTeam.set(t.team.id, {team:t.team, apps:0, goals:0, assists:0, leagues:new Set()});
+    const rec = byTeam.get(t.team.id);
+    rec.apps += (t.games && t.games.appearences) || 0; rec.goals += (t.goals && t.goals.total) || 0; rec.assists += (t.goals && t.goals.assists) || 0;
+    if(t.league && t.league.name) rec.leagues.add(t.league.name);
+  });
+  const rows = [...byTeam.values()].filter(r=>r.apps>0);
+  if(!rows.length) return '<p class="pm-empty">Bu sezon için kulüp verisi yok.</p>';
+  return `<div class="pm-car">
+    <div class="pm-car-h"><span>Kulüp</span><span>Maç</span><span>Gol</span><span>Asist</span></div>
+    ${rows.map(r=>`<div class="pm-car-r">
+      <span class="c"><img loading="lazy" decoding="async" src="${r.team.logo||''}" alt="" onerror="this.style.visibility='hidden'"><span><b>${esc(r.team.name)}</b><em>${esc([...r.leagues].join(', '))}</em></span></span>
+      <b>${r.apps}</b><b class="${r.goals?'g':''}">${r.goals}</b><b class="${r.assists?'a':''}">${r.assists}</b>
+    </div>`).join('')}
+  </div>`;
+}
+function statBoxesHtml(st){
+  const g=st.games||{}, go=st.goals||{}, sh=st.shots||{}, pa=st.passes||{}, tk=st.tackles||{}, du=st.duels||{}, dr=st.dribbles||{}, fo=st.fouls||{}, ca=st.cards||{}, pe=st.penalty||{};
+  const pc = (a,b)=> b ? Math.round((a||0)/b*100) : null;
+  const apps = g.appearences || 0;
+  const row = (l, v, bar)=> `<div class="pm-sr"><span>${l}</span><b>${v}</b>${bar!==null && bar!==undefined ? `<i class="pm-sb"><i style="width:${bar}%"></i></i>` : ''}</div>`;
+  const grp = (t, rows)=> `<div class="pm-sg"><h5>${t}</h5>${rows.join('')}</div>`;
+  const z = v => v ?? 0;
+  const out = [
+    grp('Hücum', [row('Gol', z(go.total)), row('Maç başı gol', apps? ((go.total||0)/apps).toFixed(2) : '–'), row('Şut / isabetli', `${z(sh.total)} / ${z(sh.on)}`), row('Şut isabeti', pc(sh.on, sh.total)!==null ? pc(sh.on, sh.total)+'%' : '–', pc(sh.on, sh.total)), row('Penaltı golü / kaçan', `${z(pe.scored)} / ${z(pe.missed)}`)]),
+    grp('Oyun kurma', [row('Asist', z(go.assists)), row('Anahtar pas', z(pa.key)), row('Toplam pas', z(pa.total)), row('Pas isabeti', pa.accuracy ? pa.accuracy+'%' : '–', pa.accuracy ? +pa.accuracy : null)]),
+    grp('Mücadele', [row('İkili mücadele', du.total ? `${z(du.won)} / ${du.total}` : '–', pc(du.won, du.total)), row('Çalım', dr.attempts ? `${z(dr.success)} / ${dr.attempts}` : '–', pc(dr.success, dr.attempts)), row('Top kapma', z(tk.total)), row('Top çalma', z(tk.interceptions)), row('Blok', z(tk.blocks))]),
+    grp('Disiplin', [row('Faul yaptığı / maruz kaldığı', `${z(fo.committed)} / ${z(fo.drawn)}`), row('Sarı / kırmızı kart', `${z(ca.yellow)} / ${z(ca.red)}`)])
+  ];
+  if(go.saves || go.conceded) out.push(grp('Kalecilik', [row('Kurtarış', z(go.saves)), row('Yediği gol', z(go.conceded)), row('Kurtardığı penaltı', z(pe.saved))]));
+  return `<div class="pm-stats">${out.join('')}</div>`;
+}
+async function loadPlayerSeasonMatches(box, playerId, teamInfo, currentSeason){
+  if(!box) return;
+  if(!teamInfo || !teamInfo.id){ box.innerHTML = '<p class="pm-empty">Takım bilgisi olmadığı için maç listesi çıkarılamadı.</p>'; return; }
+  box.innerHTML = '<div class="loading">Sezonun maçları taranıyor…</div>';
+  try{
+    const seasonForLog = (currentSeason==='career') ? state.season : currentSeason;
+    const log = await buildPlayerMatchLog(playerId, teamInfo.id, seasonForLog);
+    if(!log.length){ box.innerHTML = '<p class="pm-empty">Bu sezon oynadığı maç bulunamadı.</p>'; return; }
+    box.innerHTML = `<div class="pm-ml">${log.map((row,i)=>{
+      const st = row.entry.stats||{}, gm = st.games||{}, gl = st.goals||{};
+      const r = gm.rating ? parseFloat(gm.rating) : null;
+      const isHome = row.fx.teams.home.id===teamInfo.id;
+      const opp = isHome ? row.fx.teams.away : row.fx.teams.home;
+      const my = isHome ? row.fx.goals.home : row.fx.goals.away, th = isHome ? row.fx.goals.away : row.fx.goals.home;
+      let res='', rc='n';
+      if(my!==null && th!==null){ if(my>th){res='G';rc='w';} else if(my<th){res='M';rc='l';} else {res='B';rc='d';} }
+      const contrib = [gl.total? `<span class="pm-ct g">${MD_IC.goal}${gl.total>1?gl.total:''}</span>`:'', gl.assists? `<span class="pm-ct a">A${gl.assists>1?gl.assists:''}</span>`:''].join('');
+      return `<div class="pm-mr ml-row" data-idx="${i}">
+        <span class="pm-res ${rc}">${res||'–'}</span>
+        <span class="pm-md"><b>${new Date(row.fx.fixture.date).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</b><em>${isHome?'İç saha':'Deplasman'}</em></span>
+        <span class="pm-opp"><img loading="lazy" decoding="async" src="${opp.logo}" alt="" onerror="this.style.visibility='hidden'"><span>${esc(opp.name)}</span></span>
+        <span class="pm-sc">${row.fx.goals.home??'-'}–${row.fx.goals.away??'-'}</span>
+        <span class="pm-cts">${contrib}<em>${gm.minutes ?? 0}'</em></span>
+        <span class="pm-r" style="${r!==null?`background:${matchRatingColor(r)}`:''}">${r!==null? r.toFixed(1) : '–'}</span>
+      </div><div class="ml-detail pm-mdet" data-for="${i}" style="display:none"></div>`;
+    }).join('')}</div>`;
+    box.querySelectorAll('.ml-row').forEach(rowEl=>{
+      rowEl.onclick = ()=>{
+        const idx = rowEl.getAttribute('data-idx');
+        const detail = box.querySelector('.ml-detail[data-for="'+idx+'"]');
+        if(!detail) return;
+        if(detail.style.display==='none'){
+          const rowData = log[parseInt(idx,10)];
+          const st = rowData.entry.stats||{};
+          detail.innerHTML = statBoxesHtml({...st, games:{...(st.games||{}), appearences:1}}) + '<button class="pm-link ml-open-fixture">Maçı aç</button>';
+          detail.querySelector('.ml-open-fixture').onclick = (e)=>{ e.preventDefault(); openFixtureModal(rowData.fx); };
+          detail.style.display = 'block'; rowEl.classList.add('open');
+        } else { detail.style.display = 'none'; rowEl.classList.remove('open'); }
+      };
+    });
+  }catch(e){ box.innerHTML = '<p class="pm-empty">Maç listesi alınamadı: '+esc(e.message)+'</p>'; }
+}
+
+var APP_BUILD = '2026-12-13.4';
 // ---------- init ----------
 (async function init(){
   await loadSettings();

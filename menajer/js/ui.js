@@ -331,7 +331,7 @@ UI.screen('home', function () {
     if (nx) {
       const opp = nx.h === S.club ? nx.a : nx.h; const oc = Game.C(opp); const rep = Game.scoutReport(opp);
       const dd = Math.round((new Date(nx.d) - new Date(S.date)) / 864e5);
-      const tb0 = Game.table(Game.C(nx.h).lg); const posOf = id => { const i = tb0.findIndex(r => r.id === id); return i >= 0 ? (i + 1) + '. sırada' : esc(Game.L(Game.C(id).lg).name); };
+      const tb0 = Game.table(Game.C(nx.h).lg); const posOf = id => { const i = tb0.findIndex(r => r.id === id); return i >= 0 && tb0[i].p > 0 ? (i + 1) + '. sırada' : esc(Game.L(Game.C(id).lg).name); };
       const myXI = Game.myXI().filter(Boolean); const myR = myXI.reduce((s, p) => s + p.ca, 0) / Math.max(1, myXI.length);
       const oxi = Game.aiTeam(opp).xi; const opR = oxi.reduce((s, p) => s + p.ca, 0) / Math.max(1, oxi.length);
       const hR = nx.h === S.club ? myR : opR, aR = nx.h === S.club ? opR : myR; const tot = Math.pow(hR, 4) + Math.pow(aR, 4);
@@ -377,7 +377,7 @@ function portal(matchCard) {
   const stH = rows.map(([l, p, v]) => p ? `<button class="ps" data-pid="${p.id}">${face(p, 34)}<span class="grow"><span class="mu xs">${l}</span><b class="ell">${esc(p.name)}</b></span><span class="psv">${v(p)}</span></button>` : '').join('');
   // rakip raporu
   const nx = Game.nextUserMatch(); let oppH = '<div class="empty">Fikstürde maç yok.</div>';
-  if (nx) { const opp = nx.h === S.club ? nx.a : nx.h; const rep = Game.scoutReport(opp); const tbo = Game.table(Game.C(opp).lg); const pos = tbo.findIndex(r => r.id === opp);
+  if (nx) { const opp = nx.h === S.club ? nx.a : nx.h; const rep = Game.scoutReport(opp); const tbo = Game.table(Game.C(opp).lg); const pos = tbo.findIndex(r => r.id === opp && r.p > 0);
     const dd = Math.round((new Date(nx.d) - new Date(S.date)) / 864e5);
     oppH = `<button class="op" data-cid="${opp}">${crest(opp, 46)}<span class="grow"><b>${esc(Game.C(opp).name)} <span class="mu">(${nx.h === S.club ? 'D' : 'İ'})</span></b><span class="mu sm">${dd === 0 ? 'Bugün' : dd + ' gün sonra'} · ${pos >= 0 ? (pos + 1) + '. sırada' : esc(Game.L(Game.C(opp).lg).name)}</span></span></button>
       <div class="op-g"><div><span class="mu xs">Form</span>${form(rep.res)}</div><div><span class="mu xs">Oyun planı</span><b>${esc(rep.style.n)}</b></div><div><span class="mu xs">Teknik direktör</span><b class="ell">${esc(rep.coach)}</b></div><div><span class="mu xs">Kilit oyuncu</span><b class="ell">${rep.key[0] ? esc(rep.key[0].name) : '–'}</b></div></div>`; }

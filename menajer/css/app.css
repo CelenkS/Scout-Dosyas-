@@ -919,3 +919,10 @@ table.dt{width:100%;border-collapse:collapse;font-size:14px}
 @media(min-width:1000px){
   .pitchv{height:clamp(500px,calc(100vh - 345px),780px);width:auto;max-width:none}
 }
+.dx{display:none}
+@media(min-width:1200px){
+  .li .dx{display:flex;align-items:center;gap:8px;flex:none;font-size:13.5px;color:var(--tx2)}
+  .li .dx-c{width:220px;min-width:0} .li .dx-c .crest{--s:20px} .li .dx-n{width:130px;display:block}
+  .li .dx-v{width:84px;justify-content:flex-end;font-family:var(--fh);font-weight:600;color:var(--tx)}
+  .li:has(.dx){padding-top:8px;padding-bottom:8px}
+}

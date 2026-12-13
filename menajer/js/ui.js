@@ -53,24 +53,37 @@ function crest(cid, s) {
   const c = Game.C(cid); if (!c) return `<span class="crest" style="--s:${s || 32}px"></span>`;
   const url = DB.crestUrl(c);
   const fb = shield(c);
-  return `<span class="crest" style="--s:${s || 32}px">${url ? `<img src="${url}" alt="" loading="lazy" onerror="this.outerHTML=UI.shield(Game.C(${c.id}))">` : fb}</span>`;
+  return `<span class="crest" style="--s:${s || 32}px">${url ? `<img src="${url}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=UI.shield(Game.C(${c.id}))">` : fb}</span>`;
 }
 const SIL = '<svg class="sil" viewBox="0 0 40 40"><circle cx="20" cy="15" r="7.5" fill="currentColor"/><path d="M5 40c1.5-9 7.5-14 15-14s13.5 5 15 14z" fill="currentColor"/></svg>';
 UI.SIL = SIL;
 function face(p, s) {
   const url = DB.imgUrl(p); const fi = SIL;
-  return `<span class="face" style="--s:${s || 40}px">${url ? `<img src="${url}" alt="" loading="lazy" onerror="this.outerHTML=UI.SIL">` : fi}</span>`;
+  return `<span class="face" style="--s:${s || 40}px">${url ? `<img src="${url}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=UI.SIL">` : fi}</span>`;
 }
 const POS_TR = { GK: 'KL', CB: 'STP', LB: 'SLB', RB: 'SĞB', DM: 'DOS', CM: 'MO', AM: 'OOS', LM: 'SLO', RM: 'SĞO', LW: 'SLK', RW: 'SĞK', ST: 'SNT', SS: 'SNT' };
 const POS_LONG = { GK: 'Kaleci', CB: 'Stoper', LB: 'Sol bek', RB: 'Sağ bek', DM: 'Defansif orta saha', CM: 'Merkez orta saha', AM: 'Ofansif orta saha', LM: 'Sol orta saha', RM: 'Sağ orta saha', LW: 'Sol kanat', RW: 'Sağ kanat', ST: 'Santrfor' };
 const posGrp = pos => pos === 'GK' ? 'GK' : /CB|LB|RB/.test(pos) ? 'D' : /DM|CM|AM|LM|RM/.test(pos) ? 'M' : 'A';
 const posB = pos => `<span class="posb pos-${posGrp(pos)}">${POS_TR[pos] || pos}</span>`;
 UI.POS_TR = POS_TR; UI.POS_LONG = POS_LONG;
-const rt = p => clamp(Math.round(p.ca / 2), 1, 99);
-const ptl = p => clamp(Math.round(p.pa / 2), 1, 99);
+const rt = p => clamp(Math.round((p.ca + 85) / 3.06), 1, 99);
+const ptl = p => clamp(Math.round((p.pa + 85) / 3.06), 1, 99);
+// FM gibi yıldız: yetenek ve potansiyel 5 yıldız üzerinden (yarım yıldız adımlı)
+// Yıldızlar FM gibi görelidir: menajerin liginde takımların ilk 11 ortalaması 3 yıldız; her 7 puan bir yıldız.
+const REFC = {};
+function leagueRef() {
+  const S = Game.S, W = Game.W; const lg = (S && S.club && Game.C(S.club) ? Game.C(S.club).lg : null) || (S && S.lastLg) || 'TR1';
+  const key = lg + (S ? S.date.slice(0, 7) : ''); if (REFC[key]) return REFC[key];
+  const L = W.leagues[lg]; let sum = 0, n = 0;
+  for (const cid of (L ? L.clubs : [])) { const sq = Game.squad(cid).map(p => (p.ca + 85) / 3.06).sort((a, b) => b - a).slice(0, 11); if (sq.length) { sum += sq.reduce((x, y) => x + y, 0) / sq.length; n++; } }
+  return REFC[key] = n ? sum / n : 68;
+}
+const toStars = r => clamp(Math.round((3 + (r - leagueRef()) / 7) * 2) / 2, 0.5, 5);
+UI.leagueRef = leagueRef;
+UI.toStars = toStars;
 const rtColor = v => v >= 80 ? 'background:var(--gold);color:var(--goldInk)' : v >= 70 ? 'background:rgba(244,197,66,.16);color:var(--gold)' : v >= 60 ? 'background:rgba(60,196,124,.14);color:#7FE3AE' : v >= 48 ? 'background:var(--s3)' : 'background:var(--s2);color:var(--mu)';
-const ovr = p => `<span class="ovr" style="${rtColor(rt(p))}">${rt(p)}</span>`;
-const vcls = v => v <= 6 ? 'v1' : v <= 11 ? 'v2' : v <= 14 ? 'v3' : v <= 17 ? 'v4' : 'v5';
+const ovr = p => `<span class="abst" title="Yetenek">${UI.starsH(toStars(rt(p)))}</span>`;
+const vcls = v => v <= 5 ? 'v1' : v <= 10 ? 'v2' : v <= 15 ? 'v3' : 'v4';
 const moodCol = m => m >= 75 ? 'var(--win)' : m >= 55 ? '#A6D66B' : m >= 38 ? 'var(--warn)' : 'var(--loss)';
 const moodTxt = m => m >= 80 ? 'Çok mutlu' : m >= 62 ? 'Mutlu' : m >= 45 ? 'Normal' : m >= 30 ? 'Mutsuz' : 'Çok mutsuz';
 const condCol = c => c >= 85 ? 'var(--win)' : c >= 70 ? '#A6D66B' : c >= 55 ? 'var(--warn)' : 'var(--loss)';

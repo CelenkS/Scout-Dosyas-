@@ -147,7 +147,7 @@ MP._mkTeam = function (t, side) {
     famPoss: t.famPoss != null ? t.famPoss : 0.8, famPress: t.famPress != null ? t.famPress : 0.8, spFam: t.spFam || 0, spTrain: t.spTrain || 0, prep: t.prep || 0,
     on: [], bench: [], subsLeft: t.subs != null ? t.subs : 5, subsMade: 0, fam: t.familiarity != null ? t.familiarity : 0.9,
     st: { goals:0, shots:0, sot:0, xg:0, pass:0, passC:0, cross:0, crossC:0, corners:0, fouls:0, yellow:0, red:0, offside:0, tackles:0, inter:0, poss:0, saves:0, drib:0, bigCh:0, fk:0 } };
-  const mk = (pl, slot, idx) => ({ id: pl.id, name: pl.name, sn: pl.sn || shortName(pl.name), num: pl.num || idx + 1, a: pl.a, pos: pl.pos, morale: pl.morale != null ? pl.morale : 60,
+  const mk = (pl, slot, idx) => ({ id: pl.id, name: pl.name, sn: pl.sn || shortName(pl.name), num: pl.num || idx + 1, a: pl.a, ca: pl.ca || 100, pos: pl.pos, morale: pl.morale != null ? pl.morale : 60,
     cond: pl.cond != null ? pl.cond : 100, foot: pl.foot || 'R', side, slot, role: null, ins: null, prm: null, x: 0, y: 0, tx: 0, ty: 0, yc: 0, red: false, inj: false, out: false,
     posFit: pl.posFit ? pl.posFit(slot ? SLOT_POS[slot] : pl.pos) : 1, posFitFn: pl.posFit || null, mins: 0, onAt: 0, offAt: null,
     s: { pass:0, passC:0, kp:0, shots:0, sot:0, goals:0, ast:0, cross:0, crossC:0, tck:0, int:0, drib:0, fouls:0, saves:0, touches:0, aerW:0, clr:0, xg:0, err:0, conc:0 } });
@@ -180,7 +180,7 @@ MP.fp = function (side, ax, ay) { return this.dir(side) > 0 ? [ax, ay] : [L - ax
 
 // efektif özellik
 MP.eff = function (p, k) {
-  const v = p.a[k] || 8; const mor = 0.93 + 0.14 * (p.morale / 100);
+  const ev = p._ev || (p._ev = {}); let v = ev[k]; if (v == null) v = ev[k] = G.DB ? G.DB.engAttr(p.ca || 100, p.a[k] || 8) : (p.a[k] || 8); const mor = 0.93 + 0.14 * (p.morale / 100);
   const phys = /^(pac|acc|sta|str|agi|bal|jmp)$/.test(k);
   const cond = phys ? 0.72 + 0.28 * (p.cond / 100) : 0.86 + 0.14 * (p.cond / 100);
   const team = this.teams[p.side];

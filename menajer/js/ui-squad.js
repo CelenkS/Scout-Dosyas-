@@ -16,13 +16,13 @@ UI.screen('squad', function () {
   const sq = Game.squad(S.club).filter(p => grp === 'all' || UI.posGrp(p.pos) === grp).sort((a, b) => (order[a.pos] - order[b.pos]) || b.ca - a.ca);
   const val = sq.reduce((s, p) => s + Game.marketValue(p), 0);
   let head, row;
-  if (cur === 'gen') { head = `<span></span><span>Oyuncu</span><span class="xl">Rol</span><span>Yaş</span><span class="xl">Değer</span><span>Durum</span><span class="xl">Form</span><span>Güç</span>`;
+  if (cur === 'gen') { head = `<span></span><span>Oyuncu</span><span class="xl">Rol</span><span>Yaş</span><span class="xl">Değer</span><span>Durum</span><span class="xl">Form</span><span>Yetenek</span>`;
     row = p => `<span class="xl sm tx2">${statusN(S.status[p.id])}</span><span class="num">${age(p)}</span><span class="xl num sm">${money(Game.marketValue(p))}</span><span>${tagsOf(p, xi, bench)}</span><span class="xl num">${p.formAvg ? p.formAvg.toFixed(1) : '–'}</span>${ovr(p)}`; }
-  else if (cur === 'cond') { head = `<span></span><span>Oyuncu</span><span class="xl">Maç keskinliği</span><span>Kond.</span><span class="xl">Moral</span><span>Moral</span><span class="xl">Etki</span><span>Güç</span>`;
+  else if (cur === 'cond') { head = `<span></span><span>Oyuncu</span><span class="xl">Maç keskinliği</span><span>Kond.</span><span class="xl">Moral</span><span>Moral</span><span class="xl">Etki</span><span>Yetenek</span>`;
     row = p => `<span class="xl">${bar(p.sharp || 70, 'var(--info)')}</span><span class="num" style="color:${condCol(p.cond)}">%${Math.round(p.cond)}</span><span class="xl">${bar(p.morale, moodCol(p.morale))}</span><span class="row" style="gap:6px"><i class="mood" style="background:${moodCol(p.morale)}"></i><span class="xs ell">${moodTxt(p.morale)}</span></span><span class="xl xs tx2">${inflTier(p)}</span>${ovr(p)}`; }
-  else if (cur === 'st') { head = `<span></span><span>Oyuncu</span><span class="xl">Dakika</span><span>Maç</span><span class="xl">Asist</span><span>Gol</span><span class="xl">Ort.</span><span>Güç</span>`;
+  else if (cur === 'st') { head = `<span></span><span>Oyuncu</span><span class="xl">Dakika</span><span>Maç</span><span class="xl">Asist</span><span>Gol</span><span class="xl">Ort.</span><span>Yetenek</span>`;
     row = p => `<span class="xl num">${p.st.mins}</span><span class="num">${p.st.apps}</span><span class="xl num">${p.st.ast}</span><span class="num">${p.st.goals}</span><span class="xl num">${p.st.apps ? (p.st.rsum / p.st.apps).toFixed(2) : '–'}</span>${ovr(p)}`; }
-  else { head = `<span></span><span>Oyuncu</span><span class="xl">Rol</span><span>Bitiş</span><span class="xl">Maaş/hafta</span><span>Maaş</span><span class="xl">Madde</span><span>Güç</span>`;
+  else { head = `<span></span><span>Oyuncu</span><span class="xl">Rol</span><span>Bitiş</span><span class="xl">Maaş/hafta</span><span>Maaş</span><span class="xl">Madde</span><span>Yetenek</span>`;
     row = p => `<span class="xl sm tx2">${statusN(S.status[p.id])}</span><span class="num" style="color:${(p.contract || 0) <= Game.seasonYear() ? 'var(--loss)' : 'inherit'}">${p.loan ? 'Kiralık' : p.contract}</span><span class="xl num">${money(p.wage)}</span><span class="num sm">${money(p.wage)}</span><span class="xl num sm">${p.clause ? money(p.clause) : '–'}</span>${ovr(p)}`; }
   return UI.ph('Kadro', `${Game.squad(S.club).length} oyuncu · Kadro değeri ${money(val)} · Haftalık maaş ${money(Game.squad(S.club).reduce((s, p) => s + p.wage, 0))}`, false) + t + `<div style="margin-bottom:12px">${g}</div>
     <div class="card flat"><div class="sq-h">${head}</div><div class="list">${sq.map(p => `<button class="sq" data-pid="${p.id}"><span class="col" style="align-items:center;gap:3px">${UI.posB(p.pos)}</span><span class="row" style="min-width:0;gap:10px">${face(p, 32)}<span class="col" style="min-width:0"><span class="nm ell">${esc(p.name)}${S.captain === p.id ? ' <span class="tag" style="background:var(--gold);color:var(--goldInk)">K</span>' : ''}</span><span class="sb ell">${esc(p.nat || '')}</span></span></span>${row(p)}</button>`).join('')}</div></div>`;
@@ -42,14 +42,14 @@ UI.screen('player', function (a) {
   const vv = Game.marketValue(p); const kn = mine || youth ? 100 : Game.knowOf(p); const rep = Game.reportOf && Game.reportOf(p.id);
   const pcol = c ? (UI.lumOf(c.color) < 40 ? (c.color2 || '#fff') : c.color) : 'var(--club)';
   h += `<div class="pf-top" style="--pc:${pcol};--pc2:${c ? (UI.lumOf(c.color) < 40 ? c.color : (c.color2 || '#fff')) : 'var(--kit2)'}"><div class="pf-photo">${DB.imgUrl(p) ? `<img src="${DB.imgUrl(p)}" alt="" onerror="this.outerHTML=UI.SIL">` : UI.SIL}</div>
-    <div class="pf-ovr">${kn >= 85 ? `<b style="color:${rt(p) >= 75 ? 'var(--gold)' : 'var(--tx)'}">${rt(p)}</b>` : `<b class="mu">?</b>`}<span>GÜÇ</span></div>
+
     <div class="col" style="gap:6px;min-width:0"><div class="row" style="gap:8px">${posB(p.pos)}${p.inj ? `<span class="tag inj">Sakat · ${p.inj} gün</span>` : ''}${p.ban ? `<span class="tag ban">Cezalı</span>` : ''}${p.loan ? `<span class="tag loan">Kiralık</span>` : ''}${p.gem ? `<span class="pill gold">Cevher</span>` : ''}</div>
     <h1 style="font-size:28px">${esc(p.name)}</h1>
     <div class="tx2 sm">${UI.POS_LONG[p.pos]} · ${age(p)} yaş · ${esc(p.nat || '')} · ${p.height || '–'} cm · ${p.foot === 'L' ? 'Sol' : p.foot === 'B' ? 'İki' : 'Sağ'} ayak</div>
-    ${c ? `<button class="row" data-cid="${c.id}" style="gap:8px;margin-top:2px">${crest(c.id, 22)}<span class="sm">${esc(c.name)}</span></button>` : youth ? `<span class="sm tx2">Altyapı · U${age(p) + 1}</span>` : `<span class="pill">Serbest oyuncu</span>`}</div></div>`;
+    ${c ? `<button class="row" data-cid="${c.id}" style="gap:8px;margin-top:2px">${crest(c.id, 22)}<span class="sm">${esc(c.name)}</span></button>` : youth ? `<span class="sm tx2">Altyapı · U${age(p) + 1}</span>` : `<span class="pill">Serbest oyuncu</span>`}<div class="pf-ovr"><div><span>Yetenek</span>${kn >= 60 ? UI.starsH(UI.toStars(rt(p))) : '<b class="mu">?</b>'}</div><div><span>Potansiyel</span>${kn >= 60 || mine || youth ? UI.starsH(UI.toStars(ptl(p))) : '<b class="mu">?</b>'}</div></div></div></div>`;
   h += `<div class="pstrip">
-    <div><span>Güç</span><b>${kn >= 85 ? rt(p) : curRange(p, kn)}</b></div>
-    <div><span>Potansiyel</span><b style="color:var(--gold)">${mine || youth ? ptl(p) : potRange(p, kn)}</b></div>
+    <div><span>Yaş</span><b>${age(p)}</b></div>
+    <div><span>Ayak</span><b>${p.foot === 'L' ? 'Sol' : p.foot === 'B' ? 'İki' : 'Sağ'}</b></div>
     <div><span>Değer</span><b>${money(vv)}</b></div>
     <div><span>Sözleşme</span><b>${p.club ? (p.loan ? 'Kiralık' : p.contract) : '–'}</b><em>${money(p.wage)}/hf</em></div></div>
     <p class="mu xs" style="margin:6px 2px 0">${p.real ? 'Piyasa değeri Transfermarkt verisidir.' : 'Piyasa değeri tahminidir.'}</p>`;
@@ -65,9 +65,10 @@ UI.screen('player', function (a) {
   }
   if (cur === 'attr') {
     const show = mine || youth || true;
-    const grp = p.pos === 'GK' ? [['Kalecilik', 'gk'], ['Zihinsel', 'ment'], ['Fiziksel', 'phys']] : [['Teknik', 'tech'], ['Zihinsel', 'ment'], ['Fiziksel', 'phys']];
+    const grp = p.pos === 'GK' ? [['Kalecilik', 'gk'], ['Zihinsel', 'ment'], ['Fiziksel', 'phys'], ['Teknik', 'gkt']] : [['Teknik', 'tech'], ['Zihinsel', 'ment'], ['Fiziksel', 'phys']];
+    const LIST = k => k === 'gkt' ? DB.ATTR.tech.filter(([x]) => ['fir', 'pas', 'tec', 'fk', 'pen'].includes(x)) : DB.ATTR[k];
     const focus = mine || youth ? ((Game.IND_FOCUS.find(x => x.k === ((S.train.ind[p.id] || {}).f || 'none')) || {}).a || []) : [];
-    h += `<div class="card"><div class="attrs">${grp.map(([n, k]) => `<div><h3>${n}</h3>${DB.ATTR[k].map(([ak, an]) => { const v = p.a[ak]; if (kn < 85) { const [lo, hi] = Game.attrRange(p, ak); return `<div class="at"><span>${an}</span><span class="v rng ${vcls(Math.round((lo + hi) / 2))}">${lo === hi ? lo : lo + '–' + hi}</span></div>`; } return `<div class="at ${focus.includes(ak) ? 'foc' : ''}"><span>${an}</span><span class="v ${vcls(v)}">${v}</span></div>`; }).join('')}</div>`).join('')}</div></div>`;
+    h += `<div class="card"><div class="attrs">${grp.map(([n, k]) => `<div class="ag ag-${k}"><h3>${n}</h3>${LIST(k).map(([ak, an]) => { const v = p.a[ak]; if (kn < 85) { const [lo, hi] = Game.attrRange(p, ak); return `<div class="at"><span>${an}</span><span class="v rng ${vcls(Math.round((lo + hi) / 2))}">${lo === hi ? lo : lo + '–' + hi}</span></div>`; } return `<div class="at ${focus.includes(ak) ? 'foc' : ''}"><span>${an}</span><span class="v ${vcls(v)}">${v}</span></div>`; }).join('')}</div>`).join('')}</div></div>`;
     h += `<div class="grid2" style="margin-top:12px"><div class="card"><h3 style="margin-bottom:8px">Mevki uyumu</h3>${posMap(p)}</div><div class="card"><h3 style="margin-bottom:8px">Öne çıkanlar</h3>${kn >= 60 ? radar(p) : '<div class="empty" style="padding:40px 10px">Oyuncu profilini çıkarmak için gözlem raporu gerekli.</div>'}</div></div>`;
   } else if (cur === 'info') {
     const mood = Game.moodOf(p);

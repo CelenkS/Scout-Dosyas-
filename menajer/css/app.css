@@ -519,3 +519,24 @@ body::before{background:radial-gradient(1000px 420px at 80% -15%,color-mix(in sr
 .sh-f>div:first-child{border-left:0}
 .sh-f b{display:block;font:800 22px/1.1 var(--fh)}
 .sh-f span{font-size:12px;color:var(--mu)}
+/* FM tarzı yetenek yıldızları ve özellik paneli */
+.abst{display:inline-flex;justify-content:flex-end}
+.abst .stars svg{width:10px;height:10px}
+.sq,.sq-h{grid-template-columns:36px minmax(0,1fr) 24px auto 56px}
+@media(min-width:760px){.sq,.sq-h{grid-template-columns:40px minmax(0,1fr) 110px 40px 80px 74px 48px 64px}}
+.pf-ovr{display:flex;flex-direction:column;gap:6px;align-items:flex-end;text-align:right}
+.pf-ovr>div{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.pf-ovr span{font:600 10.5px var(--fb);color:var(--tx2);letter-spacing:0}
+.pf-ovr .stars svg{width:14px;height:14px}
+.pf-ovr b{font:800 20px var(--fh)}
+.attrs{grid-template-columns:1fr 1fr;gap:6px 18px}
+.attrs .ag-phys,.attrs .ag-gkt{grid-column:auto}
+@media(min-width:700px){.attrs{grid-template-columns:repeat(3,1fr)}}
+.attrs h3{font:800 13px var(--fh);color:var(--tx);letter-spacing:.04em;margin:6px 0 4px;padding-bottom:5px;border-bottom:2px solid var(--club)}
+.at{padding:3px 0;font-size:13px;border-bottom:1px solid rgba(255,255,255,.04);gap:6px}
+.at>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx2)}
+.at .v{font:800 15px var(--fh);width:26px;height:20px;border-radius:4px;background:none}
+.v1{color:#E2685F}.v2{color:#D5DCE2}.v3{color:#9BE07A}.v4{color:#1A1404;background:#F2B33D!important}
+.at.foc>span:first-child{color:var(--gold)}
+.pf-ovr{position:static;flex-direction:row;gap:18px;align-items:flex-start;text-align:left;margin-top:6px}
+.pf-ovr>div{align-items:flex-start}

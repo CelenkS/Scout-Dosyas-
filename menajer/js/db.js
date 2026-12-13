@@ -4,16 +4,19 @@
 const E = G.Engine;
 const START = new Date('2026-07-01T12:00:00Z');
 const ATTR = {
-  tech: [['fin','Bitiricilik'],['lon','Uzaktan şut'],['pas','Pas'],['cro','Orta'],['tec','Teknik'],['dri','Top sürme'],['fir','İlk kontrol'],['hea','Kafa vuruşu'],['mar','Markaj'],['tck','Top kapma'],['cor','Korner'],['fk','Frikik'],['pen','Penaltı']],
-  ment: [['dec','Karar verme'],['pos','Pozisyon alma'],['ant','Önsezi'],['otb','Topsuz alan'],['vis','Vizyon'],['cmp','Soğukkanlılık'],['wor','Çalışkanlık'],['agg','Agresiflik'],['ldr','Liderlik'],['cnc','Konsantrasyon'],['tea','Takım oyunu'],['bra','Cesaret'],['fla','Yaratıcılık']],
-  phys: [['pac','Hız'],['acc','Hızlanma'],['sta','Dayanıklılık'],['str','Güç'],['agi','Çeviklik'],['bal','Denge'],['jmp','Zıplama']],
-  gk:   [['ref','Refleks'],['han','Elle kontrol'],['oo','Bire bir'],['aer','Hava hakimiyeti'],['cmd','Alan hakimiyeti'],['kic','Degaj']]
+  tech: [['cor','Korner'],['cro','Orta'],['dri','Top sürme'],['fin','Bitiricilik'],['fir','İlk kontrol'],['fk','Frikik'],['hea','Kafa vuruşu'],['lon','Uzaktan şut'],['lth','Uzun taç'],['mar','Markaj'],['pas','Pas'],['pen','Penaltı'],['tck','Top kapma'],['tec','Teknik']],
+  ment: [['agg','Agresiflik'],['ant','Önsezi'],['bra','Cesaret'],['cmp','Soğukkanlılık'],['cnc','Konsantrasyon'],['dec','Karar verme'],['det','Kararlılık'],['fla','Yaratıcılık'],['ldr','Liderlik'],['otb','Topsuz alan'],['pos','Pozisyon alma'],['tea','Takım oyunu'],['vis','Vizyon'],['wor','Çalışkanlık']],
+  phys: [['acc','Hızlanma'],['agi','Çeviklik'],['bal','Denge'],['jmp','Zıplama'],['nat','Doğal kondisyon'],['pac','Hız'],['sta','Dayanıklılık'],['str','Güç']],
+  gk:   [['aer','Hava hakimiyeti'],['cmd','Alan hakimiyeti'],['com','İletişim'],['ecc','Sıradışılık'],['han','Elle kontrol'],['kic','Degaj'],['oo','Bire bir'],['pun','Yumruklama'],['ref','Refleks'],['rus','Çıkış eğilimi'],['thr','Oyuna sokma']]
 };
-const ALL = [].concat(ATTR.tech, ATTR.ment, ATTR.phys, ATTR.gk).map(x => x[0]);
+// Kayıt dosyasında özellikler bu sırayla dizi olarak tutulur: yeni özellikler hep sona eklenir.
+const ALL = ['fin','lon','pas','cro','tec','dri','fir','hea','mar','tck','cor','fk','pen','dec','pos','ant','otb','vis','cmp','wor','agg','ldr','cnc','tea','bra','fla','pac','acc','sta','str','agi','bal','jmp','ref','han','oo','aer','cmd','kic',
+  'lth','det','nat','com','ecc','pun','thr','rus'];
+const GKA = ['ref','han','oo','aer','cmd','kic','com','ecc','pun','thr','rus'];
 const LABEL = {}; [].concat(ATTR.tech, ATTR.ment, ATTR.phys, ATTR.gk).forEach(([k, n]) => LABEL[k] = n);
 // mevkiye göre önem (0..1). Burada olmayan özellik 0.25 kabul edilir.
 const PROF = {
-  GK: { ref:1, han:.95, oo:.9, aer:.85, cmd:.85, kic:.7, pos:.85, cnc:.8, dec:.7, cmp:.7, agi:.75, jmp:.6, ant:.65, pas:.45, fir:.35, bra:.6, str:.45, bal:.4 },
+  GK: { ref:1, han:.95, oo:.9, aer:.85, cmd:.85, kic:.7, com:.75, pun:.65, thr:.6, rus:.55, ecc:.35, nat:.5, pos:.85, cnc:.8, dec:.7, cmp:.7, agi:.75, jmp:.6, ant:.65, pas:.45, fir:.35, bra:.6, str:.45, bal:.4 },
   CB: { mar:1, tck:.95, hea:1, pos:1, jmp:.9, str:.9, cnc:.85, ant:.85, dec:.75, bra:.8, cmp:.65, pas:.55, fir:.45, pac:.55, acc:.5, agg:.6, ldr:.5, bal:.6, tea:.6, wor:.55, sta:.55 },
   LB: { tck:.8, mar:.75, pos:.8, cro:.8, pac:.85, acc:.8, sta:.9, wor:.85, dri:.6, pas:.65, tea:.75, ant:.65, dec:.6, fir:.55, tec:.55, agi:.65, otb:.55, cnc:.6, bal:.55 },
   DM: { tck:.9, mar:.75, pos:.95, ant:.85, pas:.8, dec:.85, tea:.85, wor:.85, cnc:.8, sta:.8, str:.75, fir:.7, cmp:.7, vis:.6, tec:.6, agg:.65, bal:.6, hea:.55, bra:.6 },
@@ -50,39 +53,53 @@ const LG_NAMES = { TR2:'TR', GB2:'GB', ES2:'ES', IT2:'IT', L2:'DE', FR2:'FR' };
 const LG_LEVEL = { TR2:[72,96], GB2:[94,122], ES2:[86,110], IT2:[84,108], L2:[88,112], FR2:[84,106] };
 
 // ---------- oyuncu oluşturma ----------
-function deriveCA(pl, age, lg) {
-  const v = Math.max(25, pl.value);
-  let ca = 100 + 30 * (Math.log10(v) - 3);
-  ca += age <= 18 ? -16 : age <= 20 ? -11 : age <= 22 ? -6 : age <= 23 ? -3 : age >= 34 ? 13 : age >= 32 ? 9 : age >= 30 ? 5 : 0;
-  if (pl.mins > 1500) ca += 3; else if (pl.mins > 600) ca += 1;
-  if (lg === 'SA1' || lg === 'MLS1') ca -= 4;
-  return clamp(Math.round(ca), 40, 192);
+// Görünen puan (0–99) gerçek piyasa verisinden: güncel değer, kariyer zirvesi (yaşlı yıldızlar için), yaş,
+// milli maç ve süre. 38 bilinen oyuncuya göre ayarlandı (ör. Haaland ~90, Icardi ~81, A. Güler ~85).
+// Motor ölçeği (ca 40–198) korunur: ca = 3.06·R − 85.
+const R2CA = r => clamp(Math.round(3.06 * r - 85), 40, 198);
+const CA2R = ca => (ca + 85) / 3.06;
+function ratingOf(pl, age, lg) {
+  const lv = Math.log10(Math.max(25, pl.value)), lp = Math.log10(Math.max(25, pl.value, pl.peak || 0));
+  const old = Math.max(0, age - 28), young = Math.max(0, 24 - age);
+  let r = 31.05 + 9.8 * lv + 5.97 * (lp - lv) * Math.min(1, old / 4 + 0.15) + 0.29 * old - 0.44 * young + 2.48 * Math.log10(1 + (pl.caps || 0)) + (pl.mins > 1500 ? 2.59 : pl.mins > 600 ? 1 : 0);
+  if (lg === 'SA1' || lg === 'MLS1') r -= 1.5;
+  return clamp(r, 35, 94);
 }
+function deriveCA(pl, age, lg) { pl.rR = ratingOf(pl, age, lg); return R2CA(pl.rR); }
 function derivePA(pl, age, ca, rnd) {
   if (age >= 29) return ca;
-  const v = Math.max(25, pl.value);
-  const prem = clamp(2 + 2.4 * (Math.log10(v) - 2.7), 0.8, 9);
-  let pa = ca + Math.max(0, 27 - age) * prem * (0.7 + rnd() * 0.6);
-  if (pl.peak > pl.value * 1.6 && age > 24) pa = ca + 2;
-  return clamp(Math.round(pa), ca, 198);
+  if (pl.peak > pl.value * 1.6 && age > 24) return Math.min(198, ca + 2);
+  const r = CA2R(ca), lv = Math.log10(Math.max(25, pl.value));
+  const talent = 1 + 0.9 * clamp(lv - 3.3, 0, 2.4) / 2.4;
+  let grow = Math.max(0, 27 - age) * talent * 0.9 * (talent > 1.6 ? 0.95 + rnd() * 0.4 : 0.6 + rnd() * 0.8) * Math.sqrt(clamp((97 - r) / 35, 0.02, 1.4));
+  if (age <= 21 && rnd() < 0.08) grow *= 1.8; // gizli cevher
+  return clamp(R2CA(Math.min(96, r + grow)), ca, 198);
 }
+// FM ölçeği: önemli özellikler seviyeye göre (Süper Lig orta düzey ~13, dünya yıldızı ~18), önemsizler ~6 puan aşağıda.
+const keyLvl = ca => 2.3 + 0.178 * CA2R(ca);
+const attrTarget = (ca, imp) => keyLvl(ca) - (1 - imp) * 8;
+// Maç motoru eski iç ölçeği kullanır: görünen özellik + oyuncu seviyesi → motor değeri.
+const engAttr = (ca, v) => clamp(ca / 10 * (0.5 + 0.62 * (1 - (keyLvl(ca) - v) / 8)), 1, 20);
+// tersi: motor ölçeğindeki değeri görünen 20'lik ölçeğe çevirir
+const toDisp = (ca, o) => keyLvl(ca) - 8 + 8 * (o / (ca / 10) - 0.5) / 0.62;
 function genAttrs(pl, rnd) {
   const prof = PROF[pl.pos] || PROF.CM;
-  const lvl = pl.ca / 10;
-  const a = {};
+  const a = {}, fixed = {};
   const gk = pl.pos === 'GK';
   for (const k of ALL) {
-    const isGK = ATTR.gk.some(x => x[0] === k);
+    const isGK = GKA.includes(k);
     let imp = prof[k] != null ? prof[k] : 0.25;
-    if (isGK && !gk) { a[k] = clamp(Math.round(1 + rnd() * 3), 1, 5); continue; }
-    if (gk && /^(fin|lon|cro|dri|mar|tck|hea|cor|fk|otb|fla)$/.test(k)) imp = 0.1;
-    let v = lvl * (0.5 + 0.62 * imp) + (rnd() - 0.5) * 4.2;
-    a[k] = v;
+    if (isGK && !gk) { fixed[k] = clamp(Math.round(1 + rnd() * 3), 1, 5); a[k] = 0; continue; }
+    if (gk && /^(fin|lon|cro|dri|mar|tck|hea|cor|fk|otb|fla|lth)$/.test(k)) imp = 0.05;
+    if (k === 'lth') imp = /^(LB|RB)$/.test(pl.pos) ? 0.45 : 0.2;
+    if (k === 'nat') imp = 0.55;
+    if (k === 'det') imp = 0.5;
+    a[k] = pl.ca / 10 * (0.5 + 0.62 * imp) + (rnd() - 0.5) * 4.2; // motor ölçeği
   }
   // fiziksel: yaş ve boy
   const age = pl.age, h = pl.height || 180;
   const ageP = age <= 21 ? 0.4 : age <= 27 ? 0.8 : age <= 29 ? 0 : -(age - 29) * 0.9;
-  a.pac += ageP; a.acc += ageP; a.agi += ageP * 0.6; a.sta += age > 31 ? -(age - 31) * 0.6 : 0;
+  a.pac += ageP; a.acc += ageP; a.agi += ageP * 0.6; a.sta += age > 31 ? -(age - 31) * 0.6 : 0; a.nat += (a.sta - a.nat) * 0.4 + (age > 31 ? -(age - 31) * 0.4 : 0); a.lth += (a.str - a.lth) * 0.25;
   const tall = (h - 182) / 6;
   a.hea += tall * 1.1; a.jmp += tall * 1.1; a.str += tall * 0.8; a.aer = a.aer + (gk ? tall * 0.9 : 0); a.agi -= tall * 0.5; a.bal -= tall * 0.25; a.acc -= tall * 0.3;
   // zihinsel tecrübe
@@ -97,11 +114,13 @@ function genAttrs(pl, rnd) {
     const cards = (pl.yc + pl.rc * 3) / m90; a.agg += clamp(cards * 8, 0, 4); a.cnc -= clamp(cards * 4, 0, 2);
     a.sta += clamp((pl.mins / Math.max(1, pl.apps) - 65) / 10, -1.5, 1.5);
   }
-  if (pl.caps > 20) { a.cmp += 1; a.bra += 0.5; }
+  if (pl.caps > 20) { a.cmp += 1; a.bra += 0.5; a.det += 1; }
+  if (pl.ps) a.det += (pl.ps.amb - 10) * 0.25 + (pl.ps.prof - 10) * 0.2;
+  if (gk) { a.com += (a.cmd - a.com) * 0.3; a.thr += (a.kic - a.thr) * 0.2; a.ecc = clamp(a.ecc + (rnd() - 0.5) * 6, 1, 20); }
   // ayak ve duran top uzmanlığı (rastgele ama kişiye sabit)
   if (rnd() < 0.12) { a.fk += 3.5; a.cor += 2.5; }
   if (rnd() < 0.15) a.pen += 3;
-  for (const k of ALL) a[k] = clamp(Math.round(a[k]), 1, 20);
+  for (const k of ALL) a[k] = fixed[k] != null ? fixed[k] : clamp(Math.round(toDisp(pl.ca, a[k])), 1, 20);
   return a;
 }
 function personality(pl, rnd) {
@@ -124,9 +143,10 @@ function persoText(ps) {
 }
 function wageFor(value, lg, age) { const base = 700 + 0.00105 * value * 1000 * (LG_WAGE[lg] || 0.65) + Math.pow(value / 1000, 0.5) * 600; return Math.round(base * (age > 30 ? 1.15 : 1) / 50) * 50; }
 function valueFor(ca, pa, age, lg) {
-  let v = Math.pow(10, (ca - 100) / 30 + 3); // bin €
-  if (age < 24) v *= 1 + (pa - ca) / 60 * (24 - age) / 4;
-  if (age > 29) v *= Math.max(0.15, 1 - (age - 29) * 0.14);
+  const r = CA2R(ca), pr = CA2R(pa || ca);
+  let v = Math.pow(10, (r - 38) / 9.8); // bin €
+  if (age < 24) v *= 1 + (pr - r) / 20 * (24 - age) / 4;
+  if (age > 29) v *= Math.max(0.12, 1 - (age - 29) * 0.17);
   return Math.max(10, Math.round(v / 5) * 5);
 }
 
@@ -159,7 +179,7 @@ function build(raw) {
       for (let i = 0; i < n; i++) {
         const age = 18 + Math.floor(rnd() * 15);
         const caT = clamp(Math.round(clubLvl + (rnd() - 0.5) * 22 - (age < 21 ? 8 : 0)), 45, 150);
-        const v = Math.round(Math.pow(10, (caT - 100) / 30 + 3) * (age < 23 ? 1.4 : 1));
+        const v = Math.round(valueFor(caT, caT, age) * (age < 23 ? 1.4 : 1));
         const id = gid++;
         const fn = pool.f[Math.floor(rnd() * pool.f.length)], ln = pool.l[Math.floor(rnd() * pool.l.length)];
         const by = 2026 - age;
@@ -190,8 +210,8 @@ function finishPlayer(pl, lg) {
   pl.age = ageAt(pl.dob, START);
   pl.ca = pl.caT || deriveCA(pl, pl.age, lg); delete pl.caT;
   pl.pa = derivePA(pl, pl.age, pl.ca, rnd);
-  pl.a = genAttrs(pl, rnd);
   pl.ps = personality(pl, rnd);
+  pl.a = genAttrs(pl, rnd);
   pl.fit = Object.assign({}, FIT[pl.pos] || { CM:1 });
   if (rnd() < 0.35) { const alt = Object.keys(pl.fit).filter(k => pl.fit[k] < 1); if (alt.length) { const k = alt[Math.floor(rnd() * alt.length)]; pl.fit[k] = Math.min(0.95, pl.fit[k] + 0.25); } }
   if (pl.pos === 'SS') pl.pos = 'ST';
@@ -204,8 +224,8 @@ function clubColor(c) { const real = (G.CLUB_COLORS || {})[c.name]; if (real) { 
 function posFit(pl, code) { if (!code) return 1; return (pl.fit && pl.fit[code]) || (code === 'GK' || pl.pos === 'GK' ? 0.05 : 0.35); }
 function overall(pl) { return pl.ca; }
 function stars(ca) { return clamp(Math.round((ca - 60) / 26 * 2) / 2, 0.5, 5); }
-function imgUrl(pl) { return pl.img ? 'https://img.a.transfermarkt.technology/portrait/medium/' + pl.img + '.jpg' : ''; }
+function imgUrl(pl) { return pl.img ? 'https://img.a.transfermarkt.technology/portrait/header/' + pl.img + '.jpg' : ''; }
 function crestUrl(c) { return c.id < 900000 ? 'https://tmssl.akamaized.net/images/wappen/head/' + c.id + '.png' : ''; }
 
-G.DB = { ATTR, ALL, LABEL, PROF, FIT, START, build, finishPlayer, posFit, overall, stars, imgUrl, crestUrl, persoText, wageFor, valueFor, ageAt, hash, LG_WAGE, NAMES };
+G.DB = { genAttrs, R2CA, CA2R, keyLvl, attrTarget, engAttr, GKA, ATTR, ALL, LABEL, PROF, FIT, START, build, finishPlayer, posFit, overall, stars, imgUrl, crestUrl, persoText, wageFor, valueFor, ageAt, hash, LG_WAGE, NAMES };
 })(typeof window !== 'undefined' ? window : globalThis);

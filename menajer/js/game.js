@@ -54,7 +54,7 @@ Game.age = p => DB.ageAt(p.dob, new Date(Game.S ? Game.S.date + 'T12:00:00Z' : D
 // ---------------- kariyer ----------------
 Game.newCareer = function (profile, clubId) {
   const W = Game.W;
-  const S = Game.S = { ver: 2, manager: profile.name, me: { name: profile.name, nat: profile.nat || 'Türkiye', born: profile.born || 1985, past: profile.past, lic: profile.lic, style: profile.style || 'balanced', rep: Game.startRep(profile.past, profile.lic), hist: [] },
+  const S = Game.S = { ver: 2, attrV: 3, manager: profile.name, me: { name: profile.name, nat: profile.nat || 'Türkiye', born: profile.born || 1985, past: profile.past, lic: profile.lic, style: profile.style || 'balanced', rep: Game.startRep(profile.past, profile.lic), hist: [] },
     club: null, unemployed: true, date: '2026-07-01', season: 2026, id: 1, inbox: [], news: [], fixtures: {}, transfers: [], offers: [], shortlist: [], hist: [], trophies: [], apps: [], jobOffers: [],
     tactic: E.DEFAULT_TACTIC(), lineup: null, bench: null, captain: null,
     fam: { form: {}, poss: 0.55, press: 0.55, sp: 0.45 }, train: { focus: 'bal', int: 1, ind: {} },
@@ -410,8 +410,8 @@ Game.develop = function (p, youth) {
   const ind = (S.train.ind[p.id] || {}).f || 'none';
   const focus = (IND_FOCUS.find(x => x.k === ind) || IND_FOCUS[0]).a;
   const prof2 = DB.PROF[p.pos] || DB.PROF.CM;
-  const keys = DB.ALL.filter(k => p.pos === 'GK' || !['ref', 'han', 'oo', 'aer', 'cmd', 'kic'].includes(k));
-  const n = Math.abs(steps) * 2.2;
+  const keys = DB.ALL.filter(k => p.pos === 'GK' || !DB.GKA.includes(k));
+  const n = Math.abs(steps) * 1.15;
   for (let i = 0; i < n; i++) {
     let k;
     if (steps > 0 && focus.length && rnd() < 0.55) k = focus[Math.floor(rnd() * focus.length)];
@@ -421,7 +421,7 @@ Game.develop = function (p, youth) {
   // mevki eğitimi
   const pos = (S.train.ind[p.id] || {}).pos; if (pos && pos !== p.pos) { p.fit[pos] = clamp((p.fit[pos] || 0.35) + 0.06 + (p.ps ? p.ps.adp : 10) / 400, 0, 1); if (p.fit[pos] >= 0.98) { Game.mail('Antrenör ekibi', p.name + ' yeni mevkisine alıştı', `${p.name} artık ${E.POSN[pos]} mevkisinde rahatça oynayabiliyor.`, 'staff', { pid: p.id }); delete S.train.ind[p.id].pos; } }
 };
-function regenAttrs(p) { const keep = p.a; const tmp = Object.assign({}, p, { ca: p.ca, age: Game.age(p) }); DB.finishPlayer.__gen = true; const a = Object.assign({}, keep); const lvl = p.ca / 10; const prof = DB.PROF[p.pos] || DB.PROF.CM; for (const k of DB.ALL) { if (['ref', 'han', 'oo', 'aer', 'cmd', 'kic'].includes(k) && p.pos !== 'GK') continue; const imp = prof[k] != null ? prof[k] : 0.25; const target = lvl * (0.5 + 0.62 * imp); a[k] = clamp(Math.round(keep[k] + (target - keep[k]) * 0.25 + (target > keep[k] ? 0.3 : -0.3)), 1, 20); } return a; }
+function regenAttrs(p) { const keep = p.a; const a = Object.assign({}, keep); const prof = DB.PROF[p.pos] || DB.PROF.CM; for (const k of DB.ALL) { if (DB.GKA.includes(k) && p.pos !== 'GK') continue; const imp = prof[k] != null ? prof[k] : 0.25; const target = DB.attrTarget(p.ca, imp); const cur = keep[k] == null ? target : keep[k]; a[k] = clamp(Math.round(cur + (target - cur) * 0.25 + (target > cur ? 0.3 : -0.3)), 1, 20); } return a; }
 
 // ---------------- gelen kutusu ----------------
 Game.mail = function (from, title, body, kind, extra) { const S = Game.S; S.inbox.unshift(Object.assign({ id: S.id++, date: S.date, from, title, body, kind: kind || 'n', read: false }, extra || {})); if (S.inbox.length > 200) S.inbox.length = 200; };
@@ -790,7 +790,10 @@ Game.load = async function (slot) {
   for (const id in data.clubs) { const c = W.clubs[id]; if (c) Object.assign(c, data.clubs[id]); }
   for (const id in data.leagues) if (W.leagues[id]) W.leagues[id].clubs = data.leagues[id];
   W.mgr = data.mgr || {};
-  Game.S = data.S; Game.slot = slot; return true;
+  Game.S = data.S; Game.slot = slot;
+  // eski kayıt: özellikler FM ölçeğine (20 üzerinden, yeni özelliklerle) yeniden üretilir
+  if ((Game.S.attrV || 0) < 3) { for (const p of Object.values(W.players)) { const rnd = E.mkRng(DB.hash('p' + p.id)); p.age = Game.age(p); p.a = DB.genAttrs(p, rnd); delete p.age; } Game.S.attrV = 3; }
+  return true;
 };
 Game.deleteSave = async function (slot) { await idbDel(slot); const meta = JSON.parse(localStorage.getItem('menajer_meta') || '{}'); delete meta[slot]; localStorage.setItem('menajer_meta', JSON.stringify(meta)); };
 Game.saves = () => JSON.parse(localStorage.getItem('menajer_meta') || '{}');

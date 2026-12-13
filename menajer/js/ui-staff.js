@@ -1,0 +1,112 @@
+/* Menajer — ekip ekranı: teknik ekip, personel arama, gözlem görevleri, gözlem raporları */
+(function () {
+'use strict';
+const Game = window.Game, DB = window.DB, UI = window.UI;
+const { esc, crest, face, posB, ovr, bar, money, ic, shortD } = UI;
+const R = () => Game.STAFF_ROLES;
+const SINGLE = ['asst', 'fit', 'sp', 'att', 'def', 'gk', 'yth', 'phy', 'ana'];
+
+function starsH(v) {
+  let h = '<span class="stars">';
+  for (let i = 1; i <= 5; i++) { const f = v >= i ? 1 : v >= i - 0.5 ? 0.5 : 0; h += `<svg viewBox="0 0 24 24"><defs><linearGradient id="sg${i}${Math.round(v * 2)}"><stop offset="${f * 100}%" stop-color="currentColor"/><stop offset="${f * 100}%" stop-color="var(--s3)"/></linearGradient></defs><path fill="url(#sg${i}${Math.round(v * 2)})" d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>`; }
+  return h + '</span>';
+}
+UI.starsH = starsH;
+const initials = n => String(n).split(' ').filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+function avatar(s, sz) { return `<span class="face sf" style="--s:${sz || 40}px"><span class="fi">${esc(initials(s.name))}</span></span>`; }
+const SHORT = { tac: 'Taktik', att: 'Hücum', def: 'Savunma', gkc: 'Kaleci', fit: 'Kondisyon', spc: 'Duran top', yng: 'Gençler', mot: 'Motivasyon', dis: 'Disiplin', phy: 'Fizyo', ana: 'Analiz', jud: 'Yetenek', jpo: 'Potansiyel', adp: 'Uyum' };
+function keyAttrs(s) { return Object.keys(R()[s.role].key).map(k => [k, SHORT[k] || k, s.a[k]]); }
+function staffRow(s, opts) {
+  const ka = keyAttrs(s);
+  return `<button class="li" data-act="staffOpen" data-id="${s.id}" ${opts && opts.pool ? 'data-pool="1"' : ''}>${avatar(s, 40)}<span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(s.name)}</b><span class="mu xs ell" style="display:block">${R()[s.role].n} · ${s.age} yaş · ${esc(Game.NAT_N[s.nat] || s.nat)}${s.role === 'sct' && s.region ? ' · Bölge: ' + esc(Game.NAT_N[s.region] || s.region) : ''}</span>
+    <span class="sk">${ka.slice(0, 3).map(([k, n, v]) => `<span><i>${n}</i><b class="${UI.vcls(v)}">${v}</b></span>`).join('')}</span></span>
+    <span class="col" style="align-items:flex-end;gap:4px">${starsH(Game.staffStars(s))}<span class="mu xs">${money(opts && opts.pool ? Game.staffDemand(s) : s.wage)}/hf</span></span></button>`;
+}
+function emptyRow(role) { return `<button class="li" data-act="staffFind" data-role="${role}"><span class="face sf" style="--s:40px;border-style:dashed"><span class="fi">${ic('plus')}</span></span><span class="grow"><b>${R()[role].n}</b><div class="mu xs">Boş · ${R()[role].fx}</div></span><span class="pill red">Eksik</span></button>`; }
+
+UI.screen('staff', function () {
+  const S = Game.S; if (!S.club) return UI.ph('Ekip') + '<div class="empty">Bir kulübü çalıştırmıyorsun.</div>';
+  Game.ensureStaff();
+  const [t, cur] = UI.tabs('staffT', [['team', 'Teknik ekip'], ['scout', 'Gözlem'], ['rep', 'Raporlar'], ['find', 'Personel bul']], 'team');
+  const c = Game.myClub();
+  let h = UI.ph('Ekip', `${Game.staffList().length} kişi · haftalık ${money(Game.staffWages())}`) + t;
+  if (cur === 'team') {
+    const st = S.staff;
+    const avg = Game.staffList().reduce((s, x) => s + x.q, 0) / Math.max(1, Game.staffList().length);
+    h += `<div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="l">Ekip kalitesi</div><div class="v">${starsH(Game.staffStars({ q: avg }))}</div><div class="mu xs">${avg >= 14 ? 'Üst düzey bir ekip' : avg >= 10 ? 'Ligin ortalamasında' : 'Güçlendirilmesi gerekiyor'}</div></div>
+      <div class="kpi"><div class="l">Gelişim katkısı</div><div class="v">%${Math.round((Game.coachMult({ pos: 'CM' }) - 1) * 100)}</div><div class="mu xs">Ortalama oyuncuya etkisi</div></div>
+      <div class="kpi"><div class="l">Gözlemciler</div><div class="v">${st.sct.length}<span class="mu sm">/${Game.maxScouts()}</span></div><div class="mu xs">${S.scoutJobs.length} aktif görev</div></div></div>`;
+    const groups = [['Antrenörler', ['asst', 'att', 'def', 'gk', 'sp']], ['Sağlık ve performans', ['fit', 'phy', 'ana']], ['Altyapı', ['yth']]];
+    for (const [gn, roles] of groups) h += `<div class="sec"><h2>${gn}</h2></div><div class="card flat list">${roles.map(r => st[r] ? staffRow(st[r]) : emptyRow(r)).join('')}</div>`;
+    h += `<div class="sec"><h2>Gözlemciler</h2><button class="btn sm" data-act="staffFind" data-role="sct">${ic('plus')} Gözlemci al</button></div><div class="card flat list">${st.sct.map(s => staffRow(s)).join('') || '<div class="empty">Gözlemcin yok.</div>'}</div>`;
+    const adv = Game.asstAdvice();
+    h += `<div class="sec"><h2>Yardımcının görüşleri</h2></div><div class="card flat list">${adv.map(a => `<div class="li"><i class="mood" style="background:${a.k === 'warn' ? 'var(--warn)' : a.k === 'good' ? 'var(--win)' : 'var(--info)'}"></i><span class="grow sm">${esc(a.t)}</span></div>`).join('')}</div>`;
+  } else if (cur === 'scout') {
+    h += `<p class="mu sm" style="margin:0 0 12px">Gözlemcilerini tek bir oyuncuyu izlemeye ya da bir ligi taramaya gönder. Tanımadığın oyuncuların özellikleri ve potansiyeli aralık olarak görünür; rapor geldikçe netleşir. Gözlemcinin <b class="tx2">yetenek tespiti</b> ne kadar iyiyse raporu o kadar isabetlidir.</p>`;
+    h += `<div class="card flat list">${S.staff.sct.map(s => { const j = S.scoutJobs.find(x => x.sid === s.id); const tgt = j ? (j.type === 'player' ? (Game.P(j.target) || {}).name : Game.L(j.target).name) : null;
+      return `<div class="li">${avatar(s, 38)}<span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(s.name)}</b><span class="mu xs">${starsH(Game.staffStars(s))} · Bölge ${esc(Game.NAT_N[s.region] || s.region || '–')}</span>${j ? `<div class="xs" style="margin-top:3px"><span class="pill blue">${j.type === 'player' ? 'Oyuncu' : 'Lig taraması'}</span> ${esc(tgt)} · dönüş ${shortD(j.end)}${j.type === 'league' ? ` · ${j.found} rapor` : ''}</div>` : '<div class="xs" style="margin-top:3px;color:var(--win)">Görev bekliyor</div>'}</span>
+        ${j ? `<button class="btn sm" data-act="scCancel" data-id="${j.id}">İptal</button>` : `<button class="btn sm pri" data-act="scAssign" data-id="${s.id}">Görev ver</button>`}</div>`; }).join('') || '<div class="empty">Gözlemcin yok. Personel bul sekmesinden gözlemci alabilirsin.</div>'}</div>`;
+    const sl = (S.shortlist || []).map(Game.P).filter(Boolean);
+    if (sl.length) h += `<div class="sec"><h2>Takip listen</h2></div><div class="card flat list">${sl.map(p => { const kn = Game.knowOf(p); const r = Game.reportOf(p.id); return `<div class="li">${face(p, 34)}<span class="grow" style="min-width:0"><b class="ell" style="display:block" data-pid="${p.id}">${esc(p.name)}</b><span class="mu xs">${p.club ? esc(Game.C(p.club).name) : 'Serbest'} · Bilgi %${kn}</span></span>${r ? `<button class="btn sm" data-act="repOpen" data-id="${r.id}">Rapor ${r.grade}</button>` : `<button class="btn sm" data-act="scoutP" data-id="${p.id}">${ic('eye')} İzlet</button>`}</div>`; }).join('')}</div>`;
+  } else if (cur === 'rep') {
+    const [sg, sc] = UI.seg('repF', [['all', 'Tümü'], ['A', 'A'], ['B', 'B'], ['C', 'C ve altı']], 'all');
+    const list = S.reports.filter(r => sc === 'all' || (sc === 'C' ? r.grade >= 'C' : r.grade === sc));
+    h += `<div style="margin-bottom:12px">${sg}</div><div class="card flat list">${list.map(repRow).join('') || '<div class="empty">Henüz rapor yok. Gözlemcilerine görev ver.</div>'}</div>`;
+  } else {
+    const [sg, role] = UI.seg('findR', [['asst', 'Yardımcı'], ['att', 'Hücum'], ['def', 'Savunma'], ['gk', 'Kaleci'], ['sp', 'Duran top'], ['fit', 'Kondisyon'], ['phy', 'Fizyo'], ['ana', 'Analist'], ['yth', 'Altyapı'], ['sct', 'Gözlemci']], UI.st.findRole || 'asst');
+    const cand = S.staffPool.filter(s => s.role === role).sort((a, b) => b.q - a.q);
+    const curS = role === 'sct' ? null : S.staff[role];
+    h += `<div style="overflow-x:auto;margin-bottom:12px">${sg}</div><p class="mu sm" style="margin:0 0 10px">${R()[role].fx}. ${curS ? `Mevcut: <b class="tx2">${esc(curS.name)}</b> ${starsH(Game.staffStars(curS))}` : role === 'sct' ? `Gözlemci kontenjanı: ${S.staff.sct.length}/${Game.maxScouts()}` : '<b style="color:var(--loss)">Bu görev boş.</b>'}</p>
+      <div class="card flat list">${cand.map(s => staffRow(s, { pool: true })).join('') || '<div class="empty">Şu an uygun aday yok. Her ay yeni adaylar çıkar.</div>'}</div>`;
+  }
+  return h;
+});
+function repRow(r) {
+  const p = Game.P(r.pid); if (!p) return '';
+  return `<button class="li" data-act="repOpen" data-id="${r.id}">${face(p, 38)}<span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(p.name)}</b><span class="mu xs ell" style="display:block">${posB(p.pos)} ${Game.age(p)} yaş · ${p.club ? esc(Game.C(p.club).name) : 'Serbest'} · ${shortD(r.date)}</span></span>
+    <span class="col" style="align-items:flex-end;gap:3px"><span class="row" style="gap:6px"><span class="mu xs">Şu an</span>${starsH(r.cur)}</span><span class="row" style="gap:6px"><span class="mu xs">Potansiyel</span>${starsH(r.pot)}</span></span><span class="grade g${r.grade}">${r.grade}</span></button>`;
+}
+UI.repRow = repRow;
+UI.act('staffFind', d => { UI.tab.staffT = 'find'; UI.tab.findR = d.role; UI.go('staff'); });
+UI.act('staffOpen', d => {
+  const S = Game.S; const pool = !!d.pool; const s = pool ? S.staffPool.find(x => x.id === d.id) : Game.staffList().find(x => x.id === d.id); if (!s) return;
+  const rl = R()[s.role]; const yrs = Math.max(0, s.contract - Game.seasonYear() + 1);
+  const pn = UI.sheet(`<div class="row" style="margin-bottom:10px">${avatar(s, 56)}<div class="grow"><h2>${esc(s.name)}</h2><div class="mu sm">${rl.n} · ${s.age} yaş · ${esc(Game.NAT_N[s.nat] || s.nat)}</div><div style="margin-top:4px">${starsH(Game.staffStars(s))} <span class="mu xs">İtibar ${s.rep}</span></div></div></div>
+    <p class="tx2 sm" style="margin:0 0 6px">${esc(s.past)}.${s.role === 'sct' ? ` Bölge uzmanlığı: <b>${esc(Game.NAT_N[s.region] || s.region)}</b>.` : ''}</p><p class="mu sm" style="margin:0 0 12px">Etkisi: ${rl.fx}.</p>
+    <div class="card"><div class="attrs" style="grid-template-columns:1fr 1fr">${Game.STAFF_ATTR.map(([k, n]) => `<div class="at ${rl.key[k] ? 'foc' : ''}"><span>${n}</span><span class="v ${UI.vcls(s.a[k])}">${s.a[k]}</span></div>`).join('')}</div></div>
+    ${pool ? `<div class="card" style="margin-top:12px"><div class="row"><div class="grow"><div class="mu xs">Beklenen maaş</div><b class="num" style="font-size:20px">${money(Game.staffDemand(s))}/hafta</b><div class="mu xs">Gelme ihtimali: ${Game.staffInterest(s) > 0.7 ? 'yüksek' : Game.staffInterest(s) > 0.4 ? 'orta' : 'düşük'}</div></div></div>
+      <div class="field" style="margin-top:10px"><label>Teklif edilen maaş (€/hafta)</label><input class="inp" id="sw" type="number" step="50" value="${Game.staffDemand(s)}"></div>
+      <div class="field"><label>Sözleşme süresi</label><select class="inp" id="sy"><option value="1">1 yıl</option><option value="2" selected>2 yıl</option><option value="3">3 yıl</option></select></div>
+      <button class="btn pri wide" id="shire">Sözleşme teklif et</button></div>`
+    : `<div class="row" style="margin-top:12px;gap:8px"><div class="grow mu sm">${money(s.wage)}/hafta · ${yrs} yıl sözleşme</div><button class="btn danger sm" id="sfire">Yollarını ayır</button></div>`}`);
+  if (pool) pn.querySelector('#shire').onclick = () => { const r = Game.hireStaff(s.id, +pn.querySelector('#sw').value, +pn.querySelector('#sy').value); UI.closeSheet(); UI.toast(r.msg, 4500); if (r.ok) UI.tab.staffT = 'team'; UI.render(); };
+  else pn.querySelector('#sfire').onclick = () => UI.confirm('Yollarını ayır', `${s.name} ile sözleşmeyi feshetmek ${money(Game.staffPayoff(s))} tazminata mal olur.`, 'Feshet', () => { UI.toast(Game.fireStaff(s.id), 4000); UI.render(); });
+});
+UI.act('scCancel', d => { Game.cancelScout(+d.id); UI.render(); });
+UI.act('scoutP', d => { UI.toast(Game.scoutPlayer(+d.id), 4500); UI.render(); });
+UI.act('scAssign', d => {
+  const S = Game.S; const s = S.staff.sct.find(x => x.id === d.id); if (!s) return;
+  const lgs = Object.values(Game.W.leagues).sort((a, b) => (a.tier - b.tier) || ((Game.REGIONS[s.region] || []).includes(b.id) - (Game.REGIONS[s.region] || []).includes(a.id)));
+  const pn = UI.sheet(`<h2>${esc(s.name)} için görev</h2><p class="mu sm">Lig taraması dört hafta sürer ve gözlemci beğendiği oyuncular için rapor yazar. Bölge uzmanlığına uyan liglerde daha hızlı ve isabetlidir.</p>
+    <div class="field"><label>Lig</label><select class="inp" id="slg">${lgs.map(l => `<option value="${l.id}">${esc(l.name)}${(Game.REGIONS[s.region] || []).includes(l.id) ? ' ★' : ''}</option>`).join('')}</select></div>
+    <div class="field"><label>Mevki</label><select class="inp" id="spos"><option value="any">Tüm mevkiler</option><option value="GK">Kaleci</option><option value="D">Defans</option><option value="M">Orta saha</option><option value="A">Hücum</option></select></div>
+    <div class="field"><label>Aranan profil</label><select class="inp" id="smode"><option value="now">Hazır oyuncu: hemen katkı verecek</option><option value="pot">Gelecek vadeden genç</option></select></div>
+    <div class="field"><label>En fazla yaş</label><select class="inp" id="sage"><option value="">Fark etmez</option><option value="21">21</option><option value="24">24</option><option value="28">28</option><option value="31">31</option></select></div>
+    <button class="btn pri wide" id="sgo">Göreve gönder</button>
+    <p class="mu xs" style="margin-top:12px">Tek bir oyuncuyu izletmek için oyuncunun profilindeki göz düğmesini veya "Gözlemci gönder"i kullan.</p>`);
+  pn.querySelector('#sgo').onclick = () => { const r = Game.scoutLeague(s.id, pn.querySelector('#slg').value, { pos: pn.querySelector('#spos').value, mode: pn.querySelector('#smode').value, maxAge: +pn.querySelector('#sage').value || 0 }); UI.closeSheet(); UI.toast(r, 4500); UI.render(); };
+});
+UI.openReport = function (rid) {
+  const S = Game.S; const r = S.reports.find(x => x.id === rid); if (!r) return; const p = Game.P(r.pid); if (!p) return;
+  const pn = UI.sheet(`<div class="row" style="margin-bottom:12px">${face(p, 56)}<div class="grow"><h2>${esc(p.name)}</h2><div class="mu sm">${UI.POS_LONG[p.pos]} · ${Game.age(p)} yaş · ${p.club ? esc(Game.C(p.club).name) : 'Serbest'}</div></div><span class="grade g${r.grade}" style="width:44px;height:44px;font-size:24px">${r.grade}</span></div>
+    <div class="kpis"><div class="kpi"><div class="l">Mevcut seviye</div><div class="v">${starsH(r.cur)}</div><div class="mu xs">Kadromuza göre</div></div><div class="kpi"><div class="l">Potansiyel</div><div class="v">${starsH(r.pot)}</div><div class="mu xs">Tahmin</div></div></div>
+    <div class="card" style="margin-top:12px"><h3 style="margin-bottom:6px">${esc(r.rec)}</h3><p class="tx2 sm" style="margin:0">${esc(r.fit)}.</p>
+      ${r.pros.length ? `<div style="margin-top:12px">${r.pros.map(t => `<div class="row sm" style="padding:3px 0;gap:8px"><b style="color:var(--win)">+</b><span>${esc(t)}</span></div>`).join('')}</div>` : ''}
+      ${r.cons.length ? `<div style="margin-top:8px">${r.cons.map(t => `<div class="row sm" style="padding:3px 0;gap:8px"><b style="color:var(--loss)">–</b><span>${esc(t)}</span></div>`).join('')}</div>` : ''}</div>
+    <div class="card flat list" style="margin-top:12px"><div class="li"><span class="grow sm">Tahmini bonservis</span><b class="num">${r.club ? money(r.ask) : 'Serbest'}</b></div><div class="li"><span class="grow sm">Tahmini maaş talebi</span><b class="num">${money(r.wage)}/hf</b></div><div class="li"><span class="grow sm">Bize gelmeye istekli mi?</span><b>${r.interest > 0.65 ? 'Büyük ihtimalle' : r.interest > 0.35 ? 'İkna edilebilir' : 'Zor'}</b></div><div class="li"><span class="grow sm">Rapor güvenilirliği</span><b>%${r.conf}</b></div></div>
+    <div class="mu xs" style="margin:10px 0">Gözlemci: ${esc(r.sn)} · ${shortD(r.date)}</div>
+    <div class="row" style="gap:8px"><button class="btn grow" data-pid="${p.id}">Profili aç</button>${p.club !== S.club && S.club ? `<button class="btn pri grow" data-act="bid" data-id="${p.id}">Teklif yap</button>` : ''}</div>`);
+  UI.bind(pn);
+};
+UI.act('repOpen', d => UI.openReport(+d.id));
+})();

@@ -259,10 +259,60 @@ Game.searchPlayers = function (f) {
     if (f.caMin && p.ca < f.caMin) continue;
     if (f.expiring && (p.contract || 0) > Game.seasonYear()) continue;
     if (f.listed && !p.listed) continue;
+    if (f.reach && p.club) { const b = Math.max(0, Game.myClub().budget); if (Game.marketValue(p) > b * 2 + 3e5 || Game.askingPrice(p) > b * 1.4 + 1e5 || Game.interest(p, Game.S.club) < 0.25) continue; }
     out.push(p);
   }
   const s = f.sort || 'ca';
   out.sort((a, b) => s === 'val' ? b.value - a.value : s === 'age' ? Game.age(a) - Game.age(b) : s === 'pot' ? b.pa - a.pa : b.ca - a.ca);
   return out.slice(0, f.limit || 80);
+};
+
+// ---------- kulübe uygun oyuncu önerileri ----------
+// Bütçe, maaş alanı, oyuncunun gelme isteği ve kadrodaki ihtiyaç birlikte tartılır.
+const GRP = { GK: 'GK', CB: 'CB', LB: 'LB', RB: 'RB', DM: 'DM', CM: 'CM', AM: 'AM', LM: 'LW', LW: 'LW', RM: 'RW', RW: 'RW', ST: 'ST', SS: 'ST' };
+const NEED = { GK: [1, 2], CB: [2, 4], LB: [1, 2], RB: [1, 2], DM: [1, 2], CM: [2, 3], AM: [1, 2], LW: [1, 2], RW: [1, 2], ST: [1, 3] };
+Game.squadNeeds = function (cid) {
+  const sq = Game.squad(cid || Game.S.club); const out = {};
+  for (const g of Object.keys(NEED)) {
+    const l = sq.filter(p => GRP[p.pos] === g || (g !== 'GK' && p.pos !== 'GK' && Object.entries(p.fit || {}).some(([k, v]) => GRP[k] === g && v >= 0.9))).sort((a, b) => b.ca - a.ca);
+    const [st, dp] = NEED[g]; const starter = l[st - 1] ? l[st - 1].ca : 0, depth = l[dp - 1] ? l[dp - 1].ca : 0;
+    out[g] = { n: l.length, starter, depth, short: Math.max(0, dp - l.length), old: l.slice(0, st).filter(p => Game.age(p) >= 32).length };
+  }
+  return out;
+};
+Game.recommend = function (opt) {
+  opt = opt || {}; const S = Game.S, me = Game.myClub();
+  const sq = Game.squad(S.club); const needs = Game.squadNeeds(S.club);
+  const xi = sq.slice().sort((a, b) => b.ca - a.ca).slice(0, 11); const avg = xi.reduce((t, p) => t + p.ca, 0) / Math.max(1, xi.length);
+  const wages = sq.reduce((t, p) => t + p.wage, 0) + (Game.staffWages ? Game.staffWages() : 0); const room = Math.max(0, me.wageBudget - wages);
+  const budget = Math.max(0, me.budget), myLg = Game.L(me.lg);
+  const res = [];
+  for (const p of Object.values(Game.W.players)) {
+    if (p.youthOf || p.retired || p.club === S.club) continue;
+    const g = GRP[p.pos]; if (!g || (opt.pos && GRP[opt.pos] !== g)) continue;
+    const age = Game.age(p), young = age <= 21 && p.pa >= avg + 4 && p.ca >= avg - 26; if (age >= 35) continue;
+    if (p.ca < avg - 8 && !young) continue;
+    if (p.ca > avg + 28) continue;
+    const mv = Game.marketValue(p); if (p.club && mv > budget * 1.6 + 2e5) continue;
+    const price = p.club ? Game.askingPrice(p) : 0; if (price > budget * 1.1) continue;
+    const wage = Game.wageDemand(p, S.club, p.ca >= avg + 6 ? 'key' : young ? 'young' : 'rot'); if (wage > room * 1.1 + 500) continue;
+    const intr = Game.interest(p, S.club); if (intr < 0.32) continue;
+    const nd = needs[g]; const gain = p.ca - nd.starter, dgain = p.ca - nd.depth;
+    if (gain < -2 && dgain < 2 && !young && nd.short === 0) continue;
+    let sc = Math.max(gain, 0) * 1.6 + Math.max(dgain, 0) * 0.5 + nd.short * 7 + nd.old * 3 + (young ? (p.pa - p.ca) * 0.25 : 0) + intr * 6 - (budget ? price / budget * 6 : 0) - Math.max(0, age - 28) * 2.6;
+    if (!p.club) sc += 3; if ((p.contract || 0) <= Game.seasonYear()) sc += 2;
+    const why = [];
+    if (nd.short) why.push('Kadroda eksik mevki'); else if (gain >= 3) why.push('İlk 11\'i güçlendirir'); else if (dgain >= 3) why.push('Rotasyon derinliği');
+    if (young) why.push('Gelişime açık'); if (nd.old) why.push('Yaşlanan kadroya alternatif');
+    if (!p.club) why.push('Bonservissiz'); else if (price <= budget * 0.35) why.push('Bütçeye rahat uyar');
+    if ((p.contract || 0) <= Game.seasonYear() && p.club) why.push('Sözleşmesi bitiyor');
+    if (intr >= 0.7) why.push('Gelmeye istekli');
+    res.push({ p, sc, price, wage, intr, why, grp: g });
+  }
+  res.sort((a, b) => b.sc - a.sc);
+  // aynı mevkiden çok fazla öneri olmasın
+  const per = {}, out = [];
+  for (const r of res) { per[r.grp] = (per[r.grp] || 0) + 1; if (per[r.grp] > (opt.pos ? 40 : 5)) continue; out.push(r); if (out.length >= (opt.limit || 30)) break; }
+  return { list: out, needs, avg: Math.round(avg), budget, room };
 };
 })(typeof window !== 'undefined' ? window : globalThis);

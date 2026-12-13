@@ -11,7 +11,7 @@ function endsV(w) { const c = String(w).toLocaleLowerCase('tr').slice(-1); retur
 const H4 = v => ({ a: 'ı', ı: 'ı', o: 'u', u: 'u', e: 'i', i: 'i', ö: 'ü', ü: 'ü' })[v] || 'i';
 const H2 = v => 'aıou'.includes(v) ? 'a' : 'e';
 const sfx = {
-  gen: w => w + "'" + (endsV(w) ? 'n' : '') + 'n' + H4(lastV(w)),
+  gen: w => w + "'" + (endsV(w) ? 'n' : '') + H4(lastV(w)) + 'n',
   acc: w => w + "'" + (endsV(w) ? 'y' : '') + H4(lastV(w)),
   dat: w => w + "'" + (endsV(w) ? 'y' : '') + H2(lastV(w))
 };
@@ -183,7 +183,7 @@ MP.on = function (fn) { this.listeners.push(fn); };
 MP.emit = function (ev) { ev.t = this.t; ev.min = this.minute(); this.events.push(ev); for (const f of this.listeners) try { f(ev); } catch (e) {} };
 MP.minute = function () { const h = this.half, base = [0, 45, 90, 105][h - 1] * 60, len = (h <= 2 ? 45 : 15) * 60, tt = this.t - base; return tt > len ? ([45, 90, 105, 120][h - 1]) + '+' + Math.ceil((tt - len) / 60) : String(Math.floor((base + tt) / 60) + 1); };
 MP.minNum = function () { return Math.min(90, Math.floor(this.t / 60)); };
-MP.say = function (txt, kind, side) { const lc = this.commentary[this.commentary.length - 1]; if (lc && lc.txt === txt) return; this.commentary.push({ min: this.minute(), txt, kind: kind || 'n', side }); this.emit({ type:'say', txt, kind, side }); };
+MP.say = function (txt, kind, side, extra) { const lc = this.commentary[this.commentary.length - 1]; if (lc && lc.txt === txt) return; this.commentary.push(Object.assign({ min: this.minute(), txt, kind: kind || 'n', side, sc: [this.teams[0].st.goals, this.teams[1].st.goals] }, extra || null)); this.emit({ type:'say', txt, kind, side }); };
 
 // takım bakışı dönüşümü
 MP.dir = function (side) { return (side === 0) === (this.half % 2 === 1) ? 1 : -1; };
@@ -443,7 +443,7 @@ MP.foul = function (d, p, hard) {
   if (this.rng() < cp * 0.06) card = 'red'; else if (this.rng() < cp) card = 'yellow';
   if (card === 'yellow') { d.yc++; this.teams[d.side].st.yellow++; if (d.yc >= 2) card = 'red2'; }
   if (card === 'red' || card === 'red2') { this.teams[d.side].st.red++; this.sendOff(d); }
-  this.say(d.sn + ', ' + p.sn + ' karşısında faul yaptı.' + (card === 'yellow' ? ' Sarı kart!' : card === 'red2' ? ' İkinci sarıdan kırmızı kart!' : card === 'red' ? ' Direkt kırmızı kart!' : ''), card ? 'card' : 'n', d.side);
+  this.say(d.sn + ', ' + p.sn + ' karşısında faul yaptı.' + (card === 'yellow' ? ' Sarı kart!' : card === 'red2' ? ' İkinci sarıdan kırmızı kart!' : card === 'red' ? ' Direkt kırmızı kart!' : ''), card ? 'card' : 'n', d.side, card ? { card } : null);
   if (card) this.emit({ type:'card', card, side: d.side, pid: d.id, name: d.name });
   // sakatlık riski
   if (this.rng() < 0.035 * hard) this.injure(p);
@@ -744,7 +744,7 @@ MP.goal = function (p, xg, header, longR, ctx) {
   if (!ast) { const lt = this.prevTouch; if (lt && lt.side === side && lt !== p && this.t - (this.prevTouchT || 0) < 12) ast = lt; }
   if (ast) ast.s.ast++;
   const how = ctx && ctx.sp ? ctx.sp : header ? 'kafa' : longR ? 'uzaktan' : 'şut';
-  this.say('GOOOL! ' + p.sn + (how === 'kafa' ? ' kafayla' : how === 'uzaktan' ? ' uzaktan müthiş bir vuruşla' : how === 'penaltı' ? ' penaltıdan' : how === 'frikik' ? ' frikikten' : '') + ' ağları sarstı!' + (ast ? ' Asist: ' + ast.sn + '.' : '') + ' ' + this.scoreTxt(), 'goal', side);
+  this.say('GOOOL! ' + p.sn + (how === 'kafa' ? ' kafayla' : how === 'uzaktan' ? ' uzaktan müthiş bir vuruşla' : how === 'penaltı' ? ' penaltıdan' : how === 'frikik' ? ' frikikten' : '') + ' ağları sarstı!' + (ast ? ' Asist: ' + ast.sn + '.' : '') + ' ' + this.scoreTxt(), 'goal', side, { g: { who: p.sn, ast: ast ? ast.sn : '', how } });
   this.emit({ type:'goal', side, pid: p.id, name: p.name, sn: p.sn, ast: ast ? ast.id : null, astName: ast ? ast.name : null, how, xg });
   this.teams.forEach(t => t.on.forEach(q => { if (!q.out) q.morale = clamp(q.morale + (t.side === side ? 4 : -4), 0, 100); }));
   this.setRestart({ type:'kick', side: 1 - side, critical:true }, 6);
@@ -981,7 +981,7 @@ MP.substitute = function (side, outId, inId) {
   t.subsLeft--; t.subsMade++;
   this._applyTactic(t);
   if (this.ball.owner === o) this.giveBall(n);
-  this.say('Oyuncu değişikliği (' + t.short + '): ' + o.sn + ' çıktı, ' + n.sn + ' girdi.', 'sub', side);
+  this.say('Oyuncu değişikliği (' + t.short + '): ' + o.sn + ' çıktı, ' + n.sn + ' girdi.', 'sub', side, { sub: [o.sn, n.sn] });
   this.emit({ type:'sub', side, out:o.id, in:n.id, outName:o.name, inName:n.name });
   return true;
 };

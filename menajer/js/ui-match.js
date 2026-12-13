@@ -151,15 +151,83 @@ function updHud() {
   const ag = document.getElementById('magg'); if (ag) ag.textContent = m.aggTxt();
   drawPane(false);
 }
+
+const KEYK = /goal|card|sub|whistle|big|inj/;
+const FI = {
+  goal: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#fff"/><path d="M12 7.2l3.2 2.3-1.2 3.8h-4l-1.2-3.8z" fill="#0d1319"/><path d="M12 3v4.2M15.2 9.5l4.3-1.6M14 13.3l2.6 3.6M10 13.3l-2.6 3.6M8.8 9.5 4.5 7.9" stroke="#0d1319" stroke-width="1.3"/></svg>',
+  yellow: '<svg viewBox="0 0 24 24"><rect x="7" y="3.5" width="11" height="16" rx="2" transform="rotate(8 12 12)" fill="#F5C518"/></svg>',
+  red: '<svg viewBox="0 0 24 24"><rect x="7" y="3.5" width="11" height="16" rx="2" transform="rotate(8 12 12)" fill="#E5484D"/></svg>',
+  red2: '<svg viewBox="0 0 24 24"><rect x="4.5" y="4" width="10" height="14.5" rx="2" transform="rotate(-6 10 11)" fill="#F5C518"/><rect x="9.5" y="5" width="10" height="14.5" rx="2" transform="rotate(9 14 12)" fill="#E5484D"/></svg>',
+  sub: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 19V6m0 0L4.5 9.5M8 6l3.5 3.5" stroke="#3DD68C"/><path d="M16 5v13m0 0 3.5-3.5M16 18l-3.5-3.5" stroke="#FF6B6B"/></svg>',
+  whistle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h9l3-3h3v4a6 6 0 1 1-12 3"/><circle cx="12" cy="14" r="1.6" fill="currentColor"/></svg>',
+  big: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8" fill="currentColor"/></svg>',
+  inj: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="#E5484D"/><path d="M12 7.5v9M7.5 12h9" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  crowd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l7 4V6L7 10zM17.5 9a4 4 0 0 1 0 6M19.8 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
+  sp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V3l10 4-10 4"/></svg>'
+};
+const HOW = { kafa: 'Kafa vuruşu', uzaktan: 'Ceza sahası dışından', penaltı: 'Penaltı', frikik: 'Serbest vuruş', şut: '' };
+function visC(c) { return UI.lumOf && UI.lumOf(c) < 50 ? '#8A96A3' : c; }
+function feedRow(e, m, x, fresh) {
+  const k = e.kind || 'n', s = e.side, t = s === 0 || s === 1 ? m.teams[s] : null;
+  const tc = t ? visC(t.color) : 'rgba(255,255,255,.28)', mine = s === x.side;
+  const nw = fresh ? ' nw' : '', st = `style="--tc:${tc}"`, mn = `<span class="fe-m">${esc(e.min)}'</span>`;
+  const sc = e.sc ? `${e.sc[0]}–${e.sc[1]}` : '';
+  if (k === 'goal' && e.g) {
+    const id = s === 0 ? x.fx.h : x.fx.a; const how = [HOW[e.g.how] || '', e.g.ast ? 'Asist: ' + esc(e.g.ast) : ''].filter(Boolean).join(' · ');
+    return `<div class="fe k-goal${mine ? ' mine' : ''}${nw}" ${st}>${mn}<div class="fe-b"><div class="g-top"><span class="g-tag">${FI.goal}GOL</span><span class="g-sc">${esc(m.teams[0].short)} <b>${sc}</b> ${esc(m.teams[1].short)}</span></div>
+      <div class="g-who">${crest(id, 22)}<span class="ell">${esc(e.g.who)}</span></div>${how ? `<div class="g-how">${how}</div>` : ''}</div></div>`;
+  }
+  if (k === 'whistle') {
+    const head = esc(String(e.txt).split(/[.!]/)[0]);
+    return `<div class="fe k-wh${nw}"><span class="wh-l"></span><span class="wh-t">${FI.whistle}<span>${head}</span>${e.min > 0 ? `<b>${sc}</b>` : ''}</span><span class="wh-l"></span></div>`;
+  }
+  if (k === 'sub' && e.sub) return `<div class="fe k-sub${nw}" ${st}>${mn}<i class="fe-dot"></i><div class="fe-b"><span class="fe-ic">${FI.sub}</span><div><div class="sb-in">${esc(e.sub[1])}</div><div class="sb-out">${esc(e.sub[0])}</div></div><span class="fe-tm">${esc(t.short)}</span></div></div>`;
+  if (k === 'card') { const cd = e.card || (/kırmızı/i.test(e.txt) ? 'red' : 'yellow');
+    return `<div class="fe k-card c-${cd}${nw}" ${st}>${mn}<i class="fe-dot"></i><div class="fe-b"><span class="fe-ic">${FI[cd]}</span><span class="fe-t">${esc(e.txt)}</span></div></div>`; }
+  if (k === 'crowd') return `<div class="fe k-crowd${nw}">${mn}<i class="fe-dot"></i><div class="fe-b"><span class="fe-ic">${FI.crowd}</span><span class="fe-t">${esc(e.txt)}</span></div></div>`;
+  if (k === 'big') return `<div class="fe k-big${nw}" ${st}>${mn}<i class="fe-dot"></i><div class="fe-b"><span class="fe-ic">${FI.big}</span><span class="fe-t">${esc(e.txt)}</span></div></div>`;
+  if (k === 'inj') return `<div class="fe k-inj${nw}" ${st}>${mn}<i class="fe-dot"></i><div class="fe-b"><span class="fe-ic">${FI.inj}</span><span class="fe-t">${esc(e.txt)}</span></div></div>`;
+  return `<div class="fe k-${k}${nw}" ${st}>${mn}<i class="fe-dot"></i><div class="fe-b">${k === 'sp' ? `<span class="fe-ic sm">${FI.sp}</span>` : ''}<span class="fe-t">${esc(e.txt)}</span></div></div>`;
+}
+const MW = { goal: 3, big: 2, att: 1, sp: 0.6 };
+const mnum = v => parseInt(v, 10) || 0;
+function momentum(force) {
+  const x = M(), m = x.m, sv = document.getElementById('mmom'); if (!sv) return;
+  const now = performance.now(); if (!force && now - (x.momT || 0) < 1200) return; x.momT = now;
+  const end = Math.max(90, mnum(m.minute()) > 90 ? 120 : 90), nb = end / 5, b = [new Array(nb).fill(0), new Array(nb).fill(0)];
+  for (const e of m.commentary) { const w = MW[e.kind]; if (!w || (e.side !== 0 && e.side !== 1)) continue; b[e.side][Math.min(nb - 1, Math.floor(Math.max(0, mnum(e.min) - 1) / 5))] += w; }
+  const mx = Math.max(4, ...b[0], ...b[1]), W = 360, bw = W / nb, mid = 37, h = 31;
+  const c0 = visC(m.teams[0].color), c1 = visC(m.teams[1].color); let o = '';
+  for (let i = 0; i < nb; i++) { const a = b[0][i] / mx * h, d = b[1][i] / mx * h; const xx = (i * bw + 1.5).toFixed(1), ww = (bw - 3).toFixed(1);
+    if (a) o += `<rect x="${xx}" y="${(mid - a - 1).toFixed(1)}" width="${ww}" height="${a.toFixed(1)}" rx="2" fill="${c0}"/>`;
+    if (d) o += `<rect x="${xx}" y="${mid + 1}" width="${ww}" height="${d.toFixed(1)}" rx="2" fill="${c1}"/>`; }
+  const cur = Math.min(end, mnum(m.minute())) / end * W;
+  o = `<rect x="${cur.toFixed(1)}" y="0" width="${(W - cur).toFixed(1)}" height="74" fill="rgba(0,0,0,.28)"/>` + o;
+  o += `<line x1="0" x2="${W}" y1="${mid}" y2="${mid}" stroke="rgba(255,255,255,.22)"/><line x1="${W / 2}" x2="${W / 2}" y1="4" y2="70" stroke="rgba(255,255,255,.16)" stroke-dasharray="2 3"/>`;
+  for (const e of m.commentary) if (e.kind === 'goal' && (e.side === 0 || e.side === 1)) { const gx = Math.min(end, mnum(e.min)) / end * W; o += `<circle cx="${gx.toFixed(1)}" cy="${mid}" r="4.6" fill="#fff" stroke="${e.side ? c1 : c0}" stroke-width="2"/>`; }
+  o += `<line x1="${cur.toFixed(1)}" x2="${cur.toFixed(1)}" y1="2" y2="72" stroke="var(--gold)" stroke-width="1.5"/>`;
+  sv.innerHTML = o;
+  const k = document.getElementById('mmomk'); if (k) { const ci = Math.min(nb - 1, Math.floor(Math.max(0, mnum(m.minute()) - 1) / 5)); const r = b.map(a => a.slice(Math.max(0, ci - 2), ci + 1).reduce((p, q) => p + q, 0)); k.textContent = r[0] > r[1] * 1.6 && r[0] > 2 ? m.teams[0].short + ' baskı kuruyor' : r[1] > r[0] * 1.6 && r[1] > 2 ? m.teams[1].short + ' baskı kuruyor' : 'Dengeli'; }
+}
 function drawPane(force) {
   const x = M(), m = x.m; const el = document.getElementById('mpane'); if (!el) return;
   if (x.tab === 'comm') {
-    const c = m.commentary; if (!force && c.length === x.shown) return;
-    if (force || !el.querySelector('.comm')) el.innerHTML = `<div class="card flat" style="padding:4px 12px"><div class="comm"></div></div>`;
-    const box = el.querySelector('.comm');
-    const add = c.slice(x.shown).reverse().map(e => `<div class="c ${e.kind || ''}"><span class="m">${esc(e.min)}'</span><span>${esc(e.txt)}</span></div>`).join('');
+    const c = m.commentary; if (!force && c.length === x.shown) { momentum(false); return; }
+    if (force || !el.querySelector('.feed')) {
+      el.innerHTML = `<div class="mc-mom"><div class="mc-hd"><span>Maç akışı</span><span class="mu xs" id="mmomk"></span></div><svg id="mmom" viewBox="0 0 360 74" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+        <div class="seg mc-flt">${[['all', 'Tümü'], ['key', 'Önemli anlar']].map(([k, n]) => `<button class="${(x.feedF || 'all') === k ? 'on' : ''}" data-ff="${k}">${n}</button>`).join('')}</div>
+        <div class="feed" role="log" aria-live="off"></div>`;
+      el.querySelectorAll('[data-ff]').forEach(b => b.onclick = () => { x.feedF = b.dataset.ff; x.shown = 0; drawPane(true); });
+      x.shown = 0; x.momT = 0;
+    }
+    const box = el.querySelector('.feed'); const fresh = !force && x.shown > 0;
+    const keyOnly = x.feedF === 'key';
+    const add = c.slice(x.shown).filter(e => !keyOnly || KEYK.test(e.kind || '')).reverse().map(e => feedRow(e, m, x, fresh)).join('');
     box.insertAdjacentHTML('afterbegin', add); x.shown = c.length;
-    while (box.children.length > 120) box.lastChild.remove();
+    if (!box.children.length) box.innerHTML = `<div class="fe-empty mu sm">${keyOnly ? 'Henüz önemli bir an yok.' : 'Maç birazdan başlıyor.'}</div>`;
+    else { const em = box.querySelector('.fe-empty'); if (em && box.children.length > 1) em.remove(); }
+    while (box.children.length > 160) box.lastChild.remove();
+    momentum(true);
   } else {
     const now = performance.now(); if (!force && now - (x.paneT || 0) < 900) return; x.paneT = now;
     if (x.tab === 'stats') el.innerHTML = statsHtml(m);

@@ -95,23 +95,35 @@ UI.screen('transfers', function () {
   const me = Game.myClub(); const wages = Game.squad(S.club).reduce((s, p) => s + p.wage, 0) + Game.staffWages();
   const active = S.offers.filter(o => o.out && ['pending', 'counter', 'contract', 'medical'].includes(o.stage));
   const inc = S.offers.filter(o => !o.out && o.stage === 'open');
-  const [t, cur] = UI.tabs('trnT', [['search', 'Oyuncu ara'], ['short', 'Takip listesi'], ['deals', `Görüşmeler${active.length ? ' (' + active.length + ')' : ''}`], ['inc', `Gelen teklifler${inc.length ? ' (' + inc.length + ')' : ''}`], ['rep', 'Gözlem raporları'], ['free', 'Serbest'], ['world', 'Dünyada transferler']]);
+  const [t, cur] = UI.tabs('trnT', [['rec', 'Önerilenler'], ['search', 'Oyuncu ara'], ['short', 'Takip listesi'], ['deals', `Görüşmeler${active.length ? ' (' + active.length + ')' : ''}`], ['inc', `Gelen teklifler${inc.length ? ' (' + inc.length + ')' : ''}`], ['rep', 'Gözlem raporları'], ['free', 'Serbest'], ['world', 'Dünyada transferler']]);
   let h = UI.ph('Transfer', Game.windowText(), false) + `<div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="l">Transfer bütçesi</div><div class="v">${money(me.budget)}</div></div><div class="kpi"><div class="l">Maaş bütçesi</div><div class="v">${money(me.wageBudget - wages)}</div><div class="mu xs">kalan / hafta</div></div></div>` + t;
   const pRow = (p, extra) => `<button class="li" data-pid="${p.id}">${posB(p.pos)}${face(p, 36)}<span class="grow" style="min-width:0"><span class="ell" style="display:block;font-weight:600">${esc(p.name)}</span><span class="mu xs ell" style="display:block">${Game.age(p)} yaş · ${p.club ? esc(Game.C(p.club).name) : 'Serbest'} · ${money(Game.marketValue(p))}${(p.contract || 0) <= Game.seasonYear() && p.club ? ' · Sözleşmesi bitiyor' : ''}</span></span><span class="dx dx-c">${p.club ? crest(p.club, 20) + '<span class="ell">' + esc(Game.C(p.club).name) + '</span>' : '<span class="mu">Serbest</span>'}</span><span class="dx dx-n ell">${esc(p.nat || '')}</span><span class="dx dx-v num">${Game.age(p)}</span><span class="dx dx-v num">${money(Game.marketValue(p))}</span><span class="dx dx-v num" style="color:${(p.contract || 0) <= Game.seasonYear() ? 'var(--loss)' : 'inherit'}">${p.loan ? 'Kiralık' : p.contract || '–'}</span>${extra || ''}${knOvr(p)}</button>`;
   const knOvr = p => { const r = Game.reportOf(p.id); if (r) return `<span class="grade g${r.grade}">${r.grade}</span>`; return Game.knowOf(p) >= 60 ? ovr(p) : '<span class="ovr unk">?</span>'; };
-  if (cur === 'search') {
-    const f = UI.st.tf = UI.st.tf || { q: '', pos: '', ageMax: '', valMax: '', lg: '', sort: 'ca', expiring: false };
-    const res = Game.searchPlayers({ q: f.q, pos: f.pos, ageMax: +f.ageMax || 0, valMax: (+f.valMax || 0) * 1e6, lg: f.lg, sort: f.sort, expiring: f.expiring, limit: 60 });
+  if (cur === 'rec') {
+    const fp = UI.st.recPos || ''; const R = Game.recommend({ pos: fp, limit: fp ? 40 : 30 });
+    const GN = { GK: 'Kaleci', CB: 'Stoper', LB: 'Sol bek', RB: 'Sağ bek', DM: 'Ön libero', CM: 'Merkez orta saha', AM: 'Ofansif orta saha', LW: 'Sol kanat', RW: 'Sağ kanat', ST: 'Santrfor' };
+    const st = n => n.short ? ['Eksik', 'loss'] : n.starter < R.avg - 6 ? ['Zayıf', 'warn'] : n.old ? ['Yaşlanıyor', 'warn'] : ['Yeterli', 'ok'];
+    h += `<div class="rc-head"><div><h2 style="margin:0">Kulübün için öneriler</h2><div class="mu sm">İlk 11 ortalaman ${R.avg} güç. Bütçe ${money(R.budget)}, maaşta haftalık ${money(R.room)} boşluk var. Öneriler bu sınırlara ve kadrondaki ihtiyaca göre seçilir.</div></div></div>
+      <div class="rc-needs">${Object.entries(R.needs).map(([g, n]) => { const [t, c] = st(n); return `<button class="rc-need ${c}${fp === g ? ' on' : ''}" data-act="recPos" data-v="${fp === g ? '' : g}"><span class="rn-g">${UI.POS_TR[g] || g}</span><span class="rn-n">${GN[g]}</span><span class="rn-s">${t} · ${n.n}</span></button>`; }).join('')}</div>
+      ${R.list.length ? `<div class="card flat rc-list">${R.list.map(r => { const p = r.p; return `<button class="rc-row" data-pid="${p.id}">${posB(p.pos)}${face(p, 40)}<span class="rc-nm"><b class="ell">${esc(p.name)}</b><span class="mu xs ell">${Game.age(p)} yaş · ${p.club ? esc(Game.C(p.club).name) : 'Serbest'}</span></span>
+        <span class="rc-why">${r.why.slice(0, 3).map(w => `<i>${esc(w)}</i>`).join('')}</span>
+        <span class="rc-c"><span class="mu xs">Bonservis</span><b>${r.price ? money(r.price) : 'Yok'}</b></span><span class="rc-c"><span class="mu xs">Maaş</span><b>${money(r.wage)}<small>/hf</small></b></span>
+        <span class="rc-c rc-int"><span class="mu xs">İlgi</span><span class="rc-bar"><i style="width:${Math.round(r.intr * 100)}%"></i></span></span>${knOvr(p)}</button>`; }).join('')}</div>`
+      : `<div class="empty">Bu sınırlar içinde öneri bulunamadı. Bütçeni artırmak için oyuncu satabilir ya da serbest oyunculara bakabilirsin.</div>`}`;
+  } else if (cur === 'search') {
+    const f = UI.st.tf = UI.st.tf || { q: '', pos: '', ageMax: '', valMax: '', lg: '', sort: 'ca', expiring: false, reach: true };
+    const res = Game.searchPlayers({ q: f.q, pos: f.pos, ageMax: +f.ageMax || 0, valMax: (+f.valMax || 0) * 1e6, lg: f.lg, sort: f.sort, expiring: f.expiring, reach: f.reach !== false && !f.q, limit: 60 });
     h += `<div class="card" style="margin-bottom:12px"><input class="inp" id="tq" placeholder="Oyuncu adı" value="${esc(f.q)}" style="margin-bottom:8px">
       <div class="fgrid"><select class="inp" id="tpos"><option value="">Tüm mevkiler</option>${Object.keys(UI.POS_LONG).map(k => `<option value="${k}" ${f.pos === k ? 'selected' : ''}>${UI.POS_LONG[k]}</option>`).join('')}</select>
       <select class="inp" id="tlg"><option value="">Tüm ligler</option>${Object.values(Game.W.leagues).map(l => `<option value="${l.id}" ${f.lg === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>
       <input class="inp" id="tage" type="number" inputmode="numeric" placeholder="Yaş üst sınırı" value="${f.ageMax}"><input class="inp" id="tval" type="number" inputmode="decimal" placeholder="Değer üst sınırı (M€)" value="${f.valMax}">
       <select class="inp full" id="tsort">${[['ca', 'Güce göre'], ['pot', 'Potansiyele göre'], ['val', 'Değere göre'], ['age', 'Yaşa göre']].map(([k, n]) => `<option value="${k}" ${f.sort === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-      <div class="row" style="margin-top:10px"><span class="grow sm">Sadece sözleşmesi bitenler (ön sözleşme)</span><button class="tog ${f.expiring ? 'on' : ''}" id="texp"></button></div></div>
+      <div class="row" style="margin-top:10px"><span class="grow sm">Sadece sözleşmesi bitenler (ön sözleşme)</span><button class="tog ${f.expiring ? 'on' : ''}" id="texp"></button></div>
+      <div class="row" style="margin-top:8px"><span class="grow sm">Sadece ulaşılabilir oyuncular<span class="mu xs" style="display:block">Bütçene uyan ve kulübüne gelmeyi düşünebilecekler. İsimle aramada kapalıdır.</span></span><button class="tog ${f.reach !== false ? 'on' : ''}" id="treach"></button></div></div>
       <div class="card flat list">${res.map(p => pRow(p)).join('') || '<div class="empty">Sonuç yok. Filtreleri genişletin.</div>'}</div>`;
     UI.after = () => { const rd = () => { f.q = document.getElementById('tq').value; f.pos = document.getElementById('tpos').value; f.lg = document.getElementById('tlg').value; f.ageMax = document.getElementById('tage').value; f.valMax = document.getElementById('tval').value; f.sort = document.getElementById('tsort').value; UI.render(); };
       let tm; document.getElementById('tq').oninput = () => { clearTimeout(tm); tm = setTimeout(() => { rd(); const q = document.getElementById('tq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 350); };
-      ['tpos', 'tlg', 'tage', 'tval', 'tsort'].forEach(id => document.getElementById(id).onchange = rd); document.getElementById('texp').onclick = () => { f.expiring = !f.expiring; UI.render(); }; };
+      ['tpos', 'tlg', 'tage', 'tval', 'tsort'].forEach(id => document.getElementById(id).onchange = rd); document.getElementById('texp').onclick = () => { f.expiring = !f.expiring; UI.render(); }; document.getElementById('treach').onclick = () => { f.reach = f.reach === false; UI.render(); }; };
   } else if (cur === 'short') {
     const l = (S.shortlist || []).map(id => Game.P(id)).filter(Boolean);
     h += `<div class="card flat list">${l.map(p => pRow(p)).join('') || '<div class="empty">Takip listen boş. Oyuncu profilinde göz ikonuna dokun.</div>'}</div>`;
@@ -131,6 +143,7 @@ UI.screen('transfers', function () {
   }
   return h;
 });
+UI.act('recPos', d => { UI.st.recPos = d.v || ''; UI.render(); });
 UI.act('goScout', () => { UI.tab.staffT = 'scout'; UI.go('staff'); });
 // teklif ekranı
 UI.act('bid', d => {

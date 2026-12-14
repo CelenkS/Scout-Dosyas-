@@ -337,10 +337,10 @@ function drawXi(force) {
   const m = x.m, t = m.teams[x.side], o = m.teams[1 - x.side];
   const on = t.on.filter(p => !p.out); const bench = (t.bench || []).filter(p => !p.subbed && !p.out);
   const card = p => { const r = liveRating(p, t, o); const c = Math.round(p.cond); const code = E.SLOT_POS[p.slot] || p.pos;
-    const P0 = Game.P(p.id); return `<button class="mxp" data-xo="${p.id}" title="Değiştirmek için dokun"><span class="mxf">${P0 ? UI.face(P0, 38) : ''}<span class="posb pos-${UI.posGrp(code)}">${UI.POS_TR[code] || p.slot}</span></span><span class="mxn"><b class="ell">${esc(p.sn)}</b><span class="mxc"><i style="width:${c}%;background:${UI.condCol(c)}"></i></span></span><span class="mxe">${p.yc ? '<i class="yc"></i>' : ''}${p.s.goals ? '⚽'.repeat(Math.min(3, p.s.goals)) : ''}${p.inj ? '<i class="inj">+</i>' : ''}</span><span class="rate ${rateCls(r)}">${r.toFixed(1)}</span></button>`; };
-  el.innerHTML = `<div class="mxh"><b>Kadron</b><span class="mu xs">${t.subsLeft} değişiklik hakkı · oyuncuya dokun: değiştir</span><span class="grow"></span><button class="btn sm" data-m="subs">${ic('swap')} Değişiklik</button><button class="btn sm pri" data-m="tac">${ic('tactic')} Taktik ve talimatlar</button></div>
+    const P0 = Game.P(p.id); return `<button class="mxp" data-xo="${p.id}" title="Talimat ver ya da değiştir"><span class="mxf">${P0 ? UI.face(P0, 38) : ''}<span class="posb pos-${UI.posGrp(code)}">${UI.POS_TR[code] || p.slot}</span></span><span class="mxn"><b class="ell">${esc(p.sn)}</b><span class="mxc"><i style="width:${c}%;background:${UI.condCol(c)}"></i></span></span><span class="mxe">${p.yc ? '<i class="yc"></i>' : ''}${p.s.goals ? '⚽'.repeat(Math.min(3, p.s.goals)) : ''}${p.inj ? '<i class="inj">+</i>' : ''}</span><span class="rate ${rateCls(r)}">${r.toFixed(1)}</span></button>`; };
+  el.innerHTML = `<div class="mxh"><b>Kadron</b><span class="mu xs">${t.subsLeft} değişiklik hakkı · oyuncuya dokun: talimat ya da değişiklik</span><span class="grow"></span><button class="btn sm" data-m="subs">${ic('swap')} Değişiklik</button><button class="btn sm pri" data-m="tac">${ic('tactic')} Taktik ve talimatlar</button></div>
     <div class="mxg">${on.map(card).join('')}</div>${bench.length ? `<div class="mxb"><span class="mu xs">Yedekler</span>${bench.map(p => { const P0 = Game.P(p.id); return `<span class="mxbp">${P0 ? UI.face(P0, 24) : ''}<span>${UI.POS_TR[p.pos] || ''} <b>${esc(p.sn)}</b></span></span>`; }).join('')}</div>` : ''}`;
-  el.querySelectorAll('[data-xo]').forEach(b => b.onclick = () => { const wasP = x.playing; subsSheet(+b.dataset.xo); });
+  el.querySelectorAll('[data-xo]').forEach(b => b.onclick = () => insSheet(+b.dataset.xo));
   bindM(el);
 }
 function updHud() {
@@ -775,6 +775,25 @@ function subsSheet(preOut) {
     pn.querySelector('[data-x=close]').onclick = () => { UI.closeSheet(); if (x.phase === 'live' && x.resumeOnClose) { x.playing = true; drawCtl(); loop(); } };
   };
   x.resumeOnClose = x.playing || !!preOut; x.playing = false; drawCtl(); draw();
+}
+// ---------------- maç içi oyuncu talimatları ----------------
+function insSheet(pid, keepPaused) {
+  const x = M(), m = x.m, t = m.teams[x.side]; const i = t.on.findIndex(p => p.id === pid); const p = t.on[i]; if (!p) return;
+  if (!keepPaused) { x.resumeIns = x.playing; x.playing = false; drawCtl(); }
+  const g = E.slotGroup(p.slot), code = E.SLOT_POS[p.slot]; const sl = t.tactic.slots[i] || {}; const ins = Object.assign({}, sl.ins || {});
+  const rid = sl.role || E.DEFAULT_ROLE[g]; const role = (E.ROLES[g] || []).find(r => r.id === rid) || {}; const P0 = Game.P(p.id);
+  const resume = () => { UI.closeSheet(); if (x.phase === 'live' && x.resumeIns) { x.playing = true; drawCtl(); loop(); } };
+  const pn = UI.sheet(`<div class="pi"><div class="pi-top">${P0 ? UI.face(P0, 56) : ''}<div class="grow" style="min-width:0"><div class="row" style="gap:8px"><span class="posb pos-${UI.posGrp(code)}">${UI.POS_TR[code]}</span><h2 class="ell" style="margin:0">${esc(p.sn)}</h2></div>
+      <div class="mu sm">${esc(role.n || '')} · Kondisyon %${Math.round(p.cond)} · Puan ${liveRating(p, t, m.teams[1 - x.side]).toFixed(1)}</div></div>
+      <div class="col" style="gap:6px"><button class="btn sm" data-x="sub" ${t.subsLeft <= 0 ? 'disabled' : ''}>${ic('swap')} Değiştir</button></div></div>
+    <p class="mu xs" style="margin:10px 0 4px">Talimatlar anında uygulanır ve yalnızca bu maç için geçerlidir.</p>${UI.insHtml(ins, g)}
+    <button class="btn club wide" style="margin-top:12px" data-x="close">Maça dön</button></div>`);
+  const apply = nIns => { const slots = t.tactic.slots.slice(); slots[i] = Object.assign({}, slots[i] || {}, { ins: nIns }); m.setTactic(x.side, { slots }); UI.closeSheet(); insSheet(pid, true); };
+  pn.querySelectorAll('[data-ins]').forEach(b => b.onclick = () => apply(Object.assign({}, ins, { [b.dataset.ins]: +b.dataset.v })));
+  pn.querySelectorAll('[data-insb]').forEach(b => b.onclick = () => apply(UI.insToggle(ins, b.dataset.insb)));
+  pn.querySelectorAll('[data-insclr]').forEach(b => b.onclick = () => apply({}));
+  pn.querySelector('[data-x=sub]').onclick = () => { UI.closeSheet(); subsSheet(pid); x.resumeOnClose = x.resumeIns; };
+  pn.querySelector('[data-x=close]').onclick = resume;
 }
 // ---------------- maç içi taktik ----------------
 function tacSheet() {

@@ -306,6 +306,26 @@ function changeFormation(f) {
   S.lineup = pick.map((p, i) => (p || fill[i] || {}).id); S.bench = null; UI.st.slot = null; UI.render();
   UI.toast(`${f} dizilişine geçildi. Bu dizilişte uyum %${Math.round((S.fam.form[f] || 0.35) * 100)}.`);
 }
+// oyuncu talimatları: taktik ekranı ve maç içi aynı arayüzü kullanır
+UI.insHtml = function (ins, g) {
+  const tri = (k, n, a, b, dd) => `<div class="pi-q"><div><b>${n}</b>${dd ? `<small>${dd}</small>` : ''}</div><div class="pi-seg">${[[-1, a], [0, 'Normal'], [1, b]].map(([v, t]) => `<button class="${(ins[k] || 0) === v ? 'on' : ''}" data-ins="${k}" data-v="${v}">${t}</button>`).join('')}</div></div>`;
+  const bool = (k, n, dd) => `<div class="pi-q"><div><b>${n}</b><small>${dd}</small></div><button class="tog ${ins[k] ? 'on' : ''}" data-insb="${k}"></button></div>`;
+  const isFB = g === 'FB', isW = g === 'W' || g === 'WM', isGK = g === 'GK', isCB = g === 'CB';
+  const nIns = Object.values(ins).filter(v => v && v !== 0).length;
+  return isGK ? `<div class="pi-grp"><h4>Oyun kurulumu</h4>${tri('long', 'Dağıtım', 'Kısa', 'Uzun', 'Topu stoperlere mi, ileriye mi verir')}${tri('risky', 'Risk', 'Güvenli', 'Riskli')}</div>` : `
+    <div class="pi-grp"><h4>Topla</h4>
+      ${tri('shoot', 'Şut', 'Az', 'Çok', 'Uzaktan deneme sıklığı')}${tri('dribble', 'Çalım', 'Az', 'Çok', 'Adam eksiltme denemesi')}${tri('risky', 'Riskli pas', 'Az', 'Çok', 'Kilit pas arayışı, top kaybı riski')}
+      ${tri('through', 'Ara pas', 'Az', 'Çok', 'Savunma arkasına top')}${tri('long', 'Pas mesafesi', 'Kısa', 'Uzun')}${tri('hold', 'Topu tutma', 'Hızlı oyna', 'Tut', 'Arkadaşları gelene kadar bekler')}
+      ${!isCB ? tri('cross', 'Orta', 'Az', 'Çok') : ''}</div>
+    <div class="pi-grp"><h4>Topsuz</h4>
+      ${!isCB ? tri('fwd', 'Pozisyon', 'Geride kal', 'İleri çık') : ''}${!isCB ? bool('run', 'Arkaya koşu', 'Savunma arkasına sürekli koşar; ara pas hedefi olur') : ''}
+      ${g !== 'CB' && g !== 'FB' ? bool('roam', 'Serbest dolaş', 'Pozisyon tutmaz, topu bulduğu yere gider') : ''}${isFB || g === 'DM' ? bool('stayBack', 'Geride kal', 'Hücuma katılmaz, savunma dengesini korur') : ''}
+      ${isFB ? bool('inside', 'İçeri kat et', 'Topla oynarken orta sahaya girer, orta açmaz') + bool('overlap', 'Bindirme yap', 'Kanattan sürekli ileri çıkar') : ''}
+      ${isW ? bool('cutIn', 'İçeri kat et', 'Ters ayağıyla içeri girip şut arar') + bool('byline', 'Çizgiye in', 'Çizgiye kadar gidip orta açar') + bool('wide', 'Geniş kal', 'Taç çizgisine yapışık') : ''}</div>
+    <div class="pi-grp"><h4>Savunma</h4>${tri('press', 'Pres', 'Az', 'Çok', 'Fazla pres yorar, az pres boşluk bırakır')}${tri('tackle', 'Müdahale', 'Ayakta kal', 'Sert gir', 'Sert müdahale top kazandırır, kart riski artar')}</div>
+    ${nIns ? `<button class="btn sm" data-insclr="1" style="margin-top:10px">Talimatları sıfırla</button>` : ''}`;
+};
+UI.insToggle = function (ins0, k) { const s2 = { ins: Object.assign({}, ins0, { [k]: !ins0[k] }) }; if (k === 'cutIn' && s2.ins.cutIn) s2.ins.byline = false; if (k === 'byline' && s2.ins.byline) s2.ins.cutIn = false; if (k === 'inside' && s2.ins.inside) s2.ins.overlap = false; if (k === 'overlap' && s2.ins.overlap) s2.ins.inside = false; if (k === 'stayBack' && s2.ins.stayBack) { s2.ins.overlap = false; s2.ins.run = false; }  return s2.ins; };
 UI.act('slot', d => {
   const S = Game.S, i = +d.i; const f = S.tactic.formation; const slot = E.FORMATIONS[f][i]; const g = E.slotGroup(slot);
   const xi = Game.myXI(); const cur = xi[i]; const sl = S.tactic.slots[i] || (S.tactic.slots[i] = { role: E.DEFAULT_ROLE[g], ins: {} }); sl.ins = sl.ins || {};
@@ -326,18 +346,7 @@ UI.act('slot', d => {
   let body = '';
   if (tab === 'role') body = `<div class="pi-roles">${E.ROLES[g].map(r => { const st = cur ? RS(cur, r.id) : 0; return `<button class="pi-role ${sl.role === r.id ? 'on' : ''}" data-role="${r.id}"><span class="grow"><b>${esc(r.n)}</b><small>${esc(r.d)}</small></span>${cur ? `<span class="pi-rs">${UI.starsH(st)}</span>` : ''}</button>`; }).join('')}</div>
     <p class="mu xs" style="margin:8px 2px 0">Yıldızlar oyuncunun özelliklerinin bu role ne kadar uyduğunu gösterir. Uymayan rol performansı düşürür.</p>`;
-  else if (tab === 'ins') body = isGK ? `<div class="pi-grp"><h4>Oyun kurulumu</h4>${tri('long', 'Dağıtım', 'Kısa', 'Uzun', 'Topu stoperlere mi, ileriye mi verir')}${tri('risky', 'Risk', 'Güvenli', 'Riskli')}</div>` : `
-    <div class="pi-grp"><h4>Topla</h4>
-      ${tri('shoot', 'Şut', 'Az', 'Çok', 'Uzaktan deneme sıklığı')}${tri('dribble', 'Çalım', 'Az', 'Çok', 'Adam eksiltme denemesi')}${tri('risky', 'Riskli pas', 'Az', 'Çok', 'Kilit pas arayışı, top kaybı riski')}
-      ${tri('through', 'Ara pas', 'Az', 'Çok', 'Savunma arkasına top')}${tri('long', 'Pas mesafesi', 'Kısa', 'Uzun')}${tri('hold', 'Topu tutma', 'Hızlı oyna', 'Tut', 'Arkadaşları gelene kadar bekler')}
-      ${!isCB ? tri('cross', 'Orta', 'Az', 'Çok') : ''}</div>
-    <div class="pi-grp"><h4>Topsuz</h4>
-      ${!isCB ? tri('fwd', 'Pozisyon', 'Geride kal', 'İleri çık') : ''}${!isCB ? bool('run', 'Arkaya koşu', 'Savunma arkasına sürekli koşar; ara pas hedefi olur') : ''}
-      ${g !== 'CB' && g !== 'FB' ? bool('roam', 'Serbest dolaş', 'Pozisyon tutmaz, topu bulduğu yere gider') : ''}${isFB || g === 'DM' ? bool('stayBack', 'Geride kal', 'Hücuma katılmaz, savunma dengesini korur') : ''}
-      ${isFB ? bool('inside', 'İçeri kat et', 'Topla oynarken orta sahaya girer, orta açmaz') + bool('overlap', 'Bindirme yap', 'Kanattan sürekli ileri çıkar') : ''}
-      ${isW ? bool('cutIn', 'İçeri kat et', 'Ters ayağıyla içeri girip şut arar') + bool('byline', 'Çizgiye in', 'Çizgiye kadar gidip orta açar') + bool('wide', 'Geniş kal', 'Taç çizgisine yapışık') : ''}</div>
-    <div class="pi-grp"><h4>Savunma</h4>${tri('press', 'Pres', 'Az', 'Çok', 'Fazla pres yorar, az pres boşluk bırakır')}${tri('tackle', 'Müdahale', 'Ayakta kal', 'Sert gir', 'Sert müdahale top kazandırır, kart riski artar')}</div>
-    ${nIns ? `<button class="btn sm" data-insclr="1" style="margin-top:10px">Talimatları sıfırla</button>` : ''}`;
+  else if (tab === 'ins') body = UI.insHtml(ins, g);
   else body = `<div class="card flat list">${cands.map(([p, st]) => { const fit = DB.posFit(p, code); const where = xi.includes(p) ? 'İlk 11' : benchIds.has(p.id) ? 'Yedek' : 'Kadro dışı';
     return `<div class="li pi-alt"><button class="row grow" data-swap="${p.id}" style="gap:10px;min-width:0;text-align:left">${posB(p.pos)}${face(p, 34)}<span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(p.name)}${!Game.avail(p) ? ' <span class="tag inj">' + (p.inj ? 'Sakat' : 'Cezalı') + '</span>' : ''}</b><span class="mu xs">${where} · ${Game.age(p)} yaş · Kondisyon %${Math.round(p.cond)} · <span style="color:${fit >= 0.95 ? '#7FE3AE' : fit >= 0.8 ? '#C8E68C' : fit >= 0.6 ? '#FFB866' : '#FF8A82'}">${fit >= 0.95 ? 'Doğal' : fit >= 0.8 ? 'Uygun' : fit >= 0.6 ? 'Zorlanır' : 'Uygun değil'}</span></span></span>${UI.starsH(st)}</button><button class="btn sm" data-pid="${p.id}" title="Profili aç">Profil</button></div>`; }).join('')}</div>
     <p class="mu xs" style="margin:8px 2px 0">Sıralama ${esc(role.n)} rolüne uyuma göre. Oyuncuya dokununca bu mevkiye geçer.</p>`;
@@ -348,7 +357,7 @@ UI.act('slot', d => {
   pn.querySelectorAll('[data-role]').forEach(b => b.onclick = () => { setTacSilent(t => { t.slots[i] = Object.assign({}, sl, { role: b.dataset.role }); }); redraw(); });
   pn.querySelectorAll('[data-ins]').forEach(b => b.onclick = () => { setTacSilent(t => { const s2 = t.slots[i] = Object.assign({ ins: {} }, t.slots[i]); s2.ins = Object.assign({}, s2.ins, { [b.dataset.ins]: +b.dataset.v }); }); redraw(); });
   pn.querySelectorAll('[data-insclr]').forEach(b => b.onclick = () => { setTacSilent(t => { t.slots[i] = Object.assign({}, t.slots[i], { ins: {} }); }); redraw(); });
-  pn.querySelectorAll('[data-insb]').forEach(b => b.onclick = () => { setTacSilent(t => { const s2 = t.slots[i] = Object.assign({ ins: {} }, t.slots[i]); const k = b.dataset.insb; s2.ins = Object.assign({}, s2.ins, { [k]: !s2.ins[k] }); if (k === 'cutIn' && s2.ins.cutIn) s2.ins.byline = false; if (k === 'byline' && s2.ins.byline) s2.ins.cutIn = false; if (k === 'inside' && s2.ins.inside) s2.ins.overlap = false; if (k === 'overlap' && s2.ins.overlap) s2.ins.inside = false; if (k === 'stayBack' && s2.ins.stayBack) { s2.ins.overlap = false; s2.ins.run = false; } }); redraw(); });
+  pn.querySelectorAll('[data-insb]').forEach(b => b.onclick = () => { setTacSilent(t => { const s2 = t.slots[i] = Object.assign({ ins: {} }, t.slots[i]); const k = b.dataset.insb; s2.ins = UI.insToggle(s2.ins, k); }); redraw(); });
   pn.querySelectorAll('[data-swap]').forEach(b => b.onclick = () => { const pid = +b.dataset.swap; const lu = Game.myXI().map(p => p && p.id); const j = lu.indexOf(pid); if (j >= 0) lu[j] = cur ? cur.id : null; lu[i] = pid; S.lineup = lu; S.bench = (S.bench || []).filter(x => x !== pid); UI.closeSheet(); UI.render(); });
 });
 UI.actions = { slot: d => { const f = UI.st; UI.st.slot = d.i; } };

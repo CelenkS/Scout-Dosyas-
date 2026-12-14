@@ -802,7 +802,7 @@ MP.execute = function (p, c, ax, ay, opps) {
       if (best) { tx = best[0] + (this.rng() - 0.5) * sp; ty = best[1] + (this.rng() - 0.5) * sp; }
       else { tx = ax + 35 + this.rng() * 20; ty = ay < CY ? 8 + this.rng() * 10 : 50 + this.rng() * 10; } // kimse yoksa taç çizgisine yakın güvenli bölge
       tx = clamp(tx, 40, 100); ty = clamp(ty, 3, 65); }
-    if (this.rng() < 0.22) { const [ox, oy] = this.fp(side, clamp(tx * 0.8, 20, 95), ay < CY ? -2 : 70); p.kickT = this.t; this.ball.owner = null; this.lastTouch = p; this.ball.flight = { kind:'fn', side, from:p, x0:p.x, y0:p.y, x1:ox, y1:oy, t:0, dur: Math.max(0.8, hyp(ox - p.x, oy - p.y) / 22), zp: 5, fn: () => this.setRestart({ type:'throw', side: 1 - side, at:[clamp(105 - tx * 0.8, 5, 100), ty < CY ? 0 : 68] }, 1.5) }; return; }
+    if (this.rng() < 0.22) { const [ox, oy] = this.fp(side, clamp(tx * 0.8, 20, 95), ay < CY ? -2 : 70); p.kickT = this.t; this.ball.owner = null; this.lastTouch = p; this.ball.flight = { kind:'fn', side, from:p, x0:p.x, y0:p.y, x1:ox, y1:oy, t:0, dur: Math.max(0.8, hyp(ox - p.x, oy - p.y) / 22), zp: 5, fn: () => { this.lastTouch = p; return this.ballOut(); } }; return; }
     this.longBall(p, tx, ty, 'clear');
   }
 };
@@ -872,7 +872,7 @@ MP.flightStep = function (dt) {
       this.giveBall(r); if (f.through) { const [ax] = this.tp(r.side, r.x, r.y); if (ax > 82 && this.detail) this.say(sfx.gen(f.from.sn) + ' ara pasıyla ' + r.sn + ' savunmanın arkasında!', 'att', r.side); } return; }
     if (f.outcome === 'int') { const o = f.to; if (hyp(o.x - f.x1, o.y - f.y1) > 2.2) { o.x += (f.x1 - o.x) * 0.6; o.y += (f.y1 - o.y) * 0.6; } o.s.int++; this.teams[o.side].st.inter++; this.fx('int', o); this.giveBall(o); return; }
     if (f.outcome === 'offside') { this.teams[f.side].st.offside++; const [ax, ay] = this.tp(1 - f.side, this.ball.x, this.ball.y); this.say((f.to ? f.to.sn : 'Hücum oyuncusu') + ' ofsayta yakalandı.', 'n', f.side); this.setRestart({ type:'fk', side: 1 - f.side, at:[clamp(ax, 5, 100), ay], quick:true }, 1); return; }
-    if (f.outcome === 'out') { const [ax, ay] = this.tp(1 - f.side, this.ball.x, this.ball.y); if (ax < 2) { this.setRestart({ type:'gk', side: 1 - f.side }, 2); } else this.setRestart({ type:'throw', side: 1 - f.side, at:[clamp(ax, 5, 100), ay < CY ? 0 : 68] }, 1.4); return; }
+    if (f.outcome === 'out') { this.lastTouch = f.from || this.lastTouch; return this.ballOut(); }
     { const vx = f.x1 - f.x0, vy = f.y1 - f.y0, vl = hyp(vx, vy) || 1; this.ball.owner = null; this.ball.flight = null; this.looseT = this.t; this.ball.vx = vx / vl * 5; this.ball.vy = vy / vl * 5; return; }
   }
   if (f.kind === 'cross') return this.resolveCross(f);
@@ -893,7 +893,7 @@ MP.ballOut = function () {
   const b = this.ball; const lt = this.lastTouch ? this.lastTouch.side : this.poss; b.vx = b.vy = 0;
   if (b.y < 0 || b.y > 68) { const s = 1 - lt; const [ax, ay] = this.tp(s, clamp(b.x, 1, 104), b.y); b.y = clamp(b.y, -1, 69); return this.setRestart({ type:'throw', side: s, at:[clamp(ax, 5, 100), ay < CY ? 0 : 68] }, 1.4); }
   const att = [0, 1].find(s => (b.x > L / 2) === (this.dir(s) > 0)); const def = 1 - att;
-  if (lt === def && this.rng() < 0.62) { const [, ay] = this.tp(att, b.x, clamp(b.y, 0, 68)); return this.setRestart({ type:'corner', side: att, at:[105, ay < CY ? 0 : 68] }, 2); }
+  if (lt === def) { const [, ay] = this.tp(att, b.x, clamp(b.y, 0, 68)); return this.setRestart({ type:'corner', side: att, at:[105, ay < CY ? 0 : 68] }, 2); }
   return this.setRestart({ type:'gk', side: def }, 2);
 };
 MP.looseStep = function (dt) {
@@ -1026,13 +1026,13 @@ MP.doCross = function (p, ax, ay) {
   q += (this.rng() - 0.5) * 0.3;
   if (press < 2.4 && this.rng() < 0.2 + (dtac.preventCrosses ? 0.08 : 0)) {
     if (this.detail) this.say(sfx.gen(p.sn) + ' ortası savunmadan döndü.', 'n', side);
-    if (this.rng() < 0.7) return this.setRestart({ type:"corner", side, at:[105, ay < CY ? 0 : 68] }, 2);
+    if (this.rng() < 0.7) { this.ball.owner = null; return this.ballOutTo(side, ay); }
     return this.loose(p.x, p.y, 4);
   }
   // isabetsiz orta: kimseye ulaşmadan auta gider ya da savunma rahatça toplar
   if (this.rng() < clamp(0.5 - q * 0.42, 0.14, 0.45)) {
     if (this.detail && this.rng() < 0.4) this.say(sfx.gen(p.sn) + ' ortası isabetsiz.', 'n', side);
-    if (this.rng() < 0.5) return this.setRestart({ type:'gk', side: 1 - side, at:[6, CY] }, 1);
+    if (this.rng() < 0.5) { const [ox, oy] = this.fp(side, 107, clamp(ay + (CY - ay) * (0.6 + this.rng() * 0.8), 6, 62)); this.ball.owner = null; this.lastTouch = p; p.kickT = this.t; this.ball.flight = { kind:'fn', side, from:p, x0:p.x, y0:p.y, x1:ox, y1:oy, t:0, dur: Math.max(0.8, hyp(ox - p.x, oy - p.y) / 19), zp: 4, fn: () => { this.lastTouch = p; return this.ballOut(); } }; return; }
     const gk = this.gk(1 - side); if (gk && this.rng() < 0.5) { return this.giveBall(gk, 2); }
     const [x, y] = this.fp(side, 96, CY + (this.rng() - 0.5) * 20); return this.loose(x, y, 4);
   }
@@ -1070,7 +1070,7 @@ MP.resolveCross = function (f) {
   if (!win && !d) return this.loose(f.x1, f.y1, 4);
   if (!win) {
     d.s.clr++; d.s.aerW += high ? 1 : 0;
-    if (this.rng() < 0.5) { this.say(d.sn + ' ortayı kornere uzaklaştırdı.', 'def', 1 - side); return this.setRestart({ type:'corner', side, at:[105, ly < CY ? 0 : 68] }, 2); }
+    if (this.rng() < 0.5) { this.say(d.sn + ' ortayı kornere uzaklaştırdı.', 'def', 1 - side); this.lastTouch = d; return this.ballOutTo(side, ly); }
     return this.clearFromBox(d);
   }
   team.st.crossC++; f.from.s.crossC++; f.from.s.kp++;
@@ -1262,7 +1262,7 @@ MP.corner = function (s, edgeY) {
   const marker = this.cMarker;
   if (!win) {
     if (marker) { marker.s.clr++; marker.s.aerW++; }
-    if (this.rng() < 0.3) { if (this.detail) this.say((marker ? marker.sn : 'Savunma') + ' kafayla yine kornere çeldi.', 'def', 1 - s); return this.setRestart({ type:'corner', side:s, at:[105, left ? 0 : 68] }, 2); }
+    if (this.rng() < 0.3) { if (this.detail) this.say((marker ? marker.sn : 'Savunma') + ' kafayla yine kornere çeldi.', 'def', 1 - s); if (marker) this.lastTouch = marker; return this.ballOutTo(s, left ? 10 : 58); }
     if (this.detail) this.say((marker ? marker.sn : 'Savunma') + ' tehlikeyi uzaklaştırdı.', 'def', 1 - s);
     // kontra riski: önde bekleyen rakip sayısı vs geride kalanlarımız
     if (up >= 2 && stay <= 2 && this.rng() < 0.35) { const fw = defsAll.filter(p => !defs.includes(p))[0]; if (fw) { const [fx, fy] = this.fp(1 - s, 60, CY); fw.x = fx; fw.y = fy; this.say(this.teams[1 - s].short + ' hızlı kontra ataklara çıkıyor!', 'att', 1 - s); return this.giveBall(fw, 0.6); } }

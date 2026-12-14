@@ -88,8 +88,13 @@ function person(g, f, dy, arms, dim, t) {
   // kollar
   if (arms) { g.strokeStyle = body; g.lineWidth = Math.max(1.2, s * 0.13); g.lineCap = 'round'; g.beginPath();
     if (arms === 2) { const c = Math.sin(t * 14 + f.ph) * s * 0.08; g.moveTo(x - w * 0.8, y + s * 0.5); g.lineTo(x - s * 0.08 - c, y + s * 0.38); g.moveTo(x + w * 0.8, y + s * 0.5); g.lineTo(x + s * 0.08 + c, y + s * 0.38); }
+    else if (arms === 3) { // eller başta: kaçan pozisyon, yenilen gol
+      g.moveTo(x - w * 0.8, y + s * 0.52); g.quadraticCurveTo(x - w * 1.25, y + s * 0.12, x - s * 0.13, y + s * 0.1); g.moveTo(x + w * 0.8, y + s * 0.52); g.quadraticCurveTo(x + w * 1.25, y + s * 0.12, x + s * 0.13, y + s * 0.1); }
+    else if (arms === 4) { // yumruklar havada, sevinç
+      const pm = Math.sin(t * 6 + f.ph) * s * 0.1; g.moveTo(x - w * 0.8, y + s * 0.52); g.lineTo(x - w * 0.7, y - s * 0.3 + pm); g.moveTo(x + w * 0.8, y + s * 0.52); g.lineTo(x + w * 1.2, y - s * 0.05 - pm); }
     else { const wv = Math.sin(t * 9 + f.ph) * s * 0.12; g.moveTo(x - w * 0.8, y + s * 0.52); g.lineTo(x - w * 1.05 + wv, y - s * 0.12); g.moveTo(x + w * 0.8, y + s * 0.52); g.lineTo(x + w * 1.05 + wv, y - s * 0.12); }
-    g.stroke(); if (arms === 1 && f.scarf) { // iki elle açılmış atkı: renk blokları + saçak
+    g.stroke(); if (arms === 4) { g.fillStyle = dim < 1 ? mix(f.skin, 1 - dim) : f.skin; const pm = Math.sin(t * 6 + f.ph) * s * 0.1; g.beginPath(); g.arc(x - w * 0.7, y - s * 0.3 + pm, s * 0.06, 0, 6.29); g.arc(x + w * 1.2, y - s * 0.05 - pm, s * 0.06, 0, 6.29); g.fill(); }
+    if (arms === 1 && f.scarf) { // iki elle açılmış atkı: renk blokları + saçak
       const wv = Math.sin(t * 9 + f.ph) * s * 0.12, x0 = x - w * 1.05 + wv, x1 = x + w * 1.05 + wv, yy = y - s * 0.16, hh = Math.max(2, s * 0.16), seg = 4, sw = (x1 - x0) / seg;
       const c1 = f.away ? f.ac : f.hc, c2 = f.away ? f.ac2 : f.hc2;
       for (let i = 0; i < seg; i++) { g.fillStyle = dim < 1 ? mix(i % 2 ? c2 : c1, 1 - dim) : (i % 2 ? c2 : c1); g.fillRect(x0 + i * sw, yy + Math.sin(i * 1.3 + t * 3 + f.ph) * s * 0.015, sw + 0.5, hh); }
@@ -107,14 +112,20 @@ function draw(cv, st, mood, now) {
   if (!cv._m || cv._key !== st.key) { const m = build(W, H, st); m.bg = backdrop(W, H, st, m.rows); for (const f of m.fans) { f.hc2 = st.hc2; f.hc = st.hc; f.ac = st.ac; f.ac2 = st.ac2 || '#E9ECEF'; } cv._m = m; cv._key = st.key; }
   const M = cv._m; g.drawImage(M.bg, 0, 0, W, H);
   const t = now / 1000; const age = mood.t0 ? t - mood.t0 / 1000 : 99; const k = mood.k;
-  const act = age < (k === 'cheer' || k === 'away' ? 7 : k === 'boo' ? 7 : 2.4);
+  const act = age < (k === 'cheer' || k === 'away' ? 9 : k === 'boo' ? 7 : k === 'oh' ? 3.2 : k === 'kick' ? 9 : k === 'relief' ? 3 : k === 'tense' ? 99 : 2.4);
   for (const f of M.fans) {
-    if (f.empty) continue; let dy = 0, arms = 0, dim = 1; const s = f.s; const mine = !f.away;
-    if (act && ((k === 'cheer' && mine) || (k === 'away' && f.away))) { const fade = Math.max(0.25, 1 - age / 8); dy = -Math.abs(Math.sin(t * 7 * f.eager + f.ph)) * s * 0.42 * fade; arms = age > 4 && f.ph > 3 ? 2 : 1; }
-    else if (act && k === 'oh' && mine) { arms = f.ph > 2.5 ? 1 : 0; dy = -s * 0.1; }
-    else if (act && k === 'boo' && mine) { dim = 0.72; if (f.ph > 4.6) arms = 1; }
-    else if ((k === 'cheer' && f.away && act) || (k === 'away' && mine && act)) dim = 0.7;
-    else { dy = Math.sin(t * (1.2 + st.atmo * 1.6) * f.eager + f.ph) * s * 0.035 * (0.5 + st.atmo); if (k === 'tense' && mine) dy -= s * 0.08;
+    if (f.empty) continue; let dy = 0, arms = 0, dim = 1; const s = f.s; const mine = !f.away; const xr = f.x / W;
+    if (act && ((k === 'cheer' && mine) || (k === 'away' && f.away))) { // gol: dalga halinde ayağa fırlayan, zıplayan tribün
+      const a2 = age - (f.away ? 0 : Math.abs(xr - 0.35) * 0.9) - f.eager * 0.08; const fade = Math.max(0.3, 1 - a2 / 10);
+      if (a2 > 0) { dy = -s * 0.22 - Math.abs(Math.sin(t * 7.5 * f.eager + f.ph)) * s * 0.4 * fade; arms = a2 < 2.2 ? 4 : (f.scarf && f.ph > 2 ? 1 : f.ph > 4.4 ? 2 : 4); } }
+    else if (act && k === 'oh' && mine) { const up = Math.min(1, age * 4) * Math.max(0, 1 - Math.max(0, age - 2.2)); dy = -s * 0.2 * up; arms = f.ph > 1.4 && age < 2.6 ? 3 : 0; }
+    else if (act && k === 'relief' && mine) { dy = -s * 0.06; arms = f.ph > 3.4 ? 2 : 0; }
+    else if (act && k === 'boo' && mine) { dim = 0.72; if (f.ph > 4.6) arms = 1; else if (f.ph < 0.8) dy = -s * 0.1; }
+    else if (act && k === 'kick' && (mine || f.away)) { dy = -s * 0.14; if (f.scarf || f.ph > 3.8) arms = 1; }
+    else if (act && k === 'cheer' && f.away) { dim = 0.68; dy = s * 0.04; }
+    else if (act && k === 'away' && mine) { dim = 0.66; dy = s * 0.05; if (age < 3 && f.ph < 1.6) arms = 3; }
+    else { dy = Math.sin(t * (1.2 + st.atmo * 1.6) * f.eager + f.ph) * s * 0.035 * (0.5 + st.atmo);
+      if (k === 'tense' && mine) { const lv = mood.lv || 0.5; if (f.eager * lv > 0.55 || f.ri >= 3) dy -= s * (0.06 + lv * 0.14); }
       if (st.atmo > 0.7 && mine && f.ph < 0.25 + st.atmo * 0.5) arms = Math.sin(t * 0.5 + f.x * 0.004) > 0.7 ? 2 : 0; }
     if (f.flag) { const fx = f.x + s * 0.2, fy = f.y + dy; const wv = Math.sin(t * 3.4 + f.ph); g.strokeStyle = '#B8BEC4'; g.lineWidth = 1; g.beginPath(); g.moveTo(fx, fy + s * 0.5); g.lineTo(fx, fy - s * 1.3); g.stroke();
       g.fillStyle = f.hc; g.beginPath(); g.moveTo(fx, fy - s * 1.3); g.bezierCurveTo(fx + s * 0.6, fy - s * 1.45 + wv * s * 0.15, fx + s * 1.1, fy - s * 1.1 - wv * s * 0.15, fx + s * 1.6, fy - s * 1.25 + wv * s * 0.1); g.lineTo(fx + s * 1.6, fy - s * 0.6 + wv * s * 0.1); g.bezierCurveTo(fx + s * 1.1, fy - s * 0.45 - wv * s * 0.15, fx + s * 0.6, fy - s * 0.8 + wv * s * 0.15, fx, fy - s * 0.65); g.fill();
@@ -124,8 +135,14 @@ function draw(cv, st, mood, now) {
   // atmosfer: arka sıralarda sis, çatı ışığı
   const fog = g.createLinearGradient(0, 0, 0, H * 0.5); fog.addColorStop(0, 'rgba(6,10,14,.7)'); fog.addColorStop(1, 'rgba(6,10,14,0)'); g.fillStyle = fog; g.fillRect(0, 0, W, H * 0.5);
   for (let i = 0; i < 5; i++) { const lx = W * (0.08 + i * 0.21); const lg = g.createRadialGradient(lx, 0, 0, lx, 0, H * 0.7); lg.addColorStop(0, 'rgba(255,248,225,.16)'); lg.addColorStop(1, 'rgba(255,248,225,0)'); g.fillStyle = lg; g.fillRect(lx - H * 0.7, 0, H * 1.4, H * 0.7); }
-  // gol sevinci: ateşli tribünlerde meşale ve duman
-  if (act && k === 'cheer' && st.atmo > 0.68) for (let i = 0; i < 5; i++) { const px = W * (0.08 + i * 0.16) + Math.sin(t * 1.3 + i) * 5, py = H * (0.35 + (i % 2) * 0.18); const r = H * 0.05 + Math.sin(t * 11 + i) * H * 0.012;
+  // gol sevinci: konfeti/kağıt, telefon flaşları
+  if (act && (k === 'cheer' || k === 'away')) { if (!cv._cf || cv._cf.t0 !== mood.t0) { const n = Math.round(40 + st.atmo * 90); const cols = k === 'cheer' ? [st.hc, st.hc2, '#FFFFFF'] : [st.ac, st.ac2 || '#E9ECEF', '#FFFFFF'];
+      cv._cf = { t0: mood.t0, p: Array.from({ length: n }, (_, i) => ({ x: k === 'cheer' ? Math.random() * W * AWAY0 : W * (AWAY0 + Math.random() * (1 - AWAY0)), y: -Math.random() * H * 0.6, v: 18 + Math.random() * 30, w: 2 + Math.random() * 3, c: cols[i % 3], ph: Math.random() * 6.28 })) }; }
+    const dt = Math.min(age, 9); for (const q of cv._cf.p) { const yy = q.y + dt * q.v; if (yy > H * 0.8) continue; const xx = q.x + Math.sin(t * 2 + q.ph) * 6; g.fillStyle = q.c; g.globalAlpha = 0.85 * Math.max(0, 1 - dt / 9);
+      g.fillRect(xx, yy, q.w * Math.abs(Math.cos(t * 5 + q.ph)) + 0.6, q.w * 0.7); } g.globalAlpha = 1;
+    if (age < 6) for (let i = 0; i < 6; i++) { if (Math.random() < 0.5) continue; const fx = k === 'cheer' ? Math.random() * W * AWAY0 : W * (AWAY0 + Math.random() * (1 - AWAY0)), fy = H * (0.1 + Math.random() * 0.6); const fl = g.createRadialGradient(fx, fy, 0, fx, fy, 5); fl.addColorStop(0, 'rgba(255,255,255,.95)'); fl.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = fl; g.fillRect(fx - 5, fy - 5, 10, 10); } }
+  // ateşli tribünlerde meşale ve duman
+  if (act && k === 'cheer' && st.atmo > 0.55) for (let i = 0; i < 5; i++) { const px = W * (0.08 + i * 0.16) + Math.sin(t * 1.3 + i) * 5, py = H * (0.35 + (i % 2) * 0.18); const r = H * 0.05 + Math.sin(t * 11 + i) * H * 0.012;
     const sm = g.createRadialGradient(px, py - H * 0.2, 0, px, py - H * 0.2, H * 0.35); sm.addColorStop(0, 'rgba(255,190,170,.16)'); sm.addColorStop(1, 'rgba(255,190,170,0)'); g.fillStyle = sm; g.fillRect(px - H * 0.35, py - H * 0.55, H * 0.7, H * 0.7);
     const fg = g.createRadialGradient(px, py, 0, px, py, r * 2.4); fg.addColorStop(0, 'rgba(255,236,190,.95)'); fg.addColorStop(0.3, 'rgba(255,110,50,.6)'); fg.addColorStop(1, 'rgba(255,80,30,0)'); g.fillStyle = fg; g.fillRect(px - r * 2.4, py - r * 2.4, r * 4.8, r * 4.8); }
   front(g, W, H, st, t);
@@ -147,9 +164,33 @@ Snd.init = function () {
   const gn = ac.createGain(); gn.gain.value = 0;
   src.connect(bp); bp.connect(lp); lp.connect(gn); gn.connect(Snd.master); src.start();
   Snd.amb = gn; Snd.ambF = bp;
+  // alçak gürleme katmanı + yavaş dalgalanma (kalabalığın nefes alıp vermesi)
+  const s2 = ac.createBufferSource(); s2.buffer = Snd.nb; s2.loop = true; const lp2 = ac.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 220; const g2 = ac.createGain(); g2.gain.value = 0;
+  const lfo = ac.createOscillator(); lfo.frequency.value = 0.13; const lg = ac.createGain(); lg.gain.value = 0.25; lfo.connect(lg); lg.connect(gn.gain); lfo.start();
+  s2.connect(lp2); lp2.connect(g2); g2.connect(Snd.master); s2.start(0, 1.7); Snd.rum = g2;
+  // gerilim katmanı: atak kaleye yaklaştıkça yükselen "uğultu"
+  const s3 = ac.createBufferSource(); s3.buffer = Snd.nb; s3.loop = true; const bp3 = ac.createBiquadFilter(); bp3.type = 'bandpass'; bp3.frequency.value = 600; bp3.Q.value = 1.1; const g3 = ac.createGain(); g3.gain.value = 0;
+  s3.connect(bp3); bp3.connect(g3); g3.connect(Snd.master); s3.start(0, 2.9); Snd.ten = g3; Snd.tenF = bp3;
 };
+Snd.setTension = function (v) { if (!Snd.ten) return; const t = Snd.ac.currentTime; Snd.ten.gain.setTargetAtTime(Snd.on ? v * 0.42 : 0, t, 0.45); Snd.tenF.frequency.setTargetAtTime(480 + v * 520, t, 0.5); };
+// rakip golünde ev sahibi tribünü susar
+Snd.duck = function (sec) { if (!Snd.amb) return; const t = Snd.ac.currentTime; Snd.master.gain.cancelScheduledValues(t); Snd.master.gain.setValueAtTime(0.9, t); Snd.master.gain.linearRampToValueAtTime(0.35, t + 0.6); Snd.master.gain.setValueAtTime(0.35, t + sec); Snd.master.gain.linearRampToValueAtTime(0.9, t + sec + 2.5); };
+// top vuruşu: kısa alçak "güm" + deri tıkırtısı
+Snd.kick = function (pw) { const ac = Snd.ac; if (!ac || !Snd.on) return; const t = ac.currentTime; const o = ac.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(120 + pw * 40, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+  const g = ac.createGain(); env(g, t, 0.003, 0.32 + pw * 0.25, 0.01, 0.13); o.connect(g); g.connect(Snd.master); o.start(t); o.stop(t + 0.2); noiseHit(2500, 1800, 1.2, 0.12 + pw * 0.08, 0.002, 0.005, 0.05, 'highpass'); };
+// file: topun ağlara gömülmesi
+Snd.net = function () { noiseHit(3200, 2200, 0.7, 0.22, 0.01, 0.12, 0.35, 'highpass'); setTimeout(() => noiseHit(900, 600, 0.8, 0.12, 0.02, 0.1, 0.3), 60); };
+// şut anı: tribünün nefesini tutup yükselen sesi; sonuç gelince kesilir
+Snd.rise = function (lv) { const ac = Snd.ac; if (!ac || !Snd.on) return; Snd.riseStop(); const t = ac.currentTime; const s = ac.createBufferSource(); s.buffer = Snd.nb; s.loop = true;
+  const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.9; f.frequency.setValueAtTime(380, t); f.frequency.linearRampToValueAtTime(820, t + 1.1);
+  const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.18 + lv * 0.5, t + 0.9); s.connect(f); f.connect(g); g.connect(Snd.master); s.start(t, Math.random() * 3); s.stop(t + 3); Snd._rise = [s, g]; };
+Snd.riseStop = function () { const r = Snd._rise; if (!r) return; Snd._rise = null; const t = Snd.ac.currentTime; try { r[1].gain.cancelScheduledValues(t); r[1].gain.setTargetAtTime(0.0001, t, 0.12); r[0].stop(t + 0.6); } catch (e) {} };
+// uzaktan gelen deplasman sevinci (sağ tarafta)
+Snd.awayRoar = function () { const ac = Snd.ac; if (!ac || !Snd.on) return; const t = ac.currentTime; const s = ac.createBufferSource(); s.buffer = Snd.nb; s.loop = true;
+  const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.6; f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(900, t + 0.6); const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400;
+  const g = ac.createGain(); env(g, t, 0.2, 0.32, 1.6, 2.4); let o = g; if (ac.createStereoPanner) { const pn = ac.createStereoPanner(); pn.pan.value = 0.7; g.connect(pn); o = pn; } s.connect(f); f.connect(lp); lp.connect(g); o.connect(Snd.master); s.start(t, Math.random() * 3); s.stop(t + 4.5); };
 Snd.resume = function () { if (Snd.ac && Snd.ac.state === 'suspended') Snd.ac.resume(); };
-Snd.setAmb = function (v) { if (!Snd.amb) return; const ac = Snd.ac; Snd.amb.gain.setTargetAtTime(Snd.on ? v : 0, ac.currentTime, 0.6); Snd.ambF.frequency.setTargetAtTime(420 + v * 900, ac.currentTime, 0.8); };
+Snd.setAmb = function (v) { if (!Snd.amb) return; const ac = Snd.ac; Snd.amb.gain.setTargetAtTime(Snd.on ? v : 0, ac.currentTime, 0.6); if (Snd.rum) Snd.rum.gain.setTargetAtTime(Snd.on ? v * 0.9 : 0, ac.currentTime, 0.8); Snd.ambF.frequency.setTargetAtTime(420 + v * 900, ac.currentTime, 0.8); };
 function env(g, t, a, peak, hold, rel) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.setValueAtTime(peak, t + a + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + rel); }
 function noiseHit(f0, f1, q, peak, a, hold, rel, type) {
   const ac = Snd.ac; if (!ac || !Snd.on) return; const t = ac.currentTime;
@@ -157,9 +198,11 @@ function noiseHit(f0, f1, q, peak, a, hold, rel, type) {
   f.frequency.setValueAtTime(f0, t); f.frequency.linearRampToValueAtTime(f1, t + a + hold * 0.7); const g = ac.createGain(); env(g, t, a, peak, hold, rel);
   s.connect(f); f.connect(g); g.connect(Snd.master); s.start(t, Math.random() * 3); s.stop(t + a + hold + rel + 0.1);
 }
-Snd.roar = (big) => { noiseHit(380, 900, 0.35, big ? 1.1 : 0.75, 0.25, big ? 2.6 : 1.6, 3.2); noiseHit(1400, 2600, 0.6, big ? 0.35 : 0.2, 0.3, 1.8, 2.5); Snd.clap(3.5, 0.5); };
-Snd.ooh = () => noiseHit(320, 760, 0.9, 0.45, 0.35, 0.5, 1.1);
-Snd.groan = () => noiseHit(600, 260, 0.9, 0.35, 0.2, 0.4, 1.0);
+Snd.roar = (big) => { Snd.riseStop(); noiseHit(420, 1000, 0.35, big ? 1.15 : 0.85, 0.12, big ? 3.2 : 2.2, 3.6); noiseHit(1500, 2800, 0.6, big ? 0.4 : 0.26, 0.15, 2.2, 2.8); noiseHit(160, 240, 0.7, big ? 0.5 : 0.35, 0.1, 2.4, 3, 'lowpass'); setTimeout(() => Snd.clap(4, 0.45), 1800); };
+// "oooh": önce yükselen, sonra hayal kırıklığıyla düşen ses, ardından teselli alkışı
+Snd.ooh = (lv) => { Snd.riseStop(); lv = lv == null ? 0.5 : lv; noiseHit(520, 880, 0.9, 0.35 + lv * 0.35, 0.18, 0.35, 0.2); setTimeout(() => noiseHit(820, 300, 0.9, 0.3 + lv * 0.3, 0.05, 0.5, 1.3), 520); if (lv > 0.3) setTimeout(() => Snd.clap(1.8, 0.22), 1500); };
+Snd.groan = () => { Snd.riseStop(); noiseHit(600, 240, 0.9, 0.35, 0.15, 0.5, 1.2); };
+Snd.relief = () => { Snd.riseStop(); noiseHit(500, 330, 0.8, 0.22, 0.1, 0.3, 0.9); setTimeout(() => Snd.clap(1.4, 0.2), 500); };
 Snd.clap = (dur, peak) => { const ac = Snd.ac; if (!ac || !Snd.on) return; const t = ac.currentTime; const s = ac.createBufferSource(); s.buffer = Snd.nb; s.loop = true;
   const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1700; const g = ac.createGain(); g.gain.value = 0; const am = ac.createGain(); am.gain.value = 0;
   const lfo = ac.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 11; const lg = ac.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain); am.gain.value = 0.5;
@@ -175,8 +218,8 @@ Snd.chant = (atmo) => { const ac = Snd.ac; if (!ac || !Snd.on) return; const t0 
   const f1 = ac.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 650; f1.Q.value = 3; const f2 = ac.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 1100; f2.Q.value = 4;
   const out = ac.createGain(); out.gain.value = 0.11 + atmo * 0.12; f1.connect(out); f2.connect(out); out.connect(Snd.master);
   for (const [dt, fr, d] of notes) for (let v = 0; v < 5; v++) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr * (1 + (Math.random() - 0.5) * 0.025); const g = ac.createGain(); env(g, t0 + dt + Math.random() * 0.05, 0.06, 0.2, d * 0.7, 0.18); o.connect(g); g.connect(f1); g.connect(f2); o.start(t0 + dt); o.stop(t0 + dt + d + 0.4); } };
-Snd.toggle = function () { Snd.on = !Snd.on; try { localStorage.setItem('menajer_snd', Snd.on ? '1' : '0'); } catch (e) {} if (Snd.on) { Snd.init(); Snd.resume(); } else if (Snd.amb) Snd.amb.gain.setTargetAtTime(0, Snd.ac.currentTime, 0.2); return Snd.on; };
-Snd.stop = function () { if (Snd.amb) Snd.amb.gain.setTargetAtTime(0, Snd.ac.currentTime, 0.3); };
+Snd.toggle = function () { Snd.on = !Snd.on; try { localStorage.setItem('menajer_snd', Snd.on ? '1' : '0'); } catch (e) {} if (Snd.on) { Snd.init(); Snd.resume(); } else Snd.stop(); return Snd.on; };
+Snd.stop = function () { if (!Snd.amb) return; const t = Snd.ac.currentTime; Snd.amb.gain.setTargetAtTime(0, t, 0.3); if (Snd.rum) Snd.rum.gain.setTargetAtTime(0, t, 0.3); if (Snd.ten) Snd.ten.gain.setTargetAtTime(0, t, 0.3); Snd.riseStop(); };
 
 G.Crowd = { draw, Snd };
 })(typeof window !== 'undefined' ? window : globalThis);

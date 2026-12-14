@@ -21,12 +21,18 @@ const RKEY = {
   p: ['fin', 'otb', 'cmp', 'ant', 'acc', 'fir'], tm: ['hea', 'jmp', 'str', 'fin', 'bal', 'fir'], f9: ['pas', 'vis', 'tec', 'fir', 'dri', 'dec'], cf: ['fin', 'fir', 'hea', 'pas', 'str', 'otb'], pf: ['sta', 'agg', 'acc', 'fin', 'ant', 'bra']
 };
 function roleScore(p, rid) { const k = RKEY[rid]; if (!p || !k) return 10; let s = 0, w = 0; k.forEach((a, i) => { const ww = i < 2 ? 1.6 : 1; s += (p.a[a] || 8) * ww; w += ww; }); return s / w; }
+const GRP = { GK: 'GK', CB: 'CB', LB: 'FB', RB: 'FB', LWB: 'FB', RWB: 'FB', DM: 'DM', CM: 'CM', AM: 'AM', LM: 'WM', RM: 'WM', LW: 'W', RW: 'W', ST: 'ST', CF: 'ST' };
+const BEST = new Map();
+function bestRoleScore(p) { const k = p.id + ':' + p.ca; let v = BEST.get(k); if (v != null) return v; v = 0;
+  for (const r of (E.ROLES[GRP[p.pos]] || [])) v = Math.max(v, roleScore(p, r.id)); if (BEST.size > 4000) BEST.clear(); BEST.set(k, v); return v; }
+// Rol yıldızı yetenek yıldızını asla geçmez: en iyi rolünde yetenek kadar, uymayan rolde 0.5–1 düşük, oynayamadığı mevkide 0.5–1
 function roleStars(p, rid, code) {
   if (!p) return 0; const fit = DB.posFit(p, code);
-  const base = UI.toStars(UI.rt(p)); const all = Object.values(p.a).filter(v => v > 0); const avg = all.reduce((a, b) => a + b, 0) / Math.max(1, all.length);
-  // yıldız asıl yeteneği gösterir; rol yalnızca küçük bir artı/eksi yapar, uygun olmayan mevki düşürür
-  let st = base + clamp((roleScore(p, rid) - avg) * 0.12, -0.75, 0.5) - (fit < 0.95 ? (0.95 - fit) * 6 : 0);
-  return clamp(Math.round(st * 2) / 2, 0.5, 5);
+  const base = UI.toStars(UI.rt(p));
+  let st = base - clamp((bestRoleScore(p) - roleScore(p, rid)) * 0.3, 0, 1);
+  if (fit < 0.7) st = Math.min(st, clamp(0.5 + fit * 0.8, 0.5, 1));
+  else if (fit < 0.95) st -= (0.95 - fit) * 4;
+  return clamp(Math.round(st * 2) / 2, 0.5, base);
 }
 Game.roleStars = roleStars; Game.roleScore = roleScore;
 

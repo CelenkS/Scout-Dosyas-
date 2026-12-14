@@ -118,10 +118,35 @@ function buildParams(slot, roleId, ins) {
 }
 
 // ---------------- takım talimatları ----------------
+// takım talimatı oyuncu parametrelerine uygulanır; oyuncuya özel talimat varsa o öncelikli
+function teamPrm(tac, slot, p, ins) {
+  ins = ins || {}; const pos = SLOT_POS[slot];
+  const fb = /^(LB|RB)$/.test(pos), wing = /^(LW|RW|LM|RM)$/.test(pos), mid = /^(CM|AM)$/.test(pos), st = pos === 'ST';
+  if (fb && !ins.inside && !ins.overlap && !ins.fwd) {
+    if (tac.fbPlay === 'overlap') { p.overlap = 1; p.fwd = Math.max(p.fwd, 22); p.wide = Math.max(p.wide, 0.7); p.inside = 0; p.cross *= 1.15; }
+    if (tac.fbPlay === 'underlap') { p.inside = Math.max(p.inside, 0.55); p.fwd = Math.max(p.fwd, 14); p.overlap = 0; p.wide = 0; p.cross *= 0.6; }
+    if (tac.fbPlay === 'stay') { p.fwd = Math.min(p.fwd, 3); p.stay = Math.max(p.stay, 0.7); p.overlap = 0; p.cross *= 0.8; }
+  }
+  if (wing && !ins.cutIn && !ins.byline && !ins.wide && !ins.inside) {
+    if (tac.wingPlay === 'hug') { p.wide = 1; p.inside = 0; p.cutIn = Math.min(p.cutIn, 0.1); p.cross *= 1.3; }
+    if (tac.wingPlay === 'cutIn') { p.cutIn = Math.max(p.cutIn, 0.85); p.inside = Math.max(p.inside, 0.35); p.cross *= 0.6; p.shoot *= 1.15; }
+  }
+  if (mid && !ins.fwd) {
+    if (tac.midRuns === 'stay') { p.fwd -= 6; p.stay = Math.max(p.stay, 0.4); p.shoot *= 0.8; }
+    if (tac.midRuns === 'join') { p.fwd += 10; p.shoot *= 1.15; p.run = Math.max(p.run, 0.6); }
+  }
+  if (st) {
+    if (tac.stPlay === 'drop') { p.drop += 7; p.hold *= 1.2; p.through *= 1.15; p.run = 0; }
+    if (tac.stPlay === 'behind') { p.run = 1; p.drop = Math.max(0, p.drop - 4); }
+  }
+  if (slot !== 'GK') { p.dribble *= [0.6, 1, 1.45][tac.dribble ?? 1]; p.risky *= [0.86, 1, 1.14][tac.creative ?? 1]; p.roam += [0, 0, 1.6][tac.creative ?? 1]; p.shoot *= [0.75, 1, 1.3][tac.shotFilter ?? 1]; }
+  return p;
+}
 const DEFAULT_TACTIC = () => ({
   formation:'4-2-3-1', mentality:2, passing:1, tempo:1, width:1, approach:'mixed', crossFreq:1, crossStyle:'mixed', focus:'mixed',
   gkDist:'mixed', counter:false, counterPress:false, regroup:false, lineHeight:1, engagement:1, pressing:1, offsideTrap:false,
   tackling:1, tightMark:false, preventCrosses:false, timeWasting:0, slots:[],
+  buildUp:'mixed', fbPlay:'auto', wingPlay:'auto', midRuns:'auto', stPlay:'auto', dribble:1, creative:1, defWidth:1, pressTrap:'none', gkRelease:'normal', shotFilter:1,
   sp: { cornerTarget:'mixed', cornerType:'in', screenGK:true, stayBack:2, edge:true, cornerTakerL:null, cornerTakerR:null, fkTaker:null, penTaker:null,
         fkPref:'mixed', defMark:'mixed', posts:1, upfield:1 }
 });
@@ -175,7 +200,7 @@ MP._applyTactic = function (team) {
     if (p.out) return;
     const sl = tac.slots[i] || {};
     p.slot = form[i] || p.slot; p.role = sl.role || DEFAULT_ROLE[slotGroup(p.slot)];
-    p.ins = sl.ins || {}; p.prm = buildParams(p.slot, p.role, p.ins); p.base = slotBase(tac.formation, p.slot);
+    p.ins = sl.ins || {}; p.prm = teamPrm(tac, p.slot, buildParams(p.slot, p.role, p.ins), p.ins); p.base = slotBase(tac.formation, p.slot);
     p.posFit = p.posFitFn ? p.posFitFn(SLOT_POS[p.slot]) : 1;
   });
 };
@@ -235,6 +260,7 @@ MP.holdTime = function (p) {
   // ilk dokunuş: top kontrol edilmeden karar verilmez
   h = Math.max(h, 0.75 - this.eff(p, 'fir') / 20 * 0.35);
   if (this.t < this.ctUntil[p.side]) h *= 0.65;
+  if (p.slot === 'GK') h *= tac.gkRelease === 'fast' ? 0.45 : tac.gkRelease === 'slow' ? 2 : 1;
   if (tac.timeWasting && this.leading(p.side) && this.t > 70 * 60) h *= 1 + tac.timeWasting * 0.4;
   return h;
 };
@@ -346,7 +372,7 @@ MP.targets = function (rs) {
         const st = this.teams[1 - side].stall || 0;
         x = bx * 0.8 + (qx - 50) * 0.55 + (def ? lineAdj : lineAdj * 0.55) + 2.5 + push * 0.3 + Math.min(10, st * 0.9) * (qx > 55 ? 1 : 0);
         if (tac.regroup && this.t < (this.cpUntil[1 - side] || 0) + 4) x -= 4;
-        y = CY + (by - CY) * 0.7 + (qy - CY) * 0.5;
+        y = CY + (by - CY) * [0.58, 0.7, 0.82][tac.defWidth ?? 1] + (qy - CY) * 0.5;
         if (def) x = Math.max(clamp(x, 7, 60), Math.min(qx - 18, 40) * (tac.lineHeight === 0 ? 0.6 : 0.75));
         x = clamp(x, 3, qx + 6);
         // markaj
@@ -355,7 +381,7 @@ MP.targets = function (rs) {
         if (guard.has(p)) { [x, y] = guard.get(p); }
         const pi = pressers.indexOf(p);
         if (pi >= 0 && b.owner) { const [ox, oy] = this.tp(side, b.owner.x, b.owner.y);
-          if (pi === 0) { const gx = -ox, gy = CY - oy, gl = hyp(gx, gy) || 1; x = ox + gx / gl * 1.1; y = oy + gy / gl * 1.1; }
+          if (pi === 0) { let gx = -ox, gy = CY - oy; if (tac.pressTrap === 'outside') { gy = (CY - oy) * 2.2; gx = -4; } else if (tac.pressTrap === 'inside') { gy = -(CY - oy) * 1.2 + (oy < CY ? -6 : 6); gx = -4; } const gl = hyp(gx, gy) || 1; x = ox + gx / gl * 1.1; y = oy + gy / gl * 1.1; }
           else { // pas yolunu kapat: topçunun en yakın takım arkadaşına giden hat
             let mate = null, md = 99; for (const q of this.active(b.owner.side)) { if (q === b.owner || q.slot === 'GK') continue; const d2 = hyp(q.x - b.owner.x, q.y - b.owner.y); if (d2 < md && d2 > 4) { md = d2; mate = q; } }
             if (mate) { const [mx, my] = this.tp(side, mate.x, mate.y); x = ox + (mx - ox) * 0.38; y = oy + (my - oy) * 0.38; } else { x = ox - 2.5; y = oy + (oy < CY ? 2 : -2); } } }
@@ -590,6 +616,8 @@ MP.decide = function (p) {
     if (r.prm.inside && ax < 50) w *= 1.25;
     if (r.prm.split && ax < 40) w *= 1.3;
     if (isGK && /CB/.test(r.slot) && tac.gkDist === 'short') w *= 2.0;
+    if (ax < 40 && tac.buildUp === 'short') { if (d > 28) w *= 0.35; else if (d < 20) w *= 1.3; }
+    if (ax < 45 && tac.buildUp === 'long' && rx - ax > 28) w *= 2.2;
     if (r.slot === 'GK') w *= 0.35;
     if (team.st.goals > this.teams[oppSide].st.goals && this.t > 80 * 60 && rx < ax) w *= 1.3;
     // aynı oyuncuya hemen geri pas (verkaç dışında) ve kendi ceza sahası önünde yatay pas: kötü karar
@@ -608,6 +636,7 @@ MP.decide = function (p) {
     let w = Math.pow(xg, 1.25) * 0.7 * pr.shoot;
     if (goalD > 18) w *= (this.eff(p, 'lon') / 12) * (tac.approach === 'shootSight' ? 2.2 : tac.approach === 'workBox' ? 0.3 : 1);
     if (tac.approach === 'workBox' && xg < 0.07) w *= 0.4;
+    if ((tac.shotFilter ?? 1) === 0 && xg < 0.06) w *= 0.4;
     w *= [0.75, 0.85, 1, 1.12, 1.25][tac.mentality] * rhythm;
     cands.push({ k: 'shot', w, xg });
   }

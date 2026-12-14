@@ -1331,3 +1331,9 @@ select.cs-native{display:none!important}
 @keyframes lrPulse{50%{box-shadow:0 0 0 5px rgba(242,179,61,.35)}}
 @media(max-width:760px){.lr-scene{min-height:360px}.lk-plate{display:none}.lr-p .face{--s:44px!important}.lr-p>b{font-size:11px;max-width:60px}.lr-me{width:72px}.lr-txt{font-size:15px}.lr-opts{grid-template-columns:1fr}.lr-p .rate{display:none}.lr-top b{font-size:19px}}
 @media(prefers-reduced-motion:reduce){.lr-p,.lr-bub,.lr-txt .tw{animation:none}.picking .lr-p .face{animation:none}}
+.tx-t .c-alt{min-width:220px}
+.tx-alts{display:flex;gap:6px}
+.tx-alt{display:flex;align-items:center;gap:6px;padding:3px 8px 3px 3px;border-radius:8px;background:var(--s2);border:1px solid var(--line);color:inherit;font:inherit;cursor:pointer;max-width:132px;text-align:left}
+.tx-alt:hover{border-color:var(--line2);background:var(--s3)}.tx-alt.up{border-color:rgba(60,196,124,.5)}
+.tx-alt>span{display:flex;flex-direction:column;min-width:0}.tx-alt b{font-size:12px;font-weight:600}.tx-alt .stars svg{width:8px;height:8px}
+@media(max-width:900px){.tx-t .c-alt{display:none}}

@@ -51,7 +51,18 @@ const ICON = {
   counter: v => pm(dot(14, 20, 'on') + (v ? arr(16, 20, 56, 20, 'on') + arr(18, 10, 50, 10) + arr(18, 30, 50, 30) : arr(16, 20, 26, 20))),
   offsideTrap: v => pm(`<line x1="22" y1="5" x2="22" y2="35" class="ti-k"/>` + (v ? arr(18, 20, 26, 20, 'on') : '') + dot(30, 14, 'on')),
   tightMark: v => pm(dot(30, 14) + dot(34, 14, 'on') + dot(30, 26) + dot(34, 26, 'on') + (v ? '<circle cx="32" cy="14" r="5" class="ti-k"/><circle cx="32" cy="26" r="5" class="ti-k"/>' : '')),
-  preventCrosses: v => pm(dot(50, 5, 'on') + (v ? dot(46, 8) + arr(40, 12, 45, 8) : dot(36, 14)))
+  preventCrosses: v => pm(dot(50, 5, 'on') + (v ? dot(46, 8) + arr(40, 12, 45, 8) : dot(36, 14))),
+  buildUp: v => pm(dot(9, 20, 'on') + (v === 'short' ? arr(10, 20, 20, 12) + arr(20, 12, 30, 18) + arr(30, 18, 40, 14) : v === 'long' ? arr(10, 20, 52, 16, 'on') : arr(10, 20, 20, 12) + arr(20, 12, 46, 18))),
+  fbPlay: v => pm(dot(18, 6) + (v === 'overlap' ? arr(18, 6, 50, 5, 'on') : v === 'underlap' ? arr(18, 6, 44, 15, 'on') : v === 'stay' ? arr(18, 6, 24, 6) : arr(18, 6, 36, 7)) + dot(40, 9)),
+  wingPlay: v => pm(dot(30, 5) + (v === 'hug' ? arr(30, 5, 56, 5, 'on') : v === 'cutIn' ? arr(30, 5, 50, 17, 'on') : arr(30, 5, 50, 7))),
+  midRuns: v => pm(dot(26, 20) + (v === 'join' ? arr(26, 20, 52, 20, 'on') : v === 'stay' ? arr(26, 20, 20, 20) : arr(26, 20, 40, 20))),
+  stPlay: v => pm(dot(46, 20) + (v === 'drop' ? arr(46, 20, 34, 20, 'on') : v === 'behind' ? arr(46, 20, 58, 20, 'on') : arr(46, 20, 52, 16))),
+  dribble: v => pm(`<path d="M14 20 q6 -8 12 0 t12 0 t12 0" class="ti-a ${v ? 'on' : ''}"/>` + dot(12, 20) + (v === 2 ? dot(30, 14) + dot(42, 26) : '')),
+  creative: v => pm([0, 1, 2, 3].map(i => dot(20 + i * 8 + (v === 2 ? (i % 2 ? 3 : -3) : 0), 20 + (v === 2 ? (i % 2 ? -6 : 6) : v === 1 ? (i % 2 ? -3 : 3) : 0), 'on')).join('')),
+  defWidth: v => { const w = [8, 12, 16][v]; return pm([20 - w, 20 - w / 3, 20 + w / 3, 20 + w].map(y => dot(16, y, 'on')).join('')); },
+  pressTrap: v => pm(dot(40, 12, 'on') + (v === 'outside' ? arr(40, 12, 40, 4, 'on') + dot(38, 18) : v === 'inside' ? arr(40, 12, 36, 22, 'on') + dot(40, 6) : dot(36, 14))),
+  gkRelease: v => `<svg viewBox="0 0 64 40" class="ti-svg" aria-hidden="true"><circle cx="32" cy="22" r="13" class="ti-g"/><path d="M32 22 L${[32, 42, 24][['normal', 'fast', 'slow'].indexOf(v)]} ${[12, 16, 16][['normal', 'fast', 'slow'].indexOf(v)]}" class="ti-n"/></svg>`,
+  shotFilter: v => pm(dot([30, 38, 26][v], 20, 'on') + arr([30, 38, 26][v] + 2, 20, 60, 20, v === 2 ? 'on' : ''))
 };
 const TI = [
   { ph: 'pos', k: 'mentality', n: 'Mentalite', o: [[0, 'Çok defansif'], [1, 'Defansif'], [2, 'Dengeli'], [3, 'Hücum'], [4, 'Çok hücum']], d: 'Takımın genel risk iştahı. Hücum mentalitesi oyuncuları ileri iter ama arkayı açar.' },
@@ -62,10 +73,19 @@ const TI = [
   { ph: 'pos', k: 'approach', n: 'Son bölge', o: [['mixed', 'Karışık'], ['workBox', 'İçeri işle'], ['shootSight', 'Uzaktan vur']], d: 'Ceza sahasına kadar paslaşmak ya da şut fırsatını beklemeden denemek.' },
   { ph: 'pos', k: 'crossFreq', n: 'Orta sıklığı', o: [[0, 'Az'], [1, 'Normal'], [2, 'Sık']], d: 'Kanatlardan ne sıklıkla orta açılacağı.' },
   { ph: 'pos', k: 'crossStyle', n: 'Orta tipi', o: [['mixed', 'Karışık'], ['early', 'Erken'], ['low', 'Yerden'], ['high', 'Havadan']], d: 'Hava hakimiyeti güçlü forvete havadan, hızlı forvete yerden ortalar yarar.' },
+  { ph: 'pos', k: 'buildUp', n: 'Oyun kurulumu', o: [['mixed', 'Karışık'], ['short', 'Arkadan kur'], ['long', 'Orta sahayı atla']], d: 'Arkadan kısa paslarla mı çıkılacak, yoksa top hızla öne mi gönderilecek. Arkadan kurmak pas becerisi yüksek stoperler ister.' },
+  { ph: 'pos', k: 'fbPlay', n: 'Beklerin hücumu', o: [['auto', 'Rolüne göre'], ['overlap', 'Bindirme'], ['underlap', 'İçeriden bindirme'], ['stay', 'Geride kal']], d: 'Bindiren bek kanadı genişletir ve orta açar; içeriden koşan bek orta sahaya sayı üstünlüğü verir; geride kalan bek kontraya karşı güvence olur.' },
+  { ph: 'pos', k: 'wingPlay', n: 'Kanat oyuncuları', o: [['auto', 'Rolüne göre'], ['hug', 'Çizgide kal'], ['cutIn', 'İçeri kat']], d: 'Çizgide kalan kanat sahayı açar ve orta yapar; içeri kat eden kanat şut ve kilit pas arar.' },
+  { ph: 'pos', k: 'midRuns', n: 'Orta saha koşuları', o: [['auto', 'Rolüne göre'], ['stay', 'Geride kal'], ['join', 'Ceza sahasına koş']], d: 'Merkez orta sahaların hücuma ne kadar katılacağı. Koşan orta sahalar gol tehdidi yaratır ama arkada boşluk bırakır.' },
+  { ph: 'pos', k: 'stPlay', n: 'Forvetin oyunu', o: [['auto', 'Rolüne göre'], ['drop', 'Topa gel'], ['behind', 'Arkaya koş']], d: 'Topa gelen forvet oyunu bağlar ve pas istasyonu olur; arkaya koşan forvet yüksek savunma hattını cezalandırır.' },
+  { ph: 'pos', k: 'dribble', n: 'Top sürme', o: [[0, 'Az'], [1, 'Normal'], [2, 'Fazla']], d: 'Oyuncuların topla adam eksiltmeye ne kadar istekli olacağı. Fazla top sürme yetenekli kadroda işe yarar, aksi halde top kaybı artar.' },
+  { ph: 'pos', k: 'creative', n: 'Yaratıcılık', o: [[0, 'Disiplinli'], [1, 'Normal'], [2, 'Serbest']], d: 'Disiplinli takım plana sadık kalır; serbest takımda yaratıcı oyuncular pozisyon değiştirir ve risk alır.' },
+  { ph: 'pos', k: 'shotFilter', n: 'Şut tercihi', o: [[0, 'Net fırsat bekle'], [1, 'Normal'], [2, 'Her fırsatta vur']], d: 'Düşük ihtimalli şutlardan kaçınmak topu kaybetmeyi azaltır; her fırsatta vurmak kaleciyi sınar ama verimsiz olabilir.' },
   { ph: 'pos', k: 'gkDist', n: 'Kaleci oyun kurulumu', o: [['mixed', 'Karışık'], ['short', 'Kısa'], ['long', 'Uzun']], d: 'Kalecinin topu kısa pasla mı uzun vuruşla mı oyuna sokacağı.' },
   { ph: 'tr', k: 'counterPress', n: 'Top kaybında bas', t: 1, d: 'Kaybedilen topu hemen geri kazanmaya çalış. Kondisyonu hızlı tüketir.' },
   { ph: 'tr', k: 'regroup', n: 'Top kaybında yerleş', t: 1, d: 'Önce savunma şeklini al, sonra baskı yap.', x: 'counterPress' },
   { ph: 'tr', k: 'counter', n: 'Top kazanınca kontra', t: 1, d: 'Top kazanıldığında hızla rakip kaleye yönel.' },
+  { ph: 'tr', k: 'gkRelease', n: 'Kalecinin oyuna sokması', o: [['normal', 'Normal'], ['fast', 'Hızlı'], ['slow', 'Yavaş']], d: 'Kaleci topu yakalayınca hemen oyuna sokarsa kontra fırsatı doğar; yavaş oynamak takımın yerleşmesine zaman verir.' },
   { ph: 'def', k: 'lineHeight', n: 'Savunma hattı', o: [[0, 'Derin'], [1, 'Normal'], [2, 'Yüksek']], d: 'Yüksek hat alanı daraltır, arkası boş kalır. Hızlı stoperler ister.' },
   { ph: 'def', k: 'engagement', n: 'Baskı çizgisi', o: [[0, 'Kendi yarı'], [1, 'Orta'], [2, 'Önde']], d: 'Rakibi sahanın neresinde karşılayacağın.' },
   { ph: 'def', k: 'pressing', n: 'Pres yoğunluğu', o: [[0, 'Az'], [1, 'Normal'], [2, 'Yoğun']], d: 'Yoğun pres top kazandırır ama kondisyonu hızla tüketir.' },
@@ -73,7 +93,9 @@ const TI = [
   { ph: 'def', k: 'timeWasting', n: 'Zaman geçirme', o: [[0, 'Yok'], [1, 'Bazen'], [2, 'Sık']], d: 'Öndeyken oyunu yavaşlatma.' },
   { ph: 'def', k: 'offsideTrap', n: 'Ofsayt taktiği', t: 1, d: 'Savunma hattı birlikte çıkarak rakibi ofsayta düşürür.' },
   { ph: 'def', k: 'tightMark', n: 'Sıkı markaj', t: 1, d: 'Adam adama yakın takip. Fizik gücü ve konsantrasyon ister.' },
-  { ph: 'def', k: 'preventCrosses', n: 'Ortaları engelle', t: 1, d: 'Bekler kanatta erken çıkar, orta açtırmaz.' }
+  { ph: 'def', k: 'preventCrosses', n: 'Ortaları engelle', t: 1, d: 'Bekler kanatta erken çıkar, orta açtırmaz.' },
+  { ph: 'def', k: 'defWidth', n: 'Savunma genişliği', o: [[0, 'Dar'], [1, 'Normal'], [2, 'Geniş']], d: 'Dar savunma merkezi kapatır, kanatları açık bırakır; geniş savunma kanatları kapatır ama aralar açılır.' },
+  { ph: 'def', k: 'pressTrap', n: 'Rakibi yönlendir', o: [['none', 'Yok'], ['outside', 'Kanada'], ['inside', 'İçeri']], d: 'Pres yapan oyuncu rakibi kanada ya da merkeze zorlar. Kanada yönlendirmek orta saha kalabalık değilse güvenlidir.' }
 ];
 const PHN = { pos: 'Topa sahipken', tr: 'Geçişler', def: 'Top rakipteyken' };
 const DEF = E.DEFAULT_TACTIC();
@@ -81,8 +103,8 @@ const ARROW_DEFS = '<svg width="0" height="0" style="position:absolute" aria-hid
 function valName(it, v) { if (it.t) return v ? 'Açık' : 'Kapalı'; const o = it.o.find(x => x[0] === v); return o ? o[1] : '–'; }
 // kart: tac nesnesi + eylem adı (sayfa ya da maç içi) verilir
 UI.tiCard = function (it, tac, act) {
-  const v = tac[it.k]; const changed = it.t ? !!v !== !!DEF[it.k] : v !== DEF[it.k];
-  return `<div class="ti${!it.t && it.o.length > 3 ? ' w2' : ''}${changed ? ' ch' : ''}${it.t && v ? ' onT' : ''}" title="${esc(it.d)}"><div class="ti-h"><span>${it.n}</span>${changed ? '<i class="ti-dot"></i>' : ''}</div>
+  const v = tac[it.k] ?? DEF[it.k]; const changed = it.t ? !!v !== !!DEF[it.k] : v !== DEF[it.k];
+  return `<div class="ti${!it.t && (it.o.length > 3 || it.o.some(o => o[1].length > 11)) ? ' w2' : ''}${changed ? ' ch' : ''}${it.t && v ? ' onT' : ''}" title="${esc(it.d)}"><div class="ti-h"><span>${it.n}</span>${changed ? '<i class="ti-dot"></i>' : ''}</div>
     <div class="ti-ic">${(ICON[it.k] || (() => ''))(it.t ? !!v : v)}</div><div class="ti-v">${valName(it, v)}</div>
     ${it.t ? `<button class="ti-tog ${v ? 'on' : ''}" data-act="${act}" data-k="${it.k}" data-t="1" aria-pressed="${!!v}">${v ? 'Açık' : 'Kapalı'}</button>`
       : `<div class="ti-o">${it.o.map(([ov, on]) => `<button class="${v === ov ? 'on' : ''}" data-act="${act}" data-k="${it.k}" data-v="${ov}" title="${on}">${on}</button>`).join('')}</div>`}</div>`;
@@ -144,6 +166,9 @@ UI.screen('tactics', function () {
   if (cur === 'xi') {
     const sel = UI.st.slot; const ph = UI.st.shapePh || 'base';
     const out = Game.squad(S.club).filter(p => !xi.includes(p) && !bench.includes(p)).sort((a, b) => b.ca - a.ca);
+    // her mevki için en uygun alternatifler (ilk 11 dışı, oynayabilir durumda)
+    const pool = Game.squad(S.club).filter(p => !xi.includes(p) && Game.avail(p));
+    const alts = slots.map((s2, i) => pool.map(p => [p, roleStars(p, roles[i].id, E.SLOT_POS[s2])]).sort((a, b) => b[1] - a[1] || b[0].ca - a[0].ca).slice(0, 3));
     const pitch = `<div class="tx-pitchw"><div class="seg tx-ph">${[['base', 'Diziliş'], ['pos', 'Topa sahipken'], ['def', 'Top rakipteyken']].map(([k, n]) => `<button class="${ph === k ? 'on' : ''}" data-act="shapePh" data-v="${k}">${n}</button>`).join('')}</div>
       <div class="tx-pitch ph-${ph}">${pitchSVG()}${slots.map((s, i) => { const p = xi[i]; const [x, y] = ph === 'base' ? slotXY(tac.formation, s) : shapeXY(tac.formation, s, tac, ph); const fit = p ? DB.posFit(p, E.SLOT_POS[s]) : 0;
         return `<button class="tx-slot ${sel === i ? 'sel' : ''} ${p ? '' : 'empty'}" style="left:${x}%;top:${y}%" data-act="slot" data-i="${i}" draggable="true" data-dnd="xi:${i}">
@@ -163,10 +188,11 @@ UI.screen('tactics', function () {
         <td class="c-mor">${p ? `<i class="mood" style="background:${moodCol(p.morale)}" title="${moodTxt(p.morale)}"></i>` : ''}</td>
         <td class="c-n">${p && fa ? `<span class="tx-r ${fa >= 7.2 ? 'g' : fa < 6.5 ? 'b' : ''}">${fa.toFixed(2)}</span>` : '<span class="mu">–</span>'}</td>
         <td class="c-n">${p ? p.st.apps || '–' : ''}</td><td class="c-n">${p ? p.st.goals || '–' : ''}</td><td class="c-n">${p ? p.st.ast || '–' : ''}</td>
-        <td class="c-ab">${p ? ovr(p) : ''}</td></tr>`; };
-    const table = `<div class="card flat tx-tw"><table class="tx-t"><thead><tr><th>Mevki</th><th>Rol</th><th>Rol uyumu</th><th>Oyuncu</th><th>Doğal</th><th>Kondisyon</th><th>Moral</th><th>Ort.</th><th>Maç</th><th>Gol</th><th>Ast</th><th>Yetenek</th></tr></thead>
-      <tbody>${xi.map((p, i) => row(p, i, 'xi')).join('')}<tr class="tx-sep"><td colspan="12">Yedekler <span class="mu">${bench.length}/9</span></td></tr>${bench.map((p, i) => row(p, i, 'bn')).join('')}${bench.length < 9 ? `<tr class="bn drop-end" data-dnd="bn:end"><td colspan="12" class="mu xs">Yedek eklemek için oyuncuyu buraya sürükle</td></tr>` : ''}
-      <tr class="tx-sep"><td colspan="12">Kadro dışı <span class="mu">${out.length}</span></td></tr>${out.map(p => row(p, 0, 'out')).join('')}</tbody></table></div>`;
+        <td class="c-alt">${isXI && alts[i] && alts[i][0] ? `<span class="tx-alts">${alts[i].slice(0, 2).map(([q, qs]) => `<button class="tx-alt ${qs > rs ? 'up' : ''}" data-act="altsw" data-i="${i}" data-id="${q.id}" title="${esc(q.name)} bu mevkiye geçsin (rol uyumu ${qs})">${face(q, 22)}<span><b class="ell">${esc(Game.shortN(q.name))}</b>${UI.starsH(qs)}</span></button>`).join('')}</span>` : ''}</td>
+        <td class="c-ab">${p ? ovr(p, true) : ''}</td></tr>`; };
+    const table = `<div class="card flat tx-tw"><table class="tx-t"><thead><tr><th>Mevki</th><th>Rol</th><th>Rol uyumu</th><th>Oyuncu</th><th>Doğal</th><th>Kondisyon</th><th>Moral</th><th>Ort.</th><th>Maç</th><th>Gol</th><th>Ast</th><th class="c-alt">Alternatifler</th><th>Yetenek / Potansiyel</th></tr></thead>
+      <tbody>${xi.map((p, i) => row(p, i, 'xi')).join('')}<tr class="tx-sep"><td colspan="13">Yedekler <span class="mu">${bench.length}/9</span></td></tr>${bench.map((p, i) => row(p, i, 'bn')).join('')}${bench.length < 9 ? `<tr class="bn drop-end" data-dnd="bn:end"><td colspan="13" class="mu xs">Yedek eklemek için oyuncuyu buraya sürükle</td></tr>` : ''}
+      <tr class="tx-sep"><td colspan="13">Kadro dışı <span class="mu">${out.length}</span></td></tr>${out.map(p => row(p, 0, 'out')).join('')}</tbody></table></div>`;
     h += `<div class="tx-xi">${pitch}${table}</div>`;
   } else if (cur === 'team') {
     const ph = UI.st.shapePh2 || 'pos';
@@ -238,6 +264,7 @@ function spTab(tac, fam, xi) {
 UI.act('sptk', d => UI.setTac(t => { t.sp[d.k] = d.v ? +d.v : null; }));
 
 // ---------- sürükle-bırak ----------
+UI.act('altsw', d => place('p:' + d.id, 'xi:' + d.i));
 function place(src, dst) {
   const S = Game.S; const lu = Game.myXI().map(p => p && p.id); let bn = Game.myBench().map(p => p.id);
   const pidOf = k => k.startsWith('xi:') ? lu[+k.slice(3)] : +k.slice(2);

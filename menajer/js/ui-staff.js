@@ -7,9 +7,11 @@ const R = () => Game.STAFF_ROLES;
 const SINGLE = ['asst', 'fit', 'sp', 'att', 'def', 'gk', 'yth', 'phy', 'ana'];
 
 let SGN = 0;
-function starsH(v) {
-  let h = '<span class="stars">'; const u = (++SGN).toString(36);
-  for (let i = 1; i <= 5; i++) { const f = v >= i ? 1 : v >= i - 0.5 ? 0.5 : 0; h += `<svg viewBox="0 0 24 24"><defs><linearGradient id="sg${u}_${i}"><stop offset="${f * 100}%" stop-color="currentColor"/><stop offset="${f * 100}%" stop-color="var(--s3)"/></linearGradient></defs><path fill="url(#sg${u}_${i})" d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>`; }
+// v: mevcut yetenek; pot verilirse aradaki kısım soluk altınla potansiyel olarak gösterilir
+function starsH(v, pot) {
+  let h = `<span class="stars"${pot != null ? ` title="Yetenek ${v} · Potansiyel ${pot}"` : ''}>`; const u = (++SGN).toString(36);
+  const fr = (x, i) => x >= i ? 1 : x >= i - 0.5 ? 0.5 : 0;
+  for (let i = 1; i <= 5; i++) { const f = fr(v, i), g = pot != null ? Math.max(f, fr(pot, i)) : f; h += `<svg viewBox="0 0 24 24"><defs><linearGradient id="sg${u}_${i}"><stop offset="${f * 100}%" stop-color="currentColor"/><stop offset="${f * 100}%" stop-color="rgba(244,197,66,.34)"/><stop offset="${g * 100}%" stop-color="rgba(244,197,66,.34)"/><stop offset="${g * 100}%" stop-color="var(--s3)"/></linearGradient></defs><path fill="url(#sg${u}_${i})" d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>`; }
   return h + '</span>';
 }
 UI.starsH = starsH;

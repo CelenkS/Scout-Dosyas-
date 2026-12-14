@@ -82,7 +82,7 @@ const toStars = r => clamp(Math.round((3 + (r - leagueRef()) / 7) * 2) / 2, 0.5,
 UI.leagueRef = leagueRef;
 UI.toStars = toStars;
 const rtColor = v => v >= 80 ? 'background:var(--gold);color:var(--goldInk)' : v >= 70 ? 'background:rgba(244,197,66,.16);color:var(--gold)' : v >= 60 ? 'background:rgba(60,196,124,.14);color:#7FE3AE' : v >= 48 ? 'background:var(--s3)' : 'background:var(--s2);color:var(--mu)';
-const ovr = p => `<span class="abst" title="Yetenek">${UI.starsH(toStars(rt(p)))}</span>`;
+const ovr = (p, pot) => { const mine = pot || (Game.S && p.club && p.club === Game.S.club); return `<span class="abst" title="${mine ? 'Yetenek ve potansiyel (soluk)' : 'Yetenek'}">${UI.starsH(toStars(rt(p)), mine ? toStars(ptl(p)) : null)}</span>`; };
 const vcls = v => v <= 5 ? 'v1' : v <= 10 ? 'v2' : v <= 15 ? 'v3' : 'v4';
 const moodCol = m => m >= 75 ? 'var(--win)' : m >= 55 ? '#A6D66B' : m >= 38 ? 'var(--warn)' : 'var(--loss)';
 const moodTxt = m => m >= 80 ? 'Çok mutlu' : m >= 62 ? 'Mutlu' : m >= 45 ? 'Normal' : m >= 30 ? 'Mutsuz' : 'Çok mutsuz';

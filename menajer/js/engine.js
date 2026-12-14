@@ -701,7 +701,7 @@ MP.decide = function (p) {
   const goalD = hyp(L - ax, ay - CY);
   if (thr) { /* taç: yalnızca pas */ } else if (goalD < 34 && !isGK) {
     const xg = xgOf(ax, ay) * (press < 1.6 ? 0.6 : press < 3 ? 0.85 : 1);
-    const shI = Math.pow(pr.shoot, 1.5); let w = Math.pow(xg, 1.25) * 0.22 * shI;
+    const shI = Math.pow(pr.shoot, 1.5); let w = Math.pow(xg, 1.25) * 0.19 * shI;
     if (pr.cutIn > 0.5 && goalD < 27 && Math.abs(ay - CY) < 14) w *= 1.7; // içeri kat eden: ters ayakla şut arar
     if (goalD > 18) { const lonF = Math.pow(this.eff(p, 'lon') / 12, 1.5); w *= lonF * (tac.approach === 'shootSight' ? 2.2 : tac.approach === 'workBox' ? 0.3 : 1);
       if (goalD < (pr.shoot > 1.2 ? 33 : 31) && press > (pr.shoot > 1.2 ? 1.4 : 2) && Math.abs(ay - CY) < 16) w += (press > 4 ? 0.011 : 0.007) * lonF * shI * (tac.approach === 'shootSight' ? 2.6 : tac.approach === 'workBox' ? 0.12 : 0.55) * [0.6, 1, 1.5][tac.shotFilter ?? 1]; }
@@ -950,7 +950,7 @@ MP.doShot = function (p, ax, ay, header, ctx) {
   const gk = this.gk(1 - side);
   const gkS = gk ? (this.eff(gk, 'ref') * 0.45 + this.eff(gk, 'oo') * (longR ? 0.1 : 0.3) + this.eff(gk, 'han') * 0.15 + this.eff(gk, 'pos') * (longR ? 0.3 : 0.1)) : 5;
   const sk = longR && !header ? 0.34 + Math.pow(skill / 20, 1.5) * 1.35 : 0.42 + Math.pow(skill / 20, 1.3) * 1.04;
-  const goalP = clamp(xg * 0.46 * sk * (1.3 - gkS / 20 * 0.62), 0.004, 0.9);
+  const goalP = clamp(xg * (0.8 + xg * 0.9) * 0.355 * sk * (1.3 - gkS / 20 * 0.62), 0.004, 0.9); // net fırsatlar daha sık gole döner, zayıf şutlar daha az
   // blok
   let blockP = 0; for (const o of this.active(1 - side)) { if (o === gk) continue; const [ox, oy] = this.tp(side, o.x, o.y); if (ox > ax && ox < L) { const [dl] = segDist(ox, oy, ax, ay, L, CY); if (dl < 1.3) blockP += 0.15; } }
   blockP = clamp(blockP, 0, 0.45) * (header ? 0.3 : 1);
@@ -971,8 +971,11 @@ MP.doShot = function (p, ax, ay, header, ctx) {
       return this.loose(this.ball.x + this.dir(side) * 3, this.ball.y, 4);
     });
   }
-  const onP = clamp(0.17 + skill / 20 * 0.26 - (longR ? 0.12 : 0) + (header ? 0.07 + this.eff(p, 'hea') / 20 * 0.08 : 0), 0.15, 0.78);
+  // isabet mesafeye bağlı: kale önünden vuruş çoğunlukla çerçeveyi bulur, uzaktan şut daha sık dışarı gider
+  const shD = hyp(L - ax, ay - CY);
+  const onP = clamp(0.74 - shD * 0.022 + (skill / 20 - 0.6) * 0.38 + (header ? -0.06 + (this.eff(p, 'hea') / 20 - 0.6) * 0.15 : 0) - (press < 1.6 ? 0.08 : 0), 0.14, 0.84);
   const roll = this.rng();
+  { const D = this.dbg; const xs = xg * XGC; if (xs > 0.3) D.bc = (D.bc || 0) + 1; if (shD < 11) D.cl = (D.cl || 0) + 1; if (roll < goalP) { if (xs > 0.3) D.bcG = (D.bcG || 0) + 1; if (shD < 11) D.clG = (D.clG || 0) + 1; } else if (roll < goalP + onP * (1 - goalP)) { if (shD < 11) D.clS = (D.clS || 0) + 1; } }
   const gkLine = (yy) => this.fp(side, L - 0.8, clamp(yy, CY - 3.4, CY + 3.4));
   if (roll < goalP) { const gy = CY + (this.rng() < 0.5 ? -1 : 1) * (1.4 + this.rng() * 2.0); const [x1, y1] = G(gy, 1.4); const miss = gy + (gy > CY ? -2.4 : 2.4);
     return fly(x1, y1, header ? 1.0 : longR ? 1.6 : 0.8, () => this.goal(p, xg, header, longR, ctx), 0, gkLine(miss)); }
@@ -993,13 +996,13 @@ MP.doShot = function (p, ax, ay, header, ctx) {
       if (gk) { return this.giveBall(gk, 2.2); }
     }, 0, [gx2, gy2]);
   }
-  const wide = this.rng() < 0.45; const gy = CY + (this.rng() < 0.5 ? -1 : 1) * (wide ? 4.4 + this.rng() * 3.5 : this.rng() * 3); const [x1, y1] = G(gy, 2.5);
-  return fly(x1, y1, wide ? 0.6 : 0.4, () => {
+  const wide = this.rng() < 0.5; const gy = CY + (this.rng() < 0.5 ? -1 : 1) * (wide ? 5.3 + this.rng() * 4 : this.rng() * 3); const [x1, y1] = G(gy, wide ? 4 : 5.5); // aut: direğin belirgin dışından ya da üst direğin açıkça üstünden
+  return fly(x1, y1, wide ? 0.6 : 1.1, () => {
     this.fx('miss', p);
     this.say(sfx.gen(p.sn) + ' ' + desc + 'u ' + (wide ? 'direğin yanından' : 'üstten') + ' auta gitti.' + (xg > 0.3 ? ' İnanılmaz kaçtı!' : ''), xg > 0.3 ? 'big' : 'att', side);
     this.emit({ type:'miss', side, pid: p.id, xg });
     this.setRestart({ type:'gk', side: 1 - side }, 2.2);
-  }, wide ? 0 : 3.2, gkLine(gy));
+  }, wide ? 0.3 : 4.3 + this.rng() * 2, gkLine(gy));
 };
 // şut sonrası top kaleci ya da savunmadan sekip auta çıkar: korner
 MP.ballOutTo = function (side, ay, fromGk) {

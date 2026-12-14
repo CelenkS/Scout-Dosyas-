@@ -150,31 +150,41 @@ function draw(cv, st, mood, now) {
 }
 
 // ---------------- ses (WebAudio sentezi; dosya gerekmez) ----------------
-const Snd = { on: (() => { try { return localStorage.getItem('menajer_snd') !== '0'; } catch (e) { return true; } })(), ac: null, amb: null, lvl: 0.5 };
+const Snd = { on: (() => { try { return localStorage.getItem('menajer_snd') !== '0'; } catch (e) { return true; } })(), ac: null, amb: null, lvl: 0.5, MV: 0.6 };
 function noiseBuf(ac, sec) { const b = ac.createBuffer(1, ac.sampleRate * sec, ac.sampleRate); const d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; l = (l + 0.02 * w) / 1.02; d[i] = l * 3.5 + w * 0.12; } return b; }
+// yumuşak kalabalık uğultusu: pembe gürültü + düzensiz, yavaş genlik değişimi; uçları çapraz geçişli (döngü duyulmasın), stereo
+function murmurBuf(ac, sec) { const n = Math.floor(ac.sampleRate * sec), b = ac.createBuffer(2, n, ac.sampleRate), X = Math.floor(ac.sampleRate * 1.5);
+  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let b0 = 0, b1 = 0, b2 = 0, e = 0.7, et = 0.7;
+    for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; b0 = 0.997 * b0 + w * 0.029; b1 = 0.985 * b1 + w * 0.032; b2 = 0.95 * b2 + w * 0.048;
+      if (i % 2400 === 0) et = 0.55 + Math.random() * 0.45; e += (et - e) * 0.00012; d[i] = (b0 + b1 + b2) * e * 0.9; }
+    for (let i = 0; i < X; i++) { const f = i / X; d[i] = d[i] * f + d[n - X + i] * (1 - f); } }
+  return { buf: b, off: X / ac.sampleRate }; }
 Snd.init = function () {
   if (Snd.ac || !Snd.on) return; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   try { Snd.ac = new AC(); } catch (e) { return; } const ac = Snd.ac;
-  Snd.master = ac.createGain(); Snd.master.gain.value = 0.9; Snd.master.connect(ac.destination);
+  // ani tepe sesleri kulak tırmalamasın diye yumuşak bir limitleyici
+  const cmp = ac.createDynamicsCompressor(); cmp.threshold.value = -20; cmp.knee.value = 18; cmp.ratio.value = 4; cmp.attack.value = 0.02; cmp.release.value = 0.4; cmp.connect(ac.destination);
+  Snd.master = ac.createGain(); Snd.master.gain.value = Snd.MV; Snd.master.connect(cmp);
   Snd.nb = noiseBuf(ac, 4);
-  // ortam uğultusu
-  const src = ac.createBufferSource(); src.buffer = Snd.nb; src.loop = true;
-  const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = 0.5;
-  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+  const mb = murmurBuf(ac, 11);
+  const loopSrc = (off) => { const s = ac.createBufferSource(); s.buffer = mb.buf; s.loop = true; s.loopStart = mb.off; s.loopEnd = mb.buf.duration; s.start(0, mb.off + off); return s; };
+  // ortam uğultusu: kalabalığın konuşma bandı, tiz kısmı kırpılmış
+  const src = loopSrc(0);
+  const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 170; hp.Q.value = 0.5;
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 800; lp.Q.value = 0.4;
   const gn = ac.createGain(); gn.gain.value = 0;
-  src.connect(bp); bp.connect(lp); lp.connect(gn); gn.connect(Snd.master); src.start();
-  Snd.amb = gn; Snd.ambF = bp;
-  // alçak gürleme katmanı + yavaş dalgalanma (kalabalığın nefes alıp vermesi)
-  const s2 = ac.createBufferSource(); s2.buffer = Snd.nb; s2.loop = true; const lp2 = ac.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 220; const g2 = ac.createGain(); g2.gain.value = 0;
-  const lfo = ac.createOscillator(); lfo.frequency.value = 0.13; const lg = ac.createGain(); lg.gain.value = 0.25; lfo.connect(lg); lg.connect(gn.gain); lfo.start();
-  s2.connect(lp2); lp2.connect(g2); g2.connect(Snd.master); s2.start(0, 1.7); Snd.rum = g2;
-  // gerilim katmanı: atak kaleye yaklaştıkça yükselen "uğultu"
-  const s3 = ac.createBufferSource(); s3.buffer = Snd.nb; s3.loop = true; const bp3 = ac.createBiquadFilter(); bp3.type = 'bandpass'; bp3.frequency.value = 600; bp3.Q.value = 1.1; const g3 = ac.createGain(); g3.gain.value = 0;
-  s3.connect(bp3); bp3.connect(g3); g3.connect(Snd.master); s3.start(0, 2.9); Snd.ten = g3; Snd.tenF = bp3;
+  src.connect(hp); hp.connect(lp); lp.connect(gn); gn.connect(Snd.master);
+  Snd.amb = gn; Snd.ambF = lp;
+  // hafif alt gövde (stadyum hacmi) – düşük seviyede
+  const s2 = loopSrc(4.3); const lp2 = ac.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 180; const hp2 = ac.createBiquadFilter(); hp2.type = 'highpass'; hp2.frequency.value = 55; const g2 = ac.createGain(); g2.gain.value = 0;
+  s2.connect(hp2); hp2.connect(lp2); lp2.connect(g2); g2.connect(Snd.master); Snd.rum = g2;
+  // gerilim katmanı: atak kaleye yaklaştıkça hafifçe yükselen uğultu
+  const s3 = loopSrc(7.1); const bp3 = ac.createBiquadFilter(); bp3.type = 'lowpass'; bp3.frequency.value = 600; bp3.Q.value = 0.5; const h3 = ac.createBiquadFilter(); h3.type = 'highpass'; h3.frequency.value = 260; const g3 = ac.createGain(); g3.gain.value = 0;
+  s3.connect(h3); h3.connect(bp3); bp3.connect(g3); g3.connect(Snd.master); Snd.ten = g3; Snd.tenF = bp3;
 };
-Snd.setTension = function (v) { if (!Snd.ten) return; const t = Snd.ac.currentTime; Snd.ten.gain.setTargetAtTime(Snd.on ? v * 0.42 : 0, t, 0.45); Snd.tenF.frequency.setTargetAtTime(480 + v * 520, t, 0.5); };
+Snd.setTension = function (v) { if (!Snd.ten) return; const t = Snd.ac.currentTime; Snd.ten.gain.setTargetAtTime(Snd.on ? v * 0.16 : 0, t, 1.0); Snd.tenF.frequency.setTargetAtTime(560 + v * 300, t, 1.2); };
 // rakip golünde ev sahibi tribünü susar
-Snd.duck = function (sec) { if (!Snd.amb) return; const t = Snd.ac.currentTime; Snd.master.gain.cancelScheduledValues(t); Snd.master.gain.setValueAtTime(0.9, t); Snd.master.gain.linearRampToValueAtTime(0.35, t + 0.6); Snd.master.gain.setValueAtTime(0.35, t + sec); Snd.master.gain.linearRampToValueAtTime(0.9, t + sec + 2.5); };
+Snd.duck = function (sec) { if (!Snd.amb) return; const t = Snd.ac.currentTime; Snd.master.gain.cancelScheduledValues(t); Snd.master.gain.setValueAtTime(Snd.MV, t); Snd.master.gain.linearRampToValueAtTime(Snd.MV * 0.4, t + 0.6); Snd.master.gain.setValueAtTime(Snd.MV * 0.4, t + sec); Snd.master.gain.linearRampToValueAtTime(Snd.MV, t + sec + 2.5); };
 // top vuruşu: kısa alçak "güm" + deri tıkırtısı
 Snd.kick = function (pw) { const ac = Snd.ac; if (!ac || !Snd.on) return; const t = ac.currentTime; const o = ac.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(120 + pw * 40, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
   const g = ac.createGain(); env(g, t, 0.003, 0.32 + pw * 0.25, 0.01, 0.13); o.connect(g); g.connect(Snd.master); o.start(t); o.stop(t + 0.2); noiseHit(2500, 1800, 1.2, 0.12 + pw * 0.08, 0.002, 0.005, 0.05, 'highpass'); };
@@ -183,14 +193,14 @@ Snd.net = function () { noiseHit(3200, 2200, 0.7, 0.22, 0.01, 0.12, 0.35, 'highp
 // şut anı: tribünün nefesini tutup yükselen sesi; sonuç gelince kesilir
 Snd.rise = function (lv) { const ac = Snd.ac; if (!ac || !Snd.on) return; Snd.riseStop(); const t = ac.currentTime; const s = ac.createBufferSource(); s.buffer = Snd.nb; s.loop = true;
   const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.9; f.frequency.setValueAtTime(380, t); f.frequency.linearRampToValueAtTime(820, t + 1.1);
-  const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.18 + lv * 0.5, t + 0.9); s.connect(f); f.connect(g); g.connect(Snd.master); s.start(t, Math.random() * 3); s.stop(t + 3); Snd._rise = [s, g]; };
+  const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.1 + lv * 0.28, t + 1.1); s.connect(f); f.connect(g); g.connect(Snd.master); s.start(t, Math.random() * 3); s.stop(t + 3); Snd._rise = [s, g]; };
 Snd.riseStop = function () { const r = Snd._rise; if (!r) return; Snd._rise = null; const t = Snd.ac.currentTime; try { r[1].gain.cancelScheduledValues(t); r[1].gain.setTargetAtTime(0.0001, t, 0.12); r[0].stop(t + 0.6); } catch (e) {} };
 // uzaktan gelen deplasman sevinci (sağ tarafta)
 Snd.awayRoar = function () { const ac = Snd.ac; if (!ac || !Snd.on) return; const t = ac.currentTime; const s = ac.createBufferSource(); s.buffer = Snd.nb; s.loop = true;
   const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.6; f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(900, t + 0.6); const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400;
   const g = ac.createGain(); env(g, t, 0.2, 0.32, 1.6, 2.4); let o = g; if (ac.createStereoPanner) { const pn = ac.createStereoPanner(); pn.pan.value = 0.7; g.connect(pn); o = pn; } s.connect(f); f.connect(lp); lp.connect(g); o.connect(Snd.master); s.start(t, Math.random() * 3); s.stop(t + 4.5); };
 Snd.resume = function () { if (Snd.ac && Snd.ac.state === 'suspended') Snd.ac.resume(); };
-Snd.setAmb = function (v) { if (!Snd.amb) return; const ac = Snd.ac; Snd.amb.gain.setTargetAtTime(Snd.on ? v : 0, ac.currentTime, 0.6); if (Snd.rum) Snd.rum.gain.setTargetAtTime(Snd.on ? v * 0.9 : 0, ac.currentTime, 0.8); Snd.ambF.frequency.setTargetAtTime(420 + v * 900, ac.currentTime, 0.8); };
+Snd.setAmb = function (v) { if (!Snd.amb) return; const ac = Snd.ac; Snd.amb.gain.setTargetAtTime(Snd.on ? v * 0.75 : 0, ac.currentTime, 1.4); if (Snd.rum) Snd.rum.gain.setTargetAtTime(Snd.on ? v * 0.3 : 0, ac.currentTime, 1.8); Snd.ambF.frequency.setTargetAtTime(700 + v * 500, ac.currentTime, 1.8); };
 function env(g, t, a, peak, hold, rel) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.setValueAtTime(peak, t + a + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + rel); }
 function noiseHit(f0, f1, q, peak, a, hold, rel, type) {
   const ac = Snd.ac; if (!ac || !Snd.on) return; const t = ac.currentTime;
@@ -198,14 +208,14 @@ function noiseHit(f0, f1, q, peak, a, hold, rel, type) {
   f.frequency.setValueAtTime(f0, t); f.frequency.linearRampToValueAtTime(f1, t + a + hold * 0.7); const g = ac.createGain(); env(g, t, a, peak, hold, rel);
   s.connect(f); f.connect(g); g.connect(Snd.master); s.start(t, Math.random() * 3); s.stop(t + a + hold + rel + 0.1);
 }
-Snd.roar = (big) => { Snd.riseStop(); noiseHit(420, 1000, 0.35, big ? 1.15 : 0.85, 0.12, big ? 3.2 : 2.2, 3.6); noiseHit(1500, 2800, 0.6, big ? 0.4 : 0.26, 0.15, 2.2, 2.8); noiseHit(160, 240, 0.7, big ? 0.5 : 0.35, 0.1, 2.4, 3, 'lowpass'); setTimeout(() => Snd.clap(4, 0.45), 1800); };
+Snd.roar = (big) => { Snd.riseStop(); noiseHit(420, 900, 0.35, big ? 0.85 : 0.65, 0.25, big ? 3.0 : 2.0, 3.6); noiseHit(1200, 1900, 0.6, big ? 0.18 : 0.12, 0.25, 2.0, 2.8); noiseHit(160, 240, 0.7, big ? 0.3 : 0.2, 0.2, 2.4, 3, 'lowpass'); setTimeout(() => Snd.clap(4, 0.45), 1800); };
 // "oooh": önce yükselen, sonra hayal kırıklığıyla düşen ses, ardından teselli alkışı
 Snd.ooh = (lv) => { Snd.riseStop(); lv = lv == null ? 0.5 : lv; noiseHit(520, 880, 0.9, 0.35 + lv * 0.35, 0.18, 0.35, 0.2); setTimeout(() => noiseHit(820, 300, 0.9, 0.3 + lv * 0.3, 0.05, 0.5, 1.3), 520); if (lv > 0.3) setTimeout(() => Snd.clap(1.8, 0.22), 1500); };
 Snd.groan = () => { Snd.riseStop(); noiseHit(600, 240, 0.9, 0.35, 0.15, 0.5, 1.2); };
 Snd.relief = () => { Snd.riseStop(); noiseHit(500, 330, 0.8, 0.22, 0.1, 0.3, 0.9); setTimeout(() => Snd.clap(1.4, 0.2), 500); };
 Snd.clap = (dur, peak) => { const ac = Snd.ac; if (!ac || !Snd.on) return; const t = ac.currentTime; const s = ac.createBufferSource(); s.buffer = Snd.nb; s.loop = true;
-  const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1700; const g = ac.createGain(); g.gain.value = 0; const am = ac.createGain(); am.gain.value = 0;
-  const lfo = ac.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 11; const lg = ac.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain); am.gain.value = 0.5;
+  const hp = ac.createBiquadFilter(); hp.type = 'bandpass'; hp.Q.value = 0.6; hp.frequency.value = 1500; const g = ac.createGain(); g.gain.value = 0; const am = ac.createGain(); am.gain.value = 0;
+  const lfo = ac.createOscillator(); lfo.type = 'triangle'; lfo.frequency.value = 9; const lg = ac.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain); am.gain.value = 0.5;
   s.connect(hp); hp.connect(am); am.connect(g); g.connect(Snd.master); env(g, t, 0.15, peak || 0.35, dur * 0.5, dur * 0.5); s.start(t, Math.random() * 3); lfo.start(t); s.stop(t + dur + 0.3); lfo.stop(t + dur + 0.3); };
 Snd.boo = () => { const ac = Snd.ac; if (!ac || !Snd.on) return; const t = ac.currentTime; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520; lp.Q.value = 1.2; const g = ac.createGain(); env(g, t, 0.5, 0.22, 2.2, 1.6); lp.connect(g); g.connect(Snd.master);
   for (let i = 0; i < 7; i++) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(105 + Math.random() * 45, t); o.frequency.linearRampToValueAtTime(95 + Math.random() * 30, t + 4); const og = ac.createGain(); og.gain.value = 0.12; o.connect(og); og.connect(lp); o.start(t + Math.random() * 0.4); o.stop(t + 4.6); }

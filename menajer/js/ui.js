@@ -135,6 +135,7 @@ UI.setClubColor = setClubColor;
 UI.go = function (view, args, push) {
   if (push !== false && UI.view && !(UI.view === view && JSON.stringify(UI.args) === JSON.stringify(args || {}))) UI.stack.push([UI.view, UI.args]);
   if (UI.stack.length > 40) UI.stack.shift();
+  if (!UI.match && window.Crowd && Crowd.Snd && Crowd.Snd.ac) { try { Crowd.Snd.stop(); } catch (e) {} } // maç dışında stat sesi kalmasın
   UI.view = view; UI.args = args || {}; UI.render(); window.scrollTo(0, 0);
 };
 UI.back = function () { const p = UI.stack.pop(); if (p) { UI.view = p[0]; UI.args = p[1]; UI.render(); } else UI.go('home', {}, false); };

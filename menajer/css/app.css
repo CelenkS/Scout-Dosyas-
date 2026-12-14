@@ -1952,7 +1952,11 @@ select.cs-native{display:none!important}
 .wp-go svg{width:18px;height:18px;flex:none}
 .rep-w{position:absolute;inset:0;pointer-events:none;z-index:7}.rep-w .rep-b{pointer-events:auto}
 /* özet modu: pozisyon yokken saha gizlenir */
-.ptch.skip canvas,.ptch.skip #mflash,.ptch.skip #mset{visibility:hidden}
+.ptch.skip #mflash,.ptch.skip #mset{visibility:hidden}
+.ptch canvas{transition:opacity .35s ease}
+.ptch.skip canvas{opacity:0}
+.mskip{animation:mskIn .35s ease}
+@keyframes mskIn{from{opacity:0}to{opacity:1}}
 .mskip{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(ellipse at center,#173B2A 0%,#0E2219 70%);color:#fff;text-align:center;padding:20px;z-index:4}
 .msk-c{font:700 44px var(--fh);font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .msk-s{font-size:16px;color:var(--tx2)}.msk-s b{font:700 20px var(--fh);color:#fff;margin:0 6px}

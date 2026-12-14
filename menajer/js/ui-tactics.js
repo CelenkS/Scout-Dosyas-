@@ -333,7 +333,7 @@ function analyst(m, side, x) {
 }
 UI.matchTac = function (x, m, side, done) {
   const t = m.teams[side], op = m.teams[1 - side]; UI.st.mtab = UI.st.mtab || 'ins';
-  const set = obj => { m.setTactic(side, obj); draw(); };
+  const set = obj => { m.setTactic(side, obj); const bd = document.querySelector('#sheet .mt-body'), y = bd ? bd.scrollTop : 0; draw(); const nb = document.querySelector('#sheet .mt-body'); if (nb) nb.scrollTop = y; };
   const draw = () => {
     const tac = t.tactic; const a = t.st, b = op.st; const tp = a.poss + b.poss || 1; const tab = UI.st.mtab;
     const head = `<div class="mt-hd"><div><h2>Maç içi taktik</h2><div class="mu sm">${m.minute()}. dakika · Değişiklikler anında sahaya yansır</div></div>

@@ -286,8 +286,8 @@ function loop() {
   const ST = 0.1; while (x.acc >= ST && steps < 900 && x.phase === 'live' && !(x.hold > 0)) { snap(); x.m.step(ST); recFrame(x); x.acc -= ST; steps++;
     if (hlm !== 'full') {
       // an: önemli bir olay (tehlikeli şut, penaltı, kırmızı kart, gol) olunca gelişimi geriden gösterilir, sonucu canlı izlenir
-      if (x.inMom) { if (hotNow(x.m)) x.hlT = Math.max(x.hlT || 0, x.m.t + 1.5); else if (x.m.t > (x.hlT || 0)) { x.inMom = false; x.hlEv = null; skipUI(true); x.acc = 0; break; } }
-      else if (x.hlEv) { const ev = x.hlEv; x.hlEv = null; x.inMom = true; x.hlT = x.m.t + (ev.type === 'shot' ? 2.5 : 3.5); x.acc = 0; skipUI(false); if (ev.type !== 'goal') lead = (x.rec || []).slice(-(key ? 55 : 45)); break; } }
+      if (x.inMom) { if (hotNow(x.m)) x.hlT = Math.max(x.hlT || 0, x.m.t + 1.5); else if (x.m.t > (x.hlT || 0)) { x.inMom = false; x.hlEv = null; x.hlEndT = x.m.t; skipUI(true); x.acc = 0; break; } }
+      else if (x.hlEv) { const ev = x.hlEv; x.hlEv = null; x.inMom = true; x.hlT = x.m.t + (ev.type === 'shot' ? 2.5 : 3.5); x.acc = 0; skipUI(false); if (ev.type !== 'goal') lead = (x.rec || []).filter(f => f.t > (x.hlEndT || -1) + 0.3).slice(-(key ? 55 : 45)); break; } }
     if (x.m.state !== 'play') break; }
   if (lead && lead.length > 6) { x.cam = null; return startReplay(lead, { quiet: true, rate: SPEEDS[x.speed][0] * 10 * 0.7 }); }
   if (hlm !== 'full' && !x.inMom) skipTxt(); else paint(clamp(x.acc / ST, 0, 1));
@@ -326,7 +326,7 @@ function onEvent(ev) {
     else if (mn >= 70 && !x.cBoo && hg < ag && mood < 0.15) { x.cBoo = 1; m.say(Game.crowdLine('boo70', x), 'crowd'); crowdMood('boo'); if (!x.fast && x.speed < 3) Crowd.Snd.boo(); }
     else if (mn >= 60 && !x.cPr && hg <= ag && mood > -0.5) { x.cPr = 1; m.say(Game.crowdLine('pressure', x), 'crowd'); } }
   crowdEv(ev);
-  if (ev.type === 'goal') { const mine = ev.side === x.side; flash(mine ? 'GOL!' : 'Gol', `${esc(ev.sn || ev.name)}${ev.astName ? ` <span class="mu" style="font-size:15px">· asist ${esc(Game.shortN(ev.astName))}</span>` : ''}`, mine); if (x.speed < 3) { x.hold = 1.8; if (!x.fast && x.rec && x.rec.length > 20) x.wantRep = true; } }
+  if (ev.type === 'goal') { const mine = ev.side === x.side; flash(mine ? 'GOL!' : 'Gol', `${esc(ev.sn || ev.name)}${ev.astName ? ` <span class="mu" style="font-size:15px">· asist ${esc(Game.shortN(ev.astName))}</span>` : ''}`, mine); if (x.speed < 3) { x.hold = 1.8; const shown = x.hl && x.hl !== 'full' && x.inMom; if (!x.fast && !shown && x.rec && x.rec.length > 20) x.wantRep = true; } }
   if (ev.type === 'injury' && ev.side === x.side && x.phase === 'live' && !x.fast) { x.playing = false; drawCtl(); UI.toast(`${esc(ev.name)} sakatlandı! Değişiklik yapmalısın.`, 4500); setTimeout(() => subsSheet(ev.pid), 300); }
   if ((ev.type === 'sendoff' || (ev.type === 'card' && (ev.card === 'red' || ev.card === 'red2'))) && x.speed < 3) { flash('Kırmızı kart', esc(ev.name || ''), false, true); x.hold = 1.4; }
   if (ev.type === 'pen' && x.speed < 3) { flash('Penaltı!', '', ev.side === x.side); x.hold = 1.2; }
@@ -661,11 +661,17 @@ function paint3d(alpha) {
   const pr = x.prev || {}; const lerp = (a, b) => a + (b - a) * alpha;
   const b = m.ball, qb = pr.ball || [b.x, b.y, b.z || 0]; const bx = lerp(qb[0], b.x), by = lerp(qb[1], b.y), bz = lerp(qb[2], b.z || 0);
   // iğne-deliği kamera: ana tribün çatısında, aşağı eğik; odak sahayı tuvale sığdıracak şekilde hesaplanır
-  const Hc = 30, Yc = 68 + 45, th = 0.42, cs = Math.cos(th), sn = Math.sin(th);
+  // şut anında kamera kaleye yaklaşır ve alçalır: kale ağzı ve topun gidişi net görünsün
+  const now3 = performance.now(), fl = b.flight; const shotNow = !!(fl && fl.shot) || (m.restart && m.restart.type === 'pen');
+  if (shotNow) { x.zSide = fl && fl.shot ? fl.side : m.restart.side; x.zEnd = now3; }
+  const zOn = shotNow || now3 - (x.zEnd || 0) < 1600; x.zk = (x.zk || 0) + ((zOn ? 1 : 0) - (x.zk || 0)) * (zOn ? 0.1 : 0.06); const zk = x.zk < 0.01 ? 0 : x.zk;
+  const Hc = 30 - 12 * zk, Yc = 68 + 45 - 26 * zk, th = 0.42 + 0.04 * zk, cs = Math.cos(th), sn = Math.sin(th);
   const raw = (Y, Z) => { const du = Yc - Y, dz = (Z || 0) - Hc; const d = du * cs - dz * sn; return [(du * sn + dz * cs) / d, d]; };
-  const top = H * 0.24, bot = H * 0.93; const vf = raw(0)[0], vn = raw(68)[0]; const F = (bot - top) / (vf - vn), c0 = top + F * vf;
-  const span = W * raw(34)[1] / F; const tgt = clamp(bx, span / 2 - 10, 105 - span / 2 + 10);
-  x.camX = x.camX == null ? tgt : x.camX + (tgt - x.camX) * 0.05; const cx = x.camX;
+  const top = H * 0.24, bot = H * 0.93; const vf = raw(0)[0], vn = raw(68)[0]; let F = (bot - top) / (vf - vn), c0 = top + F * vf;
+  if (zk) { const vg = raw(34)[0], row = c0 - F * vg; F *= 1 + 0.9 * zk; c0 = row + F * vg - H * 0.04 * zk; }
+  const span = W * raw(34)[1] / F; let tgt = clamp(bx, span / 2 - 10, 105 - span / 2 + 10);
+  if (zk && x.zSide != null) { const gX = m.dir(x.zSide) > 0 ? 105 : 0; tgt = tgt + (gX - m.dir(x.zSide) * span * 0.3 - tgt) * zk; }
+  x.camX = x.camX == null ? tgt : x.camX + (tgt - x.camX) * (zk > 0.05 ? 0.12 : 0.05); const cx = x.camX;
   const P = (X, Y, Z) => { const [v, d] = raw(Y, Z); const sc = F / d; return [W / 2 + (X - cx) * sc, c0 - F * v, sc]; };
   const poly = (pts, fill) => { g.beginPath(); pts.forEach((q, i) => { const r = P(q[0], q[1], q[2]); i ? g.lineTo(r[0], r[1]) : g.moveTo(r[0], r[1]); }); g.closePath(); g.fillStyle = fill; g.fill(); };
   const hc = m.teams[0].color, ac = m.teams[1].color;
@@ -705,13 +711,20 @@ function paint3d(alpha) {
   for (const [X, Y] of [[52.5, 34], [11, 34], [94, 34]]) { const q = P(X, Y); g.fillStyle = 'rgba(245,250,245,.9)'; g.beginPath(); g.ellipse(q[0], q[1], q[2] * 0.25, q[2] * 0.12, 0, 0, 7); g.fill(); }
   for (const [X, Y, a0] of [[0, 0, 0], [105, 0, Math.PI / 2], [105, 68, Math.PI], [0, 68, -Math.PI / 2]]) arc(X, Y, 1, a0, a0 + Math.PI / 2);
   // --- kaleler (file örgüsü + direkler) ---
-  const goal = (X, dir) => { const D = 2.2, y1 = 30.34, y2 = 37.66, h = 2.44;
-    poly([[X, y1, h], [X - dir * D, y1, h * 0.85], [X - dir * D, y2, h * 0.85], [X, y2, h]], 'rgba(255,255,255,.06)');
-    poly([[X - dir * D, y1, 0], [X - dir * D, y1, h * 0.85], [X - dir * D, y2, h * 0.85], [X - dir * D, y2, 0]], 'rgba(255,255,255,.08)');
-    g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 0.7;
-    for (let k = 0; k <= 12; k++) { const yy = y1 + (y2 - y1) * k / 12; const a = P(X - dir * D, yy, 0), c = P(X - dir * D, yy, h * 0.85), d = P(X, yy, h); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.stroke(); }
-    for (let k = 0; k <= 5; k++) { const zz = h * 0.85 * k / 5; const a = P(X - dir * D, y1, zz), c = P(X - dir * D, y2, zz); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.stroke(); }
-    const a = P(X, y1, 0), bb = P(X, y1, h), c = P(X, y2, h), d = P(X, y2, 0); g.strokeStyle = '#F4F6F8'; g.lineWidth = Math.max(1.6, a[2] * 0.14); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(bb[0], bb[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.stroke(); };
+  const goal = (X, dir) => { const D = 2.2, y1 = 30.34, y2 = 37.66, h = 2.44, bk = X - dir * D;
+    // gölge, arka file, yan fileler ve üst file
+    poly([[X, y1 - 0.3, 0], [bk - dir * 0.6, y1 - 0.3, 0], [bk - dir * 0.6, y2 + 0.3, 0], [X, y2 + 0.3, 0]], 'rgba(0,0,0,.22)');
+    poly([[bk, y1, 0], [bk, y1, h * 0.85], [bk, y2, h * 0.85], [bk, y2, 0]], 'rgba(235,240,245,.16)');
+    poly([[X, y1, 0], [X, y1, h], [bk, y1, h * 0.85], [bk, y1, 0]], 'rgba(235,240,245,.12)');
+    poly([[X, y2, 0], [X, y2, h], [bk, y2, h * 0.85], [bk, y2, 0]], 'rgba(235,240,245,.12)');
+    poly([[X, y1, h], [bk, y1, h * 0.85], [bk, y2, h * 0.85], [X, y2, h]], 'rgba(235,240,245,.1)');
+    g.strokeStyle = 'rgba(255,255,255,.34)'; g.lineWidth = 0.8;
+    for (let k = 0; k <= 14; k++) { const yy = y1 + (y2 - y1) * k / 14; const a = P(bk, yy, 0), c = P(bk, yy, h * 0.85), d = P(X, yy, h); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.stroke(); }
+    for (let k = 0; k <= 6; k++) { const zz = h * 0.85 * k / 6; const a = P(bk, y1, zz), c = P(bk, y2, zz); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.stroke(); }
+    for (const yy of [y1, y2]) for (let k = 1; k <= 3; k++) { const xx = X - dir * D * k / 4; const a = P(xx, yy, 0), c = P(xx, yy, h * (1 - 0.15 * k / 4)); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.stroke(); }
+    const a = P(X, y1, 0), bb = P(X, y1, h), c = P(X, y2, h), d = P(X, y2, 0); g.lineCap = 'square';
+    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = Math.max(3, a[2] * 0.26); g.beginPath(); g.moveTo(a[0] + 1, a[1]); g.lineTo(bb[0] + 1, bb[1] + 1); g.lineTo(c[0] + 1, c[1] + 1); g.lineTo(d[0] + 1, d[1]); g.stroke();
+    g.strokeStyle = '#FFFFFF'; g.lineWidth = Math.max(2.2, a[2] * 0.2); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(bb[0], bb[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.stroke(); g.lineCap = 'round'; };
   goal(0, 1); goal(105, -1);
   // --- oyuncular ve top: derinlik sırasıyla ---
   const own = m.ball.owner; const ents = [];
@@ -809,7 +822,7 @@ function phaseBreak(st) {
     const k = st === 'ht' ? (hg < ag && x.att.mood < 0.35 ? 'htBoo' : hg > ag ? 'htCheer' : '') : (hg > ag ? 'ftWin' : hg < ag ? (x.att.mood < 0.4 ? 'ftBoo' : 'ftAwayWin') : 'ftDraw');
     if (k) { x.crowdFT = Game.crowdLine(k, x); try { m.say(x.crowdFT, 'crowd'); } catch (e) {} }
     if (!x.fast) { const Sd = Crowd.Snd; Sd.whistle(st === 'ht' ? 2 : 3, true); if (/Boo/.test(k)) { crowdMood('boo'); setTimeout(() => Sd.boo(), 900); } else if (k === 'htCheer' || k === 'ftWin') { crowdMood('cheer'); setTimeout(() => { Sd.clap(4, 0.45); if (k === 'ftWin') Sd.roar(false); }, 800); } else if (k === 'ftAwayWin') { crowdMood('away'); setTimeout(() => Sd.clap(3, 0.18), 800); } else setTimeout(() => Sd.clap(2.5, 0.25), 800);
-      setTimeout(() => { if (st === 'ft' || !(M() && M().playing)) Sd.setAmb(st === 'ft' ? 0 : 0.06); }, 2600); } }
+      Sd.setTension(0); Sd.riseStop(); setTimeout(() => { if (st === 'ft') Sd.stop(); else if (!(M() && M().playing)) Sd.setAmb(0.06); }, 2600); } }
   if (st === 'ht') {
     if (x.fast) { m.resumeSecondHalf(); return; }
     UI.closeSheet();

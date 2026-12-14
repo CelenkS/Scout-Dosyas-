@@ -17,13 +17,32 @@ function danger(m) {
   if (f) { if (f.kind === 'cross' || f.shot) return true; if (f.kind === 'pass' && (f.through || f.type === 't')) { const [ax] = m.tp(f.side, f.x1, f.y1); return ax > 68; } return false; }
   const o = b.owner; if (!o || o.slot === 'GK') return false; const [ax, ay] = m.tp(o.side, o.x, o.y); return ax > 80 && Math.abs(ay - 34) < 22;
 }
+// atak sürüyor mu: hücum eden taraf topu rakip yarı sahada tutuyor, duran top ya da şut var
+function attLive(m, side) {
+  const r = m.restart; if (r) return r.side === side && (r.type === 'corner' || r.type === 'pen' || (r.type === 'fk' && r.at && r.at[0] > 66));
+  const b = m.ball, f = b.flight;
+  if (f) { if (f.shot) return true; if (f.side !== side) return false; const [ax] = m.tp(side, f.x1, f.y1); return ax > 52; }
+  const o = b.owner; const [bx] = m.tp(side, b.x, b.y);
+  if (!o) return bx > 70; if (o.side !== side) return bx > 78 && o.slot !== 'GK' && !o.inHands; return bx > 50;
+}
+function momSide(m, ev) { if (ev && ev.side != null) return ev.side; const b = m.ball; return b.owner ? b.owner.side : b.flight ? b.flight.side : m.restart ? m.restart.side : m.poss; }
+// atağın başladığı kareyi bul: top bu takıma geçtiği ya da kendi yarı sahasından çıktığı an
+function leadFrames(x, side) {
+  const r = x.rec || [], m = x.m; let i = r.length - 1;
+  while (i > 0 && r.length - i < 110) { const f = r[i]; if (f.poss !== side) break; const [ax] = m.tp(side, f.b[0], f.b[1]); if (ax < 38) break; i--; }
+  const st = Math.max(0, Math.min(i - 12, r.length - 32)); return r.slice(st);
+}
 function hotNow(m) {
   const b = m.ball, r = m.restart;
   if (r) return r.type === 'pen';
   return !!(b.flight && b.flight.shot);
 }
 function skipUI(on) { const x = M(); const pt = document.querySelector('.ptch'); if (!pt) return; pt.classList.toggle('skip', on); let el = document.getElementById('mskip');
-  if (on && !el) { el = document.createElement('div'); el.id = 'mskip'; el.className = 'mskip'; pt.appendChild(el); } if (!on && el) el.remove(); if (on) skipTxt(); }
+  if (on && el && el.classList.contains('out')) { el.remove(); el = null; }
+  if (on && !el) { el = document.createElement('div'); el.id = 'mskip'; el.className = 'mskip'; pt.appendChild(el); }
+  if (!on && el && !el.classList.contains('out')) { el.classList.add('out'); el.removeAttribute('id'); setTimeout(() => el.remove(), 380); }
+  if (on) skipTxt(); }
+function momCard(txt) { const pt = document.querySelector('.ptch'); if (!pt) return; const c = document.createElement('div'); c.className = 'momc'; c.innerHTML = txt; pt.appendChild(c); setTimeout(() => c.classList.add('out'), 950); setTimeout(() => c.remove(), 1400); }
 function skipTxt() { const x = M(), el = document.getElementById('mskip'); if (!el || !x) return; const m = x.m; const lc = m.commentary[m.commentary.length - 1];
   el.innerHTML = `<div class="msk-c">${m.minute()}</div><div class="msk-s">${esc(m.teams[0].short)} <b>${m.teams[0].st.goals}–${m.teams[1].st.goals}</b> ${esc(m.teams[1].short)}</div><div class="msk-l">${x.hl === 'key' ? 'Önemli anlar' : 'Genel özet'}: bir sonraki pozisyon bekleniyor</div>${lc ? `<div class="msk-t">${esc(lc.txt)}</div>` : ''}`; }
 const spdGet = () => { try { const r = localStorage.getItem('menajer_speed'); const v = r == null ? 1 : +r; return v >= 0 && v <= 3 ? v : 1; } catch (e) { return 1; } };
@@ -293,10 +312,17 @@ function drawCtl() {
     <button class="btn" data-m="view" aria-label="Kamera">${x.view === '2d' ? '3D' : '2D'}</button>${x.view === '2d' ? `<button class="btn" data-m="zoom" aria-label="Yakınlık"><span class="sm">${['Geniş', 'Orta', 'Yakın'][x.zoom == null ? 1 : x.zoom]}</span></button>` : ''}<button class="btn" data-m="subs">${ic('swap')} <span class="sm">${x.m.teams[x.side].subsLeft}</span></button><button class="btn" data-m="tac">${ic('tactic')}</button><button class="btn" data-m="snd" aria-label="Ses" title="Stat sesi">${Crowd.Snd.on ? SND_ON : SND_OFF}</button><button class="btn" data-m="skip" aria-label="Sonuca git">${ic('ff')}</button>`;
   bindM(el);
 }
+function startMom(x, ev) {
+  const m = x.m, side = momSide(m, ev); x.inMom = true; x.momSide = side; x.momT0 = m.t; x.momEnd = m.t + (ev ? 3 : 2.5); x.acc = 0; x.pendSkip = null; x.dbgMom = (x.dbgMom || 0) + 1;
+  x.lead = leadFrames(x, side);
+  const tm = m.teams[side]; momCard(`<b>${m.minute()}'</b><span>${esc(tm.short)} atakta</span>`);
+  skipUI(false);
+}
 function loop() {
   const x = M(); if (!x || !x.playing || x.phase !== 'live') return;
   const now = performance.now(); let dt = Math.min(0.25, (now - (x.last || now)) / 1000); x.last = now;
   if (x.hold > 0) { x.hold -= dt; dt = 0; }
+  if (x.pendSkip) { if (now < x.pendSkip && (x.hl || 'full') !== 'full') { paint(1); updHud(); crowdTick(now); x.raf = requestAnimationFrame(loop); return; } x.pendSkip = null; if ((x.hl || 'full') !== 'full' && !x.inMom) skipUI(true); }
   if (!(x.hold > 0) && x.repBuf) { const rb = x.repBuf; x.repBuf = null; return startReplay(rb); }
   // tehlikeli bölgede (kaleye yakın) yavaş ve normal hızda oyunu biraz daha ağırlaştır: pozisyonlar okunabilsin
   const bx = x.m.ball ? x.m.ball.x : 52; const near = bx < 30 || bx > 75; const mid = bx > 38 && bx < 67 && !x.m.ball.flight; const slow = x.speed <= 1 && near ? 0.62 : x.speed === 2 && near ? 0.8 : x.speed <= 2 && mid ? 1.35 : 1;
@@ -306,11 +332,13 @@ function loop() {
   const ST = 0.1; while (x.acc >= ST && steps < 900 && x.phase === 'live' && !(x.hold > 0)) { snap(); x.m.step(ST); recFrame(x); x.acc -= ST; steps++;
     if (hlm !== 'full') {
       // an: önemli bir olay (tehlikeli şut, penaltı, kırmızı kart, gol) olunca gelişimi geriden gösterilir, sonucu canlı izlenir
-      if (x.inMom) { if (hotNow(x.m)) x.hlT = Math.max(x.hlT || 0, x.m.t + 1.5); else if (!key && danger(x.m)) x.hlT = Math.max(x.hlT || 0, x.m.t + 1.2); else if (x.m.t > (x.hlT || 0)) { x.inMom = false; x.hlEv = null; x.hlEndT = x.m.t; skipUI(true); x.acc = 0; break; } }
-      else if (!key && !x.hlEv && x.m.t - (x.hlEndT || -99) > 16 && danger(x.m)) { x.inMom = true; x.hlT = x.m.t + 2.5; x.acc = 0; skipUI(false); x.dbgMom = (x.dbgMom || 0) + 1; break; }
-      else if (x.hlEv) { const ev = x.hlEv; x.hlEv = null; x.inMom = true; x.hlT = x.m.t + (ev.type === 'shot' ? 2.5 : 3.5); x.acc = 0; skipUI(false); if (ev.type !== 'goal') lead = (x.rec || []).filter(f => f.t > (x.hlEndT || -1) + 0.3).slice(-(key ? 55 : 45)); break; } }
+      if (x.inMom) { const t = x.m.t;
+        if (hotNow(x.m)) x.momEnd = Math.max(x.momEnd || 0, t + 2.2);
+        else if (attLive(x.m, x.momSide) && t - x.momT0 < 32) x.momEnd = Math.max(x.momEnd || 0, t + 1.0);
+        if (t > (x.momEnd || 0)) { x.inMom = false; x.hlEv = null; x.hlEndT = t; x.pendSkip = performance.now() + 700; x.acc = 0; break; } }
+      else if (x.hlEv) { const ev = x.hlEv; x.hlEv = null; startMom(x, ev); lead = ev.type !== 'goal' ? x.lead : null; x.lead = null; break; } }
     if (x.m.state !== 'play') break; }
-  if (lead && lead.length > 6) { x.cam = null; return startReplay(lead, { quiet: true, rate: SPEEDS[x.speed][0] * 10 * 0.7 }); }
+  if (lead && lead.length > 6) { x.cam = null; return startReplay(lead, { quiet: true, intro: true, rate: SPEEDS[x.speed][0] * 10 * 0.62 }); }
   if (hlm !== 'full' && !x.inMom) skipTxt(); else paint(clamp(x.acc / ST, 0, 1));
   updHud(); crowdTick(now);
   const st = x.m.state;
@@ -320,7 +348,7 @@ function loop() {
 // ---------------- gol tekrarı ----------------
 function capFrame(m) { const ps = []; for (const t of m.teams) for (const p of t.on) ps.push([p, p.x, p.y, p.kickT, p.diveT, p.fallT, p.stunUntil, p.out]); const b = m.ball; return { t: m.t, ps, b: [b.x, b.y, b.z || 0], own: b.owner, fl: b.flight, poss: m.poss }; }
 function putFrame(m, f) { for (const [p, px, py, kt, dv, fa, su, out] of f.ps) { p.x = px; p.y = py; p.kickT = kt; p.diveT = dv; p.fallT = fa; p.stunUntil = su; p.out = out; } m.t = f.t; const b = m.ball; b.x = f.b[0]; b.y = f.b[1]; b.z = f.b[2]; b.owner = f.own; b.flight = f.fl; m.poss = f.poss; }
-function recFrame(x) { const r = x.rec = x.rec || []; r.push(capFrame(x.m)); if (r.length > 90) r.shift(); if (x.wantRep) { x.wantRep = false; x.repBuf = r.slice(-62); } }
+function recFrame(x) { const r = x.rec = x.rec || []; r.push(capFrame(x.m)); if (r.length > 140) r.shift(); if (x.wantRep) { x.wantRep = false; x.repBuf = r.slice(-62); } }
 function startReplay(buf, opt) {
   opt = opt || {};
   const x = M(), m = x.m; const live = capFrame(m); x.phase = 'replay'; let i = 0, acc = 0, last = performance.now();
@@ -332,14 +360,17 @@ function startReplay(buf, opt) {
     if (i >= buf.length - 1) { if (opt.quiet) end(); else setTimeout(end, 600); return; }
     putFrame(m, buf[i]); const pv = buf[i - 1] || buf[i]; const pr = x.prev = {}; for (const [p, px, py] of pv.ps) pr[p.id] = [px, py]; pr.ball = pv.b.slice(); putFrame(m, buf[i]);
     paint(clamp(acc, 0, 1)); requestAnimationFrame(step); };
-  putFrame(m, buf[0]); requestAnimationFrame(step);
+  putFrame(m, buf[0]); x.prev = null; paint(1);
+  if (opt.intro) setTimeout(() => { last = performance.now(); requestAnimationFrame(step); }, 550); else requestAnimationFrame(step);
 }
 function snap() { const x = M(); const pr = x.prev = x.prev || {}; for (const t of x.m.teams) for (const p of t.on) pr[p.id] = [p.x, p.y]; pr.ball = [x.m.ball.x, x.m.ball.y, x.m.ball.z || 0]; }
 const FXT = { drib: ['Çalım!', '#7FE3AE'], beat: ['Geçti', '#7FE3AE'], tackle: ['Top kaptı', '#9ACFFF'], int: ['Araya girdi', '#9ACFFF'], foul: ['Faul', '#FFB866'], save: ['Kurtarış', '#9ACFFF'], block: ['Blok', '#9ACFFF'], miss: ['Auta', '#FF8A82'], duel: ['', ''] };
 function onEvent(ev) {
   const x = M(); if (!x) return;
   if (x.hl && x.hl !== 'full' && !x.inMom && x.speed < 3) { const key = x.hl === 'key';
-    const imp = (ev.type === 'shot' && (ev.xg >= (key ? 0.09 : 0.035) || (!key && ev.header))) || ev.type === 'pen' || ev.type === 'sendoff' || ev.type === 'goal';
+    const r = x.m && x.m.restart;
+    const spDanger = !key && ev.type === 'restart' && r && (ev.kind === 'corner' || (ev.kind === 'fk' && r.at && r.at[0] > 74));
+    const imp = (ev.type === 'shot' && (key ? ev.xg >= 0.09 : true)) || spDanger || ev.type === 'pen' || ev.type === 'sendoff' || ev.type === 'goal';
     if (imp && !x.hlEv) x.hlEv = ev; }
   if (ev.type === 'fx') { if ((x.speed < 3 || ((ev.k === "save" || ev.k === "drib") && x.speed < 20)) && FXT[ev.k] && FXT[ev.k][0]) { (x.fxs = x.fxs || []).push({ k: ev.k, pid: ev.pid, t0: performance.now() }); if (x.fxs.length > 6) x.fxs.shift(); } return; }
   if (ev.type !== 'say' && x.att && x.m) { const m = x.m, hg = m.teams[0].st.goals, ag = m.teams[1].st.goals, mn = m.minute(), mood = x.att.mood;

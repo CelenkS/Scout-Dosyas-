@@ -265,7 +265,7 @@ MP.giveBall = function (p, hold) {
   if (prev !== p.side) { this.onTurnover(p.side); }
   this.poss = p.side; this.lastTouch = p; p.s.touches++;
   p.hold = hold != null ? hold : this.holdTime(p);
-  p.carry = null;
+  p.carry = null; p.dribN = 0;
 };
 MP.onTurnover = function (winner) {
   this.dbg = this.dbg || {}; this.dbg.turn = (this.dbg.turn || 0) + 1;
@@ -565,7 +565,7 @@ MP.resolveDuel = function (p) {
   const du = p.duel; p.duel = null; const d = du.d, side = p.side, team = this.teams[side];
   if (!d || d.out) { p.hold = 0.6; return; }
   if (du.ok) {
-    p.s.drib++; team.st.drib++; d.beatenUntil = this.t + 1.5; d.stunUntil = this.t + 0.9; p.carry = [Math.min(du.cx, du.ax + 4.5), du.cy]; p.hold = 0.9;
+    p.s.drib++; team.st.drib++; p.dribN = (p.dribN || 0) + 1; d.beatenUntil = this.t + 1.5; d.stunUntil = this.t + 0.9; p.carry = [Math.min(du.cx, du.ax + 4.5), du.cy]; p.hold = 0.9;
     this.fx('drib', p);
     if (this.detail && du.ax > 65) this.say(p.sn + ' ' + sfx.acc(d.sn) + ' çalımla geçti!', 'att', side);
   } else {
@@ -763,6 +763,7 @@ MP.decide = function (p) {
     } else {
       let w = 0.02 * pr.dribble * drF * (ax > 60 ? 0.95 : ax > 40 ? 0.7 : 0.3) * (cutting ? 1.5 : 1) * (cone < 4.5 ? 1 : 0.7);
       if (/CB|GK/.test(p.slot)) w *= 0.2;
+      w *= (p.dribN || 0) >= 2 ? 0.12 : p.dribN === 1 ? 0.55 : 1; // aynı topla art arda çalım denemesi: ikiden sonra pas/orta/şut ara
       const cx = Math.min(ax + 7 * (cutting ? 0.5 : 1), 102), cy = clamp(ay + (cutting ? dirY * 6 : (this.rng() - 0.5) * 6), 2, 66);
       cands.push({ k: 'takeon', cx, cy, w });
     }
@@ -978,7 +979,7 @@ MP.doShot = function (p, ax, ay, header, ctx) {
   const sk = longR && !header ? 0.34 + Math.pow(skill / 20, 1.5) * 1.35 : 0.42 + Math.pow(skill / 20, 1.3) * 1.04;
   const shD0 = hyp(L - ax, ay - CY), giftS = this.t < this.giftUntil[side];
   const nearK = header ? 1 : shD0 < 12 ? 1 + (12 - shD0) * 0.035 : 1; // kale önünde net vuruş: forvet affetmez
-  const goalP = clamp(xg * (0.8 + xg * 0.9) * 0.33 * sk * (1.3 - gkS / 20 * 0.62) * nearK * (giftS ? 1.45 : 1), 0.004, 0.9); // net fırsatlar daha sık gole döner, zayıf şutlar daha az
+  const goalP = clamp(xg * (0.8 + xg * 0.9) * 0.3 * sk * (1.3 - gkS / 20 * 0.62) * nearK * (giftS ? 1.45 : 1), 0.004, 0.9); // net fırsatlar daha sık gole döner, zayıf şutlar daha az
   // blok
   let blockP = 0; for (const o of this.active(1 - side)) { if (o === gk) continue; const [ox, oy] = this.tp(side, o.x, o.y); if (ox > ax && ox < L) { const [dl] = segDist(ox, oy, ax, ay, L, CY); if (dl < 1.3) blockP += 0.15; } }
   blockP = clamp(blockP, 0, 0.45) * (header ? 0.3 : 1);

@@ -78,7 +78,7 @@ function calView() {
   h += `<div class="tr-two">
     <div class="card"><h3>Bu haftanın beklenen etkisi</h3><p class="mu xs" style="margin:4px 0 10px">Etkiler küçük ama birikir: aynı alanı haftalarca çalışmak o özelliklerin gelişme şansını artırır.</p>
       ${eff.map(([n, v, l]) => row(n, v, l)).join('')}${row('Yorgunluk', avgL / 8, fat)}${row('Sakatlık riski', injP / 40, injL)}
-      ${e.prep ? `<p class="xs" style="margin:10px 0 0;color:var(--gold)">Rakip hazırlığı planlandı: maçta küçük bir avantaj sağlar.</p>` : ''}</div>
+      ${e.prep ? `<p class="xs" style="margin:10px 0 0;color:var(--goldT,var(--gold))">Rakip hazırlığı planlandı: maçta küçük bir avantaj sağlar.</p>` : ''}</div>
     <div class="card"><h3>Takımın durumu</h3>
       ${[['Diziliş', fam.form], ['Topla oyun', fam.poss], ['Pres ve savunma', fam.press], ['Duran toplar', fam.sp], ['Takım uyumu', (S.harmony || 60) / 100]].map(([n, v]) => `<div class="tr-ef"><span class="sm">${n}</span><span class="tr-eb"><i style="width:${v * 100}%;background:${v > 0.8 ? 'var(--win)' : v > 0.6 ? 'var(--warn)' : 'var(--loss)'}"></i></span><b class="num sm">%${Math.round(v * 100)}</b></div>`).join('')}
       <div class="tr-kp"><div><span class="mu xs">Ortalama kondisyon</span><b class="num" style="color:${UI.condCol(avgC)}">%${avgC}</b></div><div><span class="mu xs">Gelişim temposu</span><b class="num">${Math.round((Game.trainDevFac() - 1) * 100) >= 0 ? '+' : ''}${Math.round((Game.trainDevFac() - 1) * 100)}%</b></div><div><span class="mu xs">Rakip hazırlığı</span><b class="sm">${prepOpp ? esc(prepOpp.name) : 'Yok'}</b></div></div></div>

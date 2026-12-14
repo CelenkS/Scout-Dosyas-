@@ -232,6 +232,7 @@ Game.attrRange = function (p, k) {
 function stars(v) { return clamp(Math.round(v * 2) / 2, 0.5, 5); }
 function starOf(ca, ref) { return stars(2.5 + (ca - ref) / 14); }
 Game.refCA = function () { if (!Game.S.club) return 120; const sq = Game.squad(Game.S.club).map(p => p.ca).sort((a, b) => b - a); return sq.slice(0, 11).reduce((a, b) => a + b, 0) / Math.min(11, sq.length || 1); };
+Game.refValue = function () { if (!Game.S.club) return 2e6; const v = Game.squad(Game.S.club).sort((a, b) => b.ca - a.ca).slice(0, 11).map(p => Game.marketValue(p)).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : 2e6; };
 
 // ---------------- gözlem görevleri ----------------
 Game.scoutJobDays = function (s, p) {
@@ -352,11 +353,15 @@ function leagueCandidates(j, s) {
     const pe = p.ca + (rnd() - 0.5) * (22 - s.a.jud) * noise, po = p.pa + (rnd() - 0.5) * (26 - s.a.jpo) * noise;
     const atL = f.anyReach ? 'ok' : Game.attainable(p).lvl;
     let score = (atL === 'no' ? -40 : atL === 'hard' ? -6 : 0) + (f.mode === 'pot' ? po - ref + (age < 22 ? 8 : 0) : f.mode === 'bal' ? (pe + po) / 2 - ref + (age < 24 ? 3 : 0) : pe - ref);
+    // takım seviyesinin çok üstü gerçekçi değil; yaşlı oyuncular listeyi doldurmasın, ideal yaş 21-29
+    { const ex = (f.mode === 'pot' ? po : pe) - ref; if (ex > 12) score -= (ex - 12) * 0.7; }
+    if (f.mode !== 'pot') score -= age >= 34 ? 14 + (age - 34) * 4 : age >= 31 ? (age - 30) * 3.5 : 0; else if (age >= 29) score -= (age - 28) * 4;
+    if (age >= 21 && age <= 28) score += 3;
     if (f.role && Game.roleScore) { const all = Object.values(p.a); const avg = all.reduce((t, v) => t + v, 0) / all.length; score += (Game.roleScore(p, f.role) - avg) * 2.2;
       // içe kat eden roller ters ayağı sever
       if (['if', 'iw'].includes(f.role)) { if ((f.pos === 'RW' || f.pos === 'RM') && p.foot === 'L') score += 4; if ((f.pos === 'LW' || f.pos === 'LM') && p.foot === 'R') score += 4; } }
     // ulaşılamayacak yıldızlar listenin başını kaplamasın
-    if (!f.maxVal) { const mv = Game.marketValue(p), bud = Math.max(1e6, Game.myClub().budget); if (mv > Math.max(bud * 5, 12e6)) continue; if (mv > bud * 3) score -= Math.min(32, 6 + Math.log2(mv / (bud * 3)) * 8); }
+    if (!f.maxVal) { const mv = Game.marketValue(p), bud = Math.max(1e6, Game.myClub().budget); const lvlV = Math.max(4e5, (Game.refValue ? Game.refValue() : 0)); if (mv > Math.max(bud * 3, lvlV * 3)) continue; if (mv > Math.max(bud * 1.5, lvlV * 1.5)) score -= Math.min(32, 6 + Math.log2(mv / Math.max(bud * 1.5, lvlV * 1.5)) * 8); }
     if (score > -10) out.push([p, score]); } }
   return out.sort((a, b) => b[1] - a[1]).map(x => x[0]);
 }

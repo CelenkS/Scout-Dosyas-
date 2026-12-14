@@ -35,6 +35,8 @@ const P = {
   swap: 'M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3',
   x: 'M6 6l12 12M18 6 6 18',
   plus: 'M12 5v14M5 12h14',
+  sun: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+  moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   cal: 'M4 6h16v14H4zM4 10h16M8 3v5m8-5v5',
   check: 'M5 12l5 5 9-10', pen: 'M4 20l4-1 11-11-3-3L5 16z', heart: 'M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z'
@@ -91,7 +93,7 @@ function leagueRef() {
 const toStars = r => clamp(Math.round((2.75 + (r - leagueRef()) / 8) * 2) / 2, 0.5, 5);
 UI.leagueRef = leagueRef;
 UI.toStars = toStars;
-const rtColor = v => v >= 80 ? 'background:var(--gold);color:var(--goldInk)' : v >= 70 ? 'background:rgba(244,197,66,.16);color:var(--gold)' : v >= 60 ? 'background:rgba(60,196,124,.14);color:#7FE3AE' : v >= 48 ? 'background:var(--s3)' : 'background:var(--s2);color:var(--mu)';
+const rtColor = v => v >= 80 ? 'background:var(--gold);color:var(--goldInk)' : v >= 70 ? 'background:rgba(244,197,66,.16);color:var(--goldT,var(--gold))' : v >= 60 ? 'background:rgba(60,196,124,.14);color:var(--pg,#7FE3AE)' : v >= 48 ? 'background:var(--s3)' : 'background:var(--s2);color:var(--mu)';
 const ovrN = (p, code) => { const v = DB.ovrOf(p, code); return `<span class="ovn" style="${rtColor(v)}" title="Genel puan (${POS_TR[code || p.pos] || ''} özelliklerine göre)">${v}</span>`; };
 const ovr = (p, pot) => { const mine = pot || (Game.S && p.club && p.club === Game.S.club); return `<span class="abst" title="${mine ? 'Yetenek ve potansiyel (soluk)' : 'Yetenek'}">${ovrN(p)}${UI.starsH(toStars(rt(p)), mine ? toStars(ptl(p)) : null)}</span>`; };
 const vcls = v => v <= 5 ? 'v1' : v <= 10 ? 'v2' : v <= 15 ? 'v3' : 'v4';
@@ -266,12 +268,20 @@ ACTS.menu = function () {
     <button class="li" data-go="calendar">${ic('cal')}<span class="grow">Takvim ve fikstür</span></button>` : ''}
     <button class="li" data-go="jobs">${ic('job')}<span class="grow">İş merkezi ve kariyerim</span></button>
     <button class="li" data-go="news">${ic('board')}<span class="grow">Futbol dünyasından haberler</span></button>
+    <button class="li" data-act="theme">${ic(UI.theme() === 'light' ? 'moon' : 'sun')}<span class="grow">${UI.theme() === 'light' ? 'Karanlık moda geç' : 'Aydınlık moda geç'}</span></button>
     <button class="li" data-act="save">${ic('save')}<span class="grow">Oyunu kaydet</span></button>
     <button class="li" data-act="quit">${ic('back')}<span class="grow">Ana menüye dön</span></button></div>`);
   pn.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', closeSheet));
   bind(pn);
 };
 ACTS.save = async function () { closeSheet(); toast('Kaydediliyor…'); try { await Game.save(); toast('Oyun kaydedildi.'); } catch (e) { toast('Kayıt başarısız: ' + esc(e.message)); } };
+UI.theme = () => document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+UI.setTheme = function (t) {
+  const el = document.documentElement; if (t === 'light') el.dataset.theme = 'light'; else delete el.dataset.theme;
+  try { localStorage.setItem('mj-theme', t); } catch (e) {}
+  const mt = document.querySelector('meta[name=theme-color]'); if (mt) mt.content = t === 'light' ? '#EDF1F4' : '#0F1B24';
+};
+ACTS.theme = function () { UI.setTheme(UI.theme() === 'light' ? 'dark' : 'light'); closeSheet(); if (document.querySelector('.sm-wrap')) UI.renderStart(); else UI.render(); };
 ACTS.quit = function () { closeSheet(); confirmBox('Ana menüye dön', 'Kaydedilmemiş ilerleme kaybolur. Önce kaydetmek ister misiniz?', 'Kaydet ve çık', async () => { await Game.save(); Game.resetWorld(); await Game.loadWorld(); UI.stack = []; UI.renderStart(); }); };
 
 // ---------------- devam ----------------
@@ -552,7 +562,7 @@ UI.screen('jobs', function () {
     <div class="mu sm" style="margin-top:10px">Oyun felsefesi: <b class="tx2">${Game.STYLES[me.style || 'balanced'].n}</b></div></div>`;
   if (S.club) { const c = Game.myClub(); h += `<div class="card" style="margin-top:12px"><div class="row" style="gap:12px;align-items:center;flex-wrap:wrap">${crest(c.id, 40)}<div class="grow"><b>${esc(c.name)}</b><div class="mu xs">Yönetimin güveni: %${Math.round(S.board.conf)} · Beklenti: ${esc(S.board.exp.n)} · Göreve başlama ${shortD(S.since)}</div></div><button class="btn" data-act="resign" style="border-color:var(--loss);color:var(--loss)">Görevden istifa et</button></div></div>`; }
   const offers = S.jobOffers || [];
-  if (offers.length) h += `<div class="sec"><h2>Sana gelen teklifler</h2></div><div class="card flat list">${offers.map(o => { const c = Game.C(o.cid); return `<div class="li">${crest(c.id, 36)}<span class="grow"><b>${esc(c.name)}</b><div class="mu xs">${o.poach ? '<span style="color:var(--gold)">Gizli görüşme: mevcut hocasını gönderecek</span> · ' : ''}Son gün ${shortD(o.until)} · Beklenti: ${Game.expectation(c.id).n}</div></span><button class="btn sm" data-act="jobAns" data-id="${o.id}" data-y="0">Hayır</button><button class="btn sm pri" data-act="jobAns" data-id="${o.id}" data-y="1">Kabul</button></div>`; }).join('')}</div>`;
+  if (offers.length) h += `<div class="sec"><h2>Sana gelen teklifler</h2></div><div class="card flat list">${offers.map(o => { const c = Game.C(o.cid); return `<div class="li">${crest(c.id, 36)}<span class="grow"><b>${esc(c.name)}</b><div class="mu xs">${o.poach ? '<span style="color:var(--goldT,var(--gold))">Gizli görüşme: mevcut hocasını gönderecek</span> · ' : ''}Son gün ${shortD(o.until)} · Beklenti: ${Game.expectation(c.id).n}</div></span><button class="btn sm" data-act="jobAns" data-id="${o.id}" data-y="0">Hayır</button><button class="btn sm pri" data-act="jobAns" data-id="${o.id}" data-y="1">Kabul</button></div>`; }).join('')}</div>`;
   h += `<div class="sec"><h2>Boştaki koltuklar</h2><span class="mu sm">${vac.length} kulüp</span></div><div class="card flat list">${vac.map(c => { const ch = Game.jobChance(c.id); const ap = (S.apps || []).find(a => a.cid === c.id && !a.done);
     return `<div class="li">${crest(c.id, 36)}<span class="grow"><b>${esc(c.name)}</b><div class="mu xs">${esc(Game.L(c.lg).name)} · Başkan ${esc(c.chair.name)} · Beklenti: ${Game.expectation(c.id).n}</div></span><span class="pill ${ch > 0.6 ? 'green' : ch > 0.25 ? 'gold' : 'red'}">%${Math.round(ch * 100)}</span>${ap ? `<span class="pill blue">Başvuruldu</span>` : `<button class="btn sm ${ch > 0.25 ? 'pri' : ''}" data-act="apply" data-id="${c.id}">Başvur</button>`}</div>`; }).join('') || '<div class="empty">Şu an boş koltuk yok. Sezon ilerledikçe başarısız hocalar kovulacak ve yeni ilanlar açılacak.</div>'}</div>`;
   if (me.hist.length) h += `<div class="sec"><h2>Kariyer geçmişin</h2></div><div class="card flat list">${me.hist.map(x => `<div class="li">${crest(x.club, 28)}<span class="grow">${esc(Game.C(x.club).name)}<div class="mu xs">${shortD(x.from || S.date)} – ${shortD(x.to)}</div></span><span class="pill ${x.left === 'kovuldu' ? 'red' : ''}">${x.left}</span></div>`).join('')}</div>`;

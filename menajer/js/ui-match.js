@@ -339,7 +339,7 @@ function onEvent(ev) {
   if ((ev.type === 'sendoff' || (ev.type === 'card' && (ev.card === 'red' || ev.card === 'red2'))) && x.speed < 3) { flash('Kırmızı kart', esc(ev.name || ''), false, true); x.hold = 1.4; }
   if (ev.type === 'pen' && x.speed < 3) { flash('Penaltı!', '', ev.side === x.side); x.hold = 1.2; }
 }
-function flash(t, s, good, red) { const el = document.getElementById('mflash'); if (!el) return; el.innerHTML = `<div class="flash" style="${good ? '' : red ? 'border-color:var(--loss);color:#FF8A82' : 'border-color:var(--tx2);color:var(--tx)'}">${t}${s ? `<div style="font:600 16px var(--fb);letter-spacing:0;margin-top:4px;color:var(--tx)">${s}</div>` : ''}</div>`; clearTimeout(flash.t); flash.t = setTimeout(() => el.innerHTML = '', 1900); }
+function flash(t, s, good, red) { const el = document.getElementById('mflash'); if (!el) return; el.innerHTML = `<div class="flash" style="${good ? '' : red ? 'border-color:var(--loss);color:var(--pr,#FF8A82)' : 'border-color:var(--tx2);color:var(--tx)'}">${t}${s ? `<div style="font:600 16px var(--fb);letter-spacing:0;margin-top:4px;color:var(--tx)">${s}</div>` : ''}</div>`; clearTimeout(flash.t); flash.t = setTimeout(() => el.innerHTML = '', 1900); }
 // saha altı: kendi kadromuz canlı puan, kondisyon ve olaylarla; dokununca değişiklik
 function drawXi(force) {
   const x = M(); if (!x || !x.m) return; const el = document.getElementById('mxi'); if (!el) return;

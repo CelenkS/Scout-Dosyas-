@@ -187,7 +187,7 @@ UI.renderStart = function () {
       <g fill="rgba(255,255,255,.04)">${Array.from({ length: 26 }, (_, i) => `<rect x="${i * 64}" y="${360 + (i % 3) * 6}" width="58" height="${200 - (i % 3) * 6}"/>`).join('')}</g>
       <g>${[180, 520, 1080, 1420].map(x => `<g transform="translate(${x} 90)"><rect x="-4" y="40" width="8" height="300" fill="rgba(255,255,255,.06)"/><rect x="-46" y="0" width="92" height="40" rx="4" fill="rgba(255,255,255,.12)"/>${[0, 1, 2, 3].map(i => `<circle cx="${-33 + i * 22}" cy="20" r="7" fill="#FFF8E4" opacity=".9"/>`).join('')}</g>`).join('')}</g>
     </svg></div>
-    <header class="sm-head"><div class="sm-mark"><span class="mk">M</span><span><small>2026/27 sezonu</small></span></div><div class="sm-hr"><button class="sm-lnk" data-act="credits">Veri ve lisanslar</button></div></header>
+    <header class="sm-head"><div class="sm-mark"><span class="mk">M</span><span><small>2026/27 sezonu</small></span></div><div class="sm-hr"><button class="sm-lnk" data-act="theme">${UI.theme() === 'light' ? 'Karanlık mod' : 'Aydınlık mod'}</button><button class="sm-lnk" data-act="credits">Veri ve lisanslar</button></div></header>
     <main class="sm-main"><div class="sm-left">
       <div class="sm-hero"><h1>Menajer</h1><p>${keys.length ? `${keys.length} kariyer kayıtlı. Kaldığın yerden devam edebilir ya da yeni bir hikâye başlatabilirsin.` : 'Gerçek kulüp ve oyuncularla ya da her kariyerde yeniden üretilen sanal bir dünyada başla. Alt liglerden kıta kupalarına; taktiğini kur, altyapından yıldız çıkar, yönetimi ikna et.'}</p></div>
       <div class="sm-tiles">

@@ -24,7 +24,7 @@ function rowHtml(m, on) {
   const S = Game.S; const o = m.offer ? S.offers.find(x => x.id === m.offer) : null;
   const live = o && ((o.stage === 'open' && !o.out) || (o.stage === 'counter') || (o.out && o.stage === 'contract'));
   return `<button class="ibx-row ${m.read ? '' : 'unread'} ${on ? 'on' : ''}" data-act="mail" data-id="${m.id}">
-    <span class="ibx-k" style="--kc:${KCOL[m.kind] || 'var(--line2)'}"></span>
+    <span class="ibx-k" style="--kc:${KCOL[m.kind] || 'var(--line2)'}"></span>${UI.mailThumb ? UI.mailThumb(m) : ''}
     <span class="grow" style="min-width:0"><span class="row" style="gap:6px"><span class="ibx-f ell">${esc(m.from)}</span><span class="ibx-d">${shortD(m.date)}</span></span>
     <span class="ibx-t ell">${esc(m.title)}</span><span class="row" style="gap:6px"><span class="ibx-tag">${KIND[m.kind] || 'Genel'}</span>${live ? '<span class="ibx-live">Yanıt bekliyor</span>' : ''}</span></span></button>`;
 }
@@ -76,10 +76,10 @@ function readerHtml(m) {
   if (m.rid && (S.reports || []).some(r => r.id === m.rid)) act = `<button class="btn pri wide" data-act="repOpen" data-id="${m.rid}">Raporu aç</button>` + act;
   if (m.search && (S.searches || []).some(x => x.id === m.search)) act = `<button class="btn pri wide" data-act="repSearch" data-id="${m.search}">Bulunan oyuncuları gör</button>` + act;
   if (p && p.club && p.club !== S.club && S.club && !act && !panel && ['transfer', 'scout', 'scoutL', 'n'].includes(m.kind)) act = `<button class="btn wide" data-act="bid" data-id="${p.id}">${ic('coin')} Teklif yap</button>`;
-  return `<article class="ibx-art">
+  return `<article class="ibx-art">${UI.mailHero ? UI.mailHero(m, p, o) : ''}
     <header class="ibx-h">${senderMark(m, o)}<div class="grow" style="min-width:0"><span class="ibx-tag" style="--kc:${KCOL[m.kind] || 'var(--mu)'}">${KIND[m.kind] || 'Genel'}</span><h1>${esc(m.title)}</h1><div class="mu sm">${esc(m.from)} · ${fmtD(m.date, true)}</div></div></header>
     <div class="ibx-body">${m.body}</div>
-    ${playerCard(p)}${panel}${act ? `<div class="ibx-act">${act}</div>` : ''}
+    ${panel}${act ? `<div class="ibx-act">${act}</div>` : ''}
   </article>`;
 }
 UI.screen('inbox', function (a) {

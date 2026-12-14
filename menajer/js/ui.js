@@ -92,7 +92,8 @@ const toStars = r => clamp(Math.round((2.75 + (r - leagueRef()) / 8) * 2) / 2, 0
 UI.leagueRef = leagueRef;
 UI.toStars = toStars;
 const rtColor = v => v >= 80 ? 'background:var(--gold);color:var(--goldInk)' : v >= 70 ? 'background:rgba(244,197,66,.16);color:var(--gold)' : v >= 60 ? 'background:rgba(60,196,124,.14);color:#7FE3AE' : v >= 48 ? 'background:var(--s3)' : 'background:var(--s2);color:var(--mu)';
-const ovr = (p, pot) => { const mine = pot || (Game.S && p.club && p.club === Game.S.club); return `<span class="abst" title="${mine ? 'Yetenek ve potansiyel (soluk)' : 'Yetenek'}">${UI.starsH(toStars(rt(p)), mine ? toStars(ptl(p)) : null)}</span>`; };
+const ovrN = (p, code) => { const v = DB.ovrOf(p, code); return `<span class="ovn" style="${rtColor(v)}" title="Genel puan (${POS_TR[code || p.pos] || ''} özelliklerine göre)">${v}</span>`; };
+const ovr = (p, pot) => { const mine = pot || (Game.S && p.club && p.club === Game.S.club); return `<span class="abst" title="${mine ? 'Yetenek ve potansiyel (soluk)' : 'Yetenek'}">${ovrN(p)}${UI.starsH(toStars(rt(p)), mine ? toStars(ptl(p)) : null)}</span>`; };
 const vcls = v => v <= 5 ? 'v1' : v <= 10 ? 'v2' : v <= 15 ? 'v3' : 'v4';
 const moodCol = m => m >= 75 ? 'var(--win)' : m >= 55 ? '#A6D66B' : m >= 38 ? 'var(--warn)' : 'var(--loss)';
 const moodTxt = m => m >= 80 ? 'Çok mutlu' : m >= 62 ? 'Mutlu' : m >= 45 ? 'Normal' : m >= 30 ? 'Mutsuz' : 'Çok mutsuz';
@@ -104,7 +105,7 @@ const shortD = d => { const x = new Date(d + 'T12:00:00Z'); return x.getUTCDate(
 const statusN = k => (Game.STATUS.find(x => x.k === k) || { n: '-' }).n;
 const age = p => Game.age(p);
 const shortName = n => Game.shortN(n);
-Object.assign(UI, { esc, crest, face, posB, ovr, rt, ptl, rtColor, vcls, moodCol, moodTxt, condCol, bar, form, shortD, statusN, initials, posGrp, money });
+Object.assign(UI, { esc, crest, face, posB, ovr, ovrN, rt, ptl, rtColor, vcls, moodCol, moodTxt, condCol, bar, form, shortD, statusN, initials, posGrp, money });
 
 function toast(msg, ms) { const t = document.getElementById('toast'); t.innerHTML = msg; t.hidden = false; clearTimeout(UI._tt); UI._tt = setTimeout(() => t.hidden = true, ms || 3200); }
 UI.toast = toast;
@@ -207,7 +208,7 @@ function lkIndex() {
   return LK;
 }
 const LK_RE = /[A-ZÇĞİÖŞÜÁÀÂÄÃÅÉÈÊËÍÎÏÓÒÔÕØÚÙÛÑÝŽŠČĆĐ][\p{L}'’.-]*(?:\s+(?:de|da|van|der|von|dos|del|di|le|la|al|bin|el)?\s*[A-ZÇĞİÖŞÜÁÀÂÄÃÅÉÈÊËÍÎÏÓÒÔÕØÚÙÛÑÝŽŠČĆĐ][\p{L}'’.-]*){0,4}/gu;
-const LK_SKIP = 'button,a,input,textarea,select,option,label,h1,svg,[data-act],[data-pid],[data-cid],[data-go],[data-root],[data-tab],.nolk,.xlk,.pf-top,.pi-top,.dl-pl,.ph,header,nav,.top,.topbar';
+const LK_SKIP = 'button,a,input,textarea,select,option,label,h1,svg,[data-act],[data-pid],[data-cid],[data-go],[data-root],[data-tab],.nolk,.mh,.nw-hero h2,.nw-tx b,.nw-mc,.nw-vis,.xlk,.pf-top,.pi-top,.dl-pl,.ph,header,nav,.top,.topbar';
 UI.linkify = function (root) {
   if (!Game.S || !Game.W || UI.match || !root) return;
   const ix = lkIndex(), tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];

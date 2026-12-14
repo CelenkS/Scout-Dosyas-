@@ -232,5 +232,28 @@ function stars(ca) { return clamp(Math.round((ca - 60) / 26 * 2) / 2, 0.5, 5); }
 function imgUrl(pl) { return pl.img ? 'https://img.a.transfermarkt.technology/portrait/header/' + pl.img + '.jpg' : ''; }
 function crestUrl(c) { return c.id < 900000 ? 'https://tmssl.akamaized.net/images/wappen/head/' + c.id + '.png' : ''; }
 
-G.DB = { genAttrs, R2CA, CA2R, keyLvl, attrTarget, engAttr, GKA, ATTR, ALL, LABEL, PROF, FIT, START, build, finishPlayer, posFit, overall, stars, imgUrl, crestUrl, persoText, wageFor, valueFor, ageAt, hash, LG_WAGE, NAMES };
+// genel puan (1-99): mevkinin gerektirdiği özellikler ağır basar, diğer özellikler az da olsa katkı verir
+const OVW = {
+  GK: { ref: 3, han: 2.5, oo: 2, aer: 1.6, cmd: 1.5, pos: 1.5, agi: 1.4, cnc: 1, kic: 1, dec: 1, com: 0.6, thr: 0.6, cmp: 0.6, jmp: 0.5 },
+  CB: { mar: 2.5, tck: 2.5, pos: 2.5, hea: 2, jmp: 1.5, str: 1.5, ant: 1.5, cnc: 1.4, dec: 1, pac: 1, bra: 1, cmp: 1, pas: 0.6, fir: 0.4 },
+  FB: { tck: 2, pac: 2, sta: 2, mar: 1.5, pos: 1.5, acc: 1.5, cro: 1.5, wor: 1.5, ant: 1, dec: 1, pas: 1, tea: 1, dri: 0.8, agi: 0.6 },
+  DM: { pos: 2.5, tck: 2, pas: 2, dec: 2, ant: 1.5, cnc: 1.5, sta: 1.5, tea: 1.5, mar: 1.2, str: 1.2, wor: 1.2, cmp: 1, fir: 1 },
+  CM: { pas: 2.5, dec: 2, vis: 1.8, sta: 1.8, fir: 1.5, tec: 1.5, tea: 1.5, wor: 1.2, cmp: 1.2, tck: 1, otb: 1, ant: 1, pos: 0.8, lon: 0.6 },
+  AM: { vis: 2.5, pas: 2, tec: 2.2, fir: 2, dec: 1.8, otb: 1.8, fla: 1.5, dri: 1.5, cmp: 1.5, lon: 1, fin: 1, agi: 1, acc: 0.8 },
+  WM: { cro: 2, sta: 2, pac: 1.8, pas: 1.5, dri: 1.5, wor: 1.5, acc: 1.5, tec: 1.2, otb: 1.2, dec: 1, tea: 1, fir: 1 },
+  W:  { dri: 2.5, acc: 2.2, pac: 2, tec: 1.8, fla: 1.5, otb: 1.5, fir: 1.5, agi: 1.5, cro: 1.2, fin: 1.2, dec: 1, cmp: 1, pas: 1 },
+  ST: { fin: 3, otb: 2.5, cmp: 2, acc: 1.8, fir: 1.5, hea: 1.5, pac: 1.5, ant: 1.5, str: 1.2, tec: 1.2, dec: 1, dri: 1, jmp: 0.8 }
+};
+const OVG = { GK: 'GK', CB: 'CB', LB: 'FB', RB: 'FB', DM: 'DM', CM: 'CM', AM: 'AM', LM: 'WM', RM: 'WM', LW: 'W', RW: 'W', ST: 'ST', SS: 'ST' };
+const OUTF = ['fin','lon','pas','cro','tec','dri','fir','hea','mar','tck','dec','pos','ant','otb','vis','cmp','wor','tea','bra','fla','pac','acc','sta','str','agi','bal','jmp','cnc'];
+function ovrOf(pl, code) {
+  if (!pl || !pl.a) return 0; code = code || pl.pos; const w = OVW[OVG[code] || 'CM']; const a = pl.a; const v = k => (a[k] == null ? 10 : a[k]);
+  let s = 0, n = 0; for (const k in w) { s += v(k) * w[k]; n += w[k]; }
+  // diğer özellikler: toplam ağırlığın ~%12'si
+  const rest = code === 'GK' ? ['agi','ref','han','oo','aer','cmd','kic','pos','dec','cnc'] : OUTF; let rs = 0, rn = 0; for (const k of rest) if (!(k in w)) { rs += v(k); rn++; }
+  if (rn) { const rw = n * 0.12; s += rs / rn * rw; n += rw; }
+  let r = (s / n) * 5 - 2; if (code !== pl.pos) r *= 0.7 + 0.3 * Math.min(1, posFit(pl, code));
+  return Math.max(1, Math.min(99, Math.round(r)));
+}
+G.DB = { genAttrs, R2CA, CA2R, keyLvl, attrTarget, engAttr, GKA, ATTR, ALL, LABEL, PROF, FIT, START, build, finishPlayer, posFit, overall, ovrOf, stars, imgUrl, crestUrl, persoText, wageFor, valueFor, ageAt, hash, LG_WAGE, NAMES };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -100,10 +100,12 @@ Game.trainDay = function (d) {
   for (const k of s) {
     const x = SB[k]; if (!x || x.fixed) continue;
     if (x.f) {
-      if (x.f.form) f.form[fm] = clamp((f.form[fm] || 0.4) + x.f.form * k0 * mForm, 0, 1);
-      if (x.f.poss) f.poss = clamp(f.poss + x.f.poss * k0 * mForm, 0, 1);
-      if (x.f.press) f.press = clamp(f.press + x.f.press * k0 * mPress, 0, 1);
-      if (x.f.sp) f.sp = clamp(f.sp + x.f.sp * k0 * mSp, 0, 1);
+      // azalan verim: uyum yükseldikçe her seansın katkısı küçülür
+      const dm = v => 0.5 * Math.max(0.08, 1.05 - (v || 0.4));
+      if (x.f.form) f.form[fm] = clamp((f.form[fm] || 0.4) + x.f.form * k0 * mForm * dm(f.form[fm]), 0, 1);
+      if (x.f.poss) f.poss = clamp(f.poss + x.f.poss * k0 * mForm * dm(f.poss), 0, 1);
+      if (x.f.press) f.press = clamp(f.press + x.f.press * k0 * mPress * dm(f.press), 0, 1);
+      if (x.f.sp) f.sp = clamp(f.sp + x.f.sp * k0 * mSp * dm(f.sp), 0, 1);
     }
     if (x.a) { dev++;
       const ks = Object.keys(x.a);

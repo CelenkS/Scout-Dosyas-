@@ -69,7 +69,7 @@ Game.newCareer = function (profile, clubId) {
   Game.initStaff();
   Game.makeFixtures();
   Game.setupCups();
-  if (clubId) { Game.takeJob(clubId); S.fam.form[S.tactic.formation] = 0.85; S.fam.poss = S.fam.press = 0.55; }
+  if (clubId) { Game.takeJob(clubId); S.fam.form[S.tactic.formation] = 0.62; S.fam.poss = S.fam.press = 0.42; }
   else Game.vacateSome(), Game.mail('Menajeriniz', 'Kariyerinize hoş geldiniz', `Şu an bir kulübünüz yok. <b>İş merkezi</b>'nden teknik direktörü olmayan kulüplere başvurabilirsiniz. İtibarınız: <b>${Game.repText(S.me.rep)}</b> (${S.me.rep}/100). Sezon boyunca başarısız hocalar kovuldukça yeni kapılar açılacak.`, 'job');
   return S;
 };
@@ -298,7 +298,7 @@ Game.applyResult = function (fx, res, isUser) {
     S.fans = clamp(Math.round(S.fans + delta * 4 + (my[0] - my[1]) * 0.6), 0, 100);
     for (const p of Game.squad(S.club)) p.morale = clamp(p.morale + (r === 'G' ? 5 : r === 'B' ? 0 : -5), 0, 100);
     // maçın uyuma katkısı
-    const f = S.fam, tk = Game.mM('tac', 0.4); f.form[S.tactic.formation] = clamp((f.form[S.tactic.formation] || 0.4) + 0.025 * tk, 0, 1); f.poss = clamp(f.poss + 0.012 * tk, 0, 1); f.press = clamp(f.press + 0.012 * tk, 0, 1);
+    const f = S.fam, tk = Game.mM('tac', 0.4); const dm = v => 0.55 * Math.max(0.08, 1.05 - (v || 0.4)); f.form[S.tactic.formation] = clamp((f.form[S.tactic.formation] || 0.4) + 0.025 * tk * dm(f.form[S.tactic.formation]), 0, 1); f.poss = clamp(f.poss + 0.012 * tk * dm(f.poss), 0, 1); f.press = clamp(f.press + 0.012 * tk * dm(f.press), 0, 1);
     // gelir
     if (fx.h === S.club) { const att = Game.attendance ? Game.attendance(fx) : { n: Math.round(me.seats * 0.75) }; const inc = Math.round(att.n * (12 + me.rep * 0.45)); me.balance += inc; S.lastGate = inc; S.lastAtt = { n: att.n, seats: me.seats, d: fx.d, opp: fx.a }; fx.att = att.n; }
     S.prepFor = null; S.prepAmt = 0;
@@ -336,7 +336,7 @@ Game.advanceDay = function () {
   if (S.date.slice(5) === '06-01') Game.seasonEnd();
   if (S.date.slice(5) === '07-01' && +S.date.slice(0, 4) > S.season) Game.newSeason();
   if (Game.inWindow()) Game.aiTransfers();
-  Game.checkApps(); Game.jobOfferCheck();
+  Game.checkApps(); Game.jobOfferCheck(); if (Game.poachCheck) Game.poachCheck();
   S.jobOffers = (S.jobOffers || []).filter(o => o.until >= S.date);
   Game.transferDaily && Game.transferDaily();
   if (S.club) { Game.offerCheck(); Game.pressCheck(); }

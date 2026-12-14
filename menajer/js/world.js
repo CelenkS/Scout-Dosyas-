@@ -208,7 +208,7 @@ Game.aiBoards = function () {
       const recent = row.form.slice(-5); const rf = recent.reduce((s, x) => s + (x === 'G' ? 1 : x === 'B' ? 0.3 : -0.6), 0);
       c.bconf = clamp(c.bconf + diff * 1.6 + rf * 0.6 - (c.chair.amb - 10) * 0.08, 0, 100);
       const pat = c.chair.pat;
-      if (c.bconf < 14 + (10 - pat) * 0.8 && row.p >= 8 && rnd() < 0.35) {
+      if (c.bconf < 35 + (10 - pat) * 1.2 && row.p >= 7 && rnd() < 0.3) {
         const m = W.mgr[c.mgr]; m.club = null; m.rep = clamp(m.rep - 4, 5, 99); m.hist.push({ club: c.id, to: S.date, left: 'kovuldu' });
         c.mgr = null; c.vacantSince = S.date; c.bconf = 60; c.form = null;
         Game.news(`${c.name}'de ${m.name} görevden alındı`, `${c.name} Başkanı ${c.chair.name}, ligde ${pos + 1}. sırada bulunan takımda teknik direktör ${m.name} ile yolların ayrıldığını açıkladı.`);
@@ -228,6 +228,24 @@ Game.aiBoards = function () {
     Game.news(`${c.name}'in yeni teknik direktörü ${m.name}`, `${c.name}, boş olan teknik direktörlük koltuğu için ${m.name} ile anlaştı. Yeni hocanın oyun anlayışı: ${STYLES[m.style].n.toLowerCase()}.`);
   }
 };
+// istifa: itibar biraz düşer; yönetimle aran iyiyken istifa etmek daha çok konuşulur
+Game.resign = function () {
+  const S = Game.S, c = Game.myClub(); if (!c) return;
+  const pen = S.board.conf >= 50 ? 4 : 2; S.me.rep = clamp(S.me.rep - pen, 0, 99);
+  S.me.hist.push({ club: S.club, from: S.since, to: S.date, left: 'istifa etti' });
+  Game.mail('Başkan ' + c.chair.name, 'İstifanız kabul edildi', `${S.board.conf >= 50 ? 'Kararınıza üzüldük; bu kulübe emeğiniz için teşekkür ederiz.' : 'İstifanızı kabul ediyoruz. Yolunuz açık olsun.'}<br><br>Artık boştasınız: boştaki kulüplere başvurabilir veya gelecek teklifleri bekleyebilirsiniz.`, 'board');
+  Game.news(`${S.me.name} ${c.name}'deki görevinden istifa etti`, `${c.name} teknik direktörü ${S.me.name}, görevinden istifa ettiğini açıkladı.`);
+  c.mgr = null; c.vacantSince = S.date; S.club = null; S.unemployed = true; S.lineup = null; S.youth = []; S.jobOffers = [];
+};
+// başarılıysan teknik direktörü olan daha büyük bir kulüp de seni isteyebilir (hocasını gönderip)
+Game.poachCheck = function () {
+  const S = Game.S; if (!S.club || rnd() > 0.012) return; const me = Game.myClub();
+  if (Game.addDays(S.since, 150) > S.date) return; // yeni gelen hocaya hemen teklif gelmez
+  const cand = Object.values(Game.W.clubs).filter(c => c.mgr && c.mgr !== 'me' && c.rep >= me.rep + 4 && (c.bconf || 60) < 45 && Game.jobChance(c.id) > 0.6 && !(S.jobOffers || []).some(o => o.cid === c.id));
+  if (!cand.length) return; const c = cand[Math.floor(rnd() * Math.min(3, cand.length))];
+  const o = { id: S.id++, cid: c.id, until: Game.addDays(S.date, 6), poach: true, mgr: c.mgr }; S.jobOffers = (S.jobOffers || []).concat([o]);
+  Game.mail(c.name, 'Gizli görüşme talebi', `Başkan ${c.chair.name}: Mevcut teknik direktörümüzle yollarımızı ayırmayı düşünüyoruz ve ilk tercihimiz sizsiniz. Kabul ederseniz ${c.name} teknik direktörü olursunuz. Beklentimiz: <b>${Game.expectation(c.id).n}</b>. Teklif ${Game.fmtDate(o.until)} tarihine kadar geçerli.`, 'jobOffer', { job: o.id });
+};
 // kullanıcıya gelen iş teklifleri (başarılıysa büyük kulüpler ister)
 Game.jobOfferCheck = function () {
   const S = Game.S; if (rnd() > (S.unemployed ? 0.06 : 0.02)) return;
@@ -240,8 +258,10 @@ Game.jobOfferCheck = function () {
 Game.answerJob = function (jid, yes) {
   const S = Game.S, o = (S.jobOffers || []).find(x => x.id === jid); if (!o) return 'Bu teklif artık geçerli değil.';
   S.jobOffers = S.jobOffers.filter(x => x !== o);
-  const c = Game.C(o.cid); if (c.mgr) return `${c.name} bu arada başka bir hocayla anlaştı.`;
-  if (!yes) return 'Teklifi geri çevirdiniz.';
+  const c = Game.C(o.cid); if (c.mgr && !(o.poach && c.mgr === o.mgr)) return `${c.name} bu arada başka bir hocayla anlaştı.`;
+  if (!yes) { if (o.poach) Game.news(`${c.name}'in teklifi reddedildi`, `${S.me.name}, ${c.name}'in teknik direktörlük teklifini geri çevirdi.`); return 'Teklifi geri çevirdiniz.'; }
+  if (o.poach && c.mgr) { const m = Game.W.mgr[c.mgr]; if (m) { m.club = null; m.hist.push({ club: c.id, to: S.date, left: 'kovuldu' }); Game.news(`${c.name}'de ${m.name} görevden alındı`, `${c.name}, ${m.name} ile yollarını ayırdı. Yerine ${S.me.name} geliyor.`); } c.mgr = null; }
+  if (S.club && o.poach) { const old = Game.myClub(); Game.news(`${S.me.name} yeni kulübüne geçiyor`, `${old.name} teknik direktörü ${S.me.name}, ${c.name} ile anlaştı ve görevinden ayrıldı.`); }
   Game.takeJob(o.cid); return `${c.name}'in yeni teknik direktörüsünüz!`;
 };
 

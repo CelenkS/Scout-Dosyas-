@@ -238,7 +238,7 @@ MP.eff = function (p, k) {
   const fam = /^(dec|pos|ant|otb|tea|cnc|vis)$/.test(k) ? 0.85 + 0.15 * team.fam : 1;
   const home = (p.side === 0 && this.homeAdv ? 1.025 : 1) * (1 + (team.prep || 0));
   const fit = p.slot === 'GK' || k === 'ref' ? 1 : 0.8 + 0.2 * p.posFit;
-  return v * mor * cond * fam * home * fit;
+  return v * mor * cond * fam * home * fit * (LIFT_A.has(k) ? team.liftA || 1 : LIFT_D.has(k) ? team.liftD || 1 : 1);
 };
 MP.active = function (side) { return this.teams[side].on.filter(p => !p.out); };
 MP.gk = function (side) { return this.teams[side].on.find(p => !p.out && p.slot === 'GK') || this.active(side)[0]; };
@@ -282,10 +282,28 @@ MP.holdTime = function (p) {
 MP.leading = function (side) { return this.teams[side].st.goals > this.teams[1 - side].st.goals; };
 
 // ---------------- adım ----------------
+// maç durumu etkisi: farkı açan takım rehavete girer, geride kalan ve baskı altında boğulan takım daha istekli oynar (tek taraflı skorları sınırlar)
+// mutlak seviye normalizasyonu: alt liglerde de maç akışı (şut, pozisyon) makul kalsın; takımlar arası fark korunur
+MP.calcNorm = function () {
+  let s = 0, n = 0; for (const t of this.teams) for (const p of t.on) for (const k of ['pas', 'fir', 'dec', 'tec', 'otb']) { s += G.DB ? G.DB.engAttr(p.ca || 100, p.a[k] || 8) : (p.a[k] || 8); n++; }
+  const mean = n ? s / n : 13.5; this.nrm = clamp((13.8 - mean) * 0.85, -1.5, 6); return this.nrm;
+};
+const LIFT_A = new Set(['pas', 'fir', 'tec', 'dri', 'otb', 'vis', 'dec', 'cmp', 'fin', 'lon', 'cro', 'agi']);
+const LIFT_D = new Set(['mar', 'tck', 'pos', 'cnc', 'wor', 'ant']);
+MP.updLift = function () {
+  const [a, b] = this.teams; const tot = a.st.shots + b.st.shots; const mins = this.t / 60;
+  for (const [t, o] of [[a, b], [b, a]]) {
+    const diff = t.st.goals - o.st.goals; let la = 1, ld = 1;
+    if (diff >= 3) ld -= 0.06; else if (diff === 2) ld -= 0.03; else if (diff <= -2) la += 0.05; else if (diff === -1 && mins > 60) la += 0.03;
+    if (mins > 15 && tot >= 6) { const sh = t.st.shots / tot; if (sh < 0.32) la += (0.32 - sh) * 0.45; }
+    t.liftA = clamp(la, 1, 1.14); t.liftD = clamp(ld, 0.92, 1);
+  }
+};
 MP.step = function (dt) {
   if (this.state === 'pre') { this.kickoff(0); this.say('Hakem düdüğünü çaldı, maç başladı!', 'whistle'); }
   if (this.state === 'ht' || this.state === 'ft') return;
   this.t += dt;
+  if ((this._lt = (this._lt || 0) + dt) >= 20) { this._lt = 0; this.updLift(); }
   const lim = this.half === 1 ? 45 * 60 + this.stoppage[0] : this.half === 2 ? 90 * 60 + this.stoppage[1] : this.half === 3 ? 105 * 60 + 30 : 120 * 60 + 60;
   if (this.half === 1 && this.t >= 44.5 * 60 && !this.stoppage[0]) { this.stoppage[0] = 60 * (1 + Math.floor(this.rng() * 3)); this.say('Dördüncü hakem ' + (this.stoppage[0] / 60) + ' dakika uzatma gösterdi.', 'n'); }
   if (this.half === 2 && this.t >= 89.5 * 60 && !this.stoppage[1]) { const ev = this.events.filter(e => e.type === 'goal' || e.type === 'sub' || e.type === 'card' || e.type === 'injury').length; this.stoppage[1] = 60 * clamp(2 + Math.floor(ev / 4 + this.rng() * 2), 2, 7); this.say('Dördüncü hakem ' + (this.stoppage[1] / 60) + ' dakika uzatma gösterdi.', 'n'); }
@@ -559,13 +577,13 @@ MP.tackle = function (d, p) {
   const foulP2 = inBoxT ? foulP * 0.18 : pax > 75 ? foulP * 0.7 : foulP;
   const r = this.rng();
   if (r < foulP2) { this.foul(d, p, hard); return; }
-  const win = sig((att - dfn) / 3.2 - 0.2);
+  const win = sig((att - dfn) / 4.6 + 0.12);
   if (this.rng() < win) {
     d.s.tck++; this.teams[d.side].st.tackles++;
     this.fx('tackle', d);
     if (this.rng() < 0.7) this.giveBall(d); else this.loose(d.x, d.y, 4);
     if (this.detail && this.rng() < 0.25) this.say(d.sn + ' araya girip topu kaptı.', 'def', d.side);
-  } else { d.beatenUntil = this.t + 1.6; d.stunUntil = this.t + 0.6; if (p.carry) { p.s.drib++; this.teams[p.side].st.drib++; } if (p.hold > 0.5) p.hold = 0.5; this.fx('beat', p); }
+  } else { d.beatenUntil = this.t + 1.6; d.stunUntil = this.t + 0.6; if (p.carry && this.t - (p.lastBeat || -9) > 4) { p.lastBeat = this.t; p.s.drib++; this.teams[p.side].st.drib++; } if (p.hold > 0.5) p.hold = 0.5; this.fx('beat', p); }
 };
 MP.foul = function (d, p, hard) {
   p.stunUntil = this.t + 1.8; p.fallT = this.t; this.fx('foul', d);
@@ -696,7 +714,7 @@ MP.decide = function (p) {
       if (free) w *= 1.3 * prog;
       cands.push({ k: 'carry', cx, cy, w });
     } else {
-      let w = 0.019 * pr.dribble * drF * (ax > 60 ? 0.95 : ax > 40 ? 0.7 : 0.3) * (cutting ? 1.5 : 1) * (cone < 4.5 ? 1 : 0.7);
+      let w = 0.011 * pr.dribble * drF * (ax > 60 ? 0.95 : ax > 40 ? 0.7 : 0.3) * (cutting ? 1.5 : 1) * (cone < 4.5 ? 1 : 0.7);
       if (/CB|GK/.test(p.slot)) w *= 0.2;
       const cx = Math.min(ax + 7 * (cutting ? 0.5 : 1), 102), cy = clamp(ay + (cutting ? dirY * 6 : (this.rng() - 0.5) * 6), 2, 66);
       cands.push({ k: 'takeon', cx, cy, w });
@@ -747,7 +765,7 @@ MP.execute = function (p, c, ax, ay, opps) {
     const d = this.nearestOpp(p, 6); if (!d) { p.carry = [c.cx, c.cy]; p.hold = 1; return; }
     const att = this.eff(p, 'dri') * 0.45 + this.eff(p, 'agi') * 0.2 + this.eff(p, 'acc') * 0.15 + this.eff(p, 'fla') * 0.1 + this.eff(p, 'tec') * 0.1;
     const df = this.eff(d, 'tck') * 0.35 + this.eff(d, 'mar') * 0.15 + this.eff(d, 'pos') * 0.2 + this.eff(d, 'acc') * 0.15 + this.eff(d, 'agi') * 0.15;
-    const ok = this.rng() < sig((att - df) / 2.6 - (ax > 75 ? 0.95 : 0.7));
+    const ok = this.rng() < sig((att - df) / 3.6 - (ax > 75 ? 0.95 : 0.7));
     const sd = (d.y > p.y ? -1 : 1) * (this.rng() < 0.7 ? 1 : -1);
     p.duel = { d, t: 0, dur: 0.7 + this.rng() * 0.35, ok, cx: c.cx, cy: c.cy, s: sd, ax, x0: p.x, y0: p.y }; p.hold = 99; p.carry = null;
     this.fx('duel', p);

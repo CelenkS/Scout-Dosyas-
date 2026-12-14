@@ -10,7 +10,7 @@ UI.screen('comps', function () {
   const S = Game.S; const myLg = S.club ? Game.myClub().lg : 'TR1';
   const comp = UI.tab.comp || myLg;
   const myComps = S.club ? [...new Set(Game.allFixturesOf(S.club).map(m => m.comp))] : [myLg];
-  const chips = myComps.map(c => `<button class="chip ${comp === c ? 'on' : ''}" data-tab="${c}" data-tabk="comp">${esc(Game.compName(c))}</button>`).join('') + `<button class="chip" data-act="pickcomp">Diğer turnuvalar</button>`;
+  const chips = myComps.map(c => `<button class="chip ${comp === c ? 'on' : ''}" data-tab="${c}" data-tabk="comp">${esc(Game.compName(c))}</button>`).join('') + `<button class="chip" data-act="pickcomp">Diğer ligler ve turnuvalar +</button>`;
   let h = UI.ph(esc(Game.compName(comp)), Game.L(comp) ? esc(Game.L(comp).country) : (S.cups[comp] && S.cups[comp].type === 'euro' ? 'Avrupa' : ''), false) + `<div class="chips" style="margin-bottom:12px">${chips}</div>`;
   if (Game.L(comp)) h += leagueView(comp); else if (S.cups[comp]) h += S.cups[comp].type === 'euro' ? euroView(comp) : cupView(comp);
   return h;
@@ -83,11 +83,43 @@ function euroView(id) {
 UI.act('euwk', d => { UI.st['eu' + d.l] = +d.v; UI.render(); });
 
 // ---------------- takvim ----------------
-UI.screen('calendar', function () {
+function calMine() {
   const S = Game.S; const all = Game.allFixturesOf(S.club);
   const months = {}; all.forEach(m => (months[m.d.slice(0, 7)] = months[m.d.slice(0, 7)] || []).push(m));
-  return UI.ph('Takvim', `${all.length} maç · ${all.filter(m => m.hg != null).length} oynandı`) + Object.entries(months).map(([k, l]) => `<div class="sec"><h2>${Game.fmtDate(k + '-01').split(' ').slice(1).join(' ')}</h2></div><div class="card flat list">${l.map(m => `<div>${UI.fxRow(m, { comp: true })}</div>`).join('')}</div>`).join('');
+  return Object.entries(months).map(([k, l]) => `<div class="sec"><h2>${Game.fmtDate(k + '-01').split(' ').slice(1).join(' ')}</h2></div><div class="card flat list">${l.map(m => `<div>${UI.fxRow(m, { comp: true })}</div>`).join('')}</div>`).join('');
+}
+// lig fikstürü (hafta hafta) ve başka bir takımın maçları
+UI.screen('calendar', function () {
+  const S = Game.S; const myLg = S.club ? Game.C(S.club).lg : Object.keys(S.fixtures)[0];
+  const [sg, v] = UI.seg('calV', [['me', 'Maçlarım'], ['lg', 'Lig fikstürü'], ['club', 'Takım fikstürü']], 'me');
+  const all = S.club ? Game.allFixturesOf(S.club) : [];
+  let h = UI.ph('Fikstür', S.club ? `${all.length} maç · ${all.filter(m => m.hg != null).length} oynandı` : '') + `<div style="margin-bottom:12px">${sg}</div>`;
+  if (v === 'me') return h + (S.club ? calMine() : '<div class="empty">Bir kulübün yok.</div>');
+  const lgs = Object.keys(S.fixtures).filter(l => Game.W.leagues[l]);
+  const lg = lgs.includes(UI.st.calL) ? UI.st.calL : myLg;
+  const lgSel = `<select class="inp" data-calsel="calL" style="max-width:280px">${lgs.sort((a, b) => (a === myLg ? -1 : b === myLg ? 1 : a < b ? -1 : 1)).map(l => `<option value="${l}" ${l === lg ? 'selected' : ''}>${esc(Game.compName(l))}</option>`).join('')}</select>`;
+  const rounds = S.fixtures[lg] || [];
+  if (v === 'lg') {
+    let cur = rounds.findIndex(r => r.some(m => m.hg == null)); if (cur < 0) cur = rounds.length - 1;
+    const ri = UI.st.calR != null && UI.st.calRL === lg ? clamp(UI.st.calR, 0, rounds.length - 1) : cur;
+    const r = rounds[ri] || [];
+    h += `<div class="row" style="gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap">${lgSel}<span class="grow"></span><button class="btn sm" data-act="calR" data-v="${ri - 1}" ${ri <= 0 ? 'disabled' : ''}>${ic('back')} Önceki hafta</button><b>${ri + 1}. hafta</b><span class="mu sm">${r[0] ? shortD(r[0].d) : ''}</span><button class="btn sm" data-act="calR" data-v="${ri + 1}" ${ri >= rounds.length - 1 ? 'disabled' : ''}>Sonraki hafta ${ic('next')}</button>${ri !== cur ? `<button class="btn sm" data-act="calR" data-v="${cur}">Bu hafta</button>` : ''}</div>`;
+    h += `<div class="card flat list">${r.map(m => `<div>${UI.fxRow(m)}</div>`).join('') || '<div class="empty">Maç yok.</div>'}</div>`;
+    return h;
+  }
+  const clubs = (Game.W.leagues[lg] || { clubs: [] }).clubs.map(Game.C).sort((a, b) => a.name < b.name ? -1 : 1);
+  const cid = clubs.some(c => c.id === UI.st.calC) ? UI.st.calC : (clubs.find(c => c.id !== S.club) || clubs[0] || {}).id;
+  h += `<div class="row" style="gap:10px;margin-bottom:12px;flex-wrap:wrap">${lgSel}<select class="inp" data-calsel="calC" style="max-width:280px">${clubs.map(c => `<option value="${c.id}" ${c.id === cid ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>${cid ? `<button class="btn sm" data-cid="${cid}">Kulübü incele</button>` : ''}</div>`;
+  if (!cid) return h;
+  const fx = Game.allFixturesOf(cid).slice().sort((a, b) => a.d < b.d ? -1 : 1);
+  const pl = fx.filter(m => m.hg != null); const w = pl.filter(m => (m.h === cid ? m.hg - m.ag : m.ag - m.hg) > 0).length, d = pl.filter(m => m.hg === m.ag).length;
+  h += `<div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="l">Oynanan</div><div class="v">${pl.length}</div></div><div class="kpi"><div class="l">G / B / M</div><div class="v">${w} / ${d} / ${pl.length - w - d}</div></div><div class="kpi"><div class="l">Son 5</div><div class="v">${pl.slice(-5).map(m => { const g = m.h === cid ? m.hg - m.ag : m.ag - m.hg; return `<i class="frm ${g > 0 ? 'w' : g < 0 ? 'l' : 'd'}">${g > 0 ? 'G' : g < 0 ? 'M' : 'B'}</i>`; }).join('') || '–'}</div></div></div>`;
+  const months = {}; fx.forEach(m => (months[m.d.slice(0, 7)] = months[m.d.slice(0, 7)] || []).push(m));
+  return h + Object.entries(months).map(([k, l]) => `<div class="sec"><h2>${Game.fmtDate(k + '-01').split(' ').slice(1).join(' ')}</h2></div><div class="card flat list">${l.map(m => `<div>${UI.fxRow(m, { comp: true })}</div>`).join('')}</div>`).join('');
 });
+UI.act('calR', d => { UI.st.calR = +d.v; UI.st.calRL = UI.st.calL || (Game.S.club ? Game.C(Game.S.club).lg : null); UI.render(); });
+document.addEventListener('change', e => { const el = e.target; if (!el.dataset || !el.dataset.calsel) return; const k = el.dataset.calsel; UI.st[k] = k === 'calC' ? +el.value : el.value; if (k === 'calL') { UI.st.calR = null; UI.st.calC = null; } UI.render(); });
+
 
 // ---------------- transfer ----------------
 UI.screen('transfers', function () {

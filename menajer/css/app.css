@@ -1951,3 +1951,27 @@ select.cs-native{display:none!important}
 .pso .btn[hidden]{display:none}
 .wp-go svg{width:18px;height:18px;flex:none}
 .rep-w{position:absolute;inset:0;pointer-events:none;z-index:7}.rep-w .rep-b{pointer-events:auto}
+/* özet modu: pozisyon yokken saha gizlenir */
+.ptch.skip canvas,.ptch.skip #mflash,.ptch.skip #mset{visibility:hidden}
+.mskip{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(ellipse at center,#173B2A 0%,#0E2219 70%);color:#fff;text-align:center;padding:20px;z-index:4}
+.msk-c{font:700 44px var(--fh);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.msk-s{font-size:16px;color:var(--tx2)}.msk-s b{font:700 20px var(--fh);color:#fff;margin:0 6px}
+.msk-l{font-size:13px;color:var(--mu)}
+.msk-t{max-width:520px;font-size:14px;color:var(--tx2);margin-top:6px;padding:8px 12px;border-radius:8px;background:rgba(0,0,0,.25)}
+.mctl .hlseg{order:4}
+/* sorumluluklar */
+.card.rs,.rs-wrap>.card{display:block;width:100%;padding:0}
+.rs-wrap{max-width:1080px}
+.rs-wrap>.card:not(.rs){padding:16px}
+.rs-row{display:grid;grid-template-columns:minmax(180px,240px) 1fr;gap:14px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.rs-row:last-child{border-bottom:0}
+.rs-h{display:flex;flex-direction:column;gap:2px}
+.rs-seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px}
+.rs-seg button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--s2);color:var(--tx);cursor:pointer;min-width:0}
+.rs-seg button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.rs-seg button.on{border-color:var(--gold);background:rgba(244,197,66,.09);box-shadow:inset 0 0 0 1px var(--gold)}
+.rs-kv{display:flex;flex-wrap:wrap;gap:8px 22px}
+.rs-kv span{display:flex;flex-direction:column;gap:2px}
+.rs-kv i{font-style:normal;font-size:12px;color:var(--mu)}
+.rs-ban{display:flex;align-items:center;gap:12px;margin-bottom:12px;border-color:rgba(244,197,66,.4)}
+@media (max-width:700px){.rs-row{grid-template-columns:1fr;gap:8px}}

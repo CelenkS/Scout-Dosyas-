@@ -6,12 +6,25 @@ const { esc, crest, face, posB, ovr, bar, form, money, ic } = UI;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const app = () => document.getElementById('app');
 const SPEEDS = [[2.6, 'Yavaş'], [5, 'Normal'], [11, 'Hızlı'], [65, 'Turbo']];
+// izleme modu: tümü / genel özet / önemli anlar; özet modlarında yalnızca tehlikeli anlar gösterilir, arada süre hızla akar
+const HLM = [['full', 'Tümü'], ['ext', 'Genel özet'], ['key', 'Önemli anlar']];
+const hlGet = () => { try { const v = localStorage.getItem('menajer_hl'); return HLM.some(h => h[0] === v) ? v : 'full'; } catch (e) { return 'full'; } };
+function hotNow(m, key) {
+  const b = m.ball, r = m.restart;
+  if (r) { if (r.type === 'pen' || r.type === 'corner') return true; if (r.type === 'fk' && r.spot) { const ag = m.dir(r.side) > 0 ? 105 : 0; return Math.abs(ag - r.spot[0]) < (key ? 27 : 40); } return false; }
+  if (b.flight && b.flight.shot) return true;
+  const ag = m.dir(m.poss) > 0 ? 105 : 0; return Math.abs(ag - b.x) < (key ? 15 : 34) && Math.abs(b.y - 34) < (key ? 17 : 28);
+}
+function skipUI(on) { const x = M(); const pt = document.querySelector('.ptch'); if (!pt) return; pt.classList.toggle('skip', on); let el = document.getElementById('mskip');
+  if (on && !el) { el = document.createElement('div'); el.id = 'mskip'; el.className = 'mskip'; pt.appendChild(el); } if (!on && el) el.remove(); if (on) skipTxt(); }
+function skipTxt() { const x = M(), el = document.getElementById('mskip'); if (!el || !x) return; const m = x.m; const lc = m.commentary[m.commentary.length - 1];
+  el.innerHTML = `<div class="msk-c">${m.minute()}</div><div class="msk-s">${esc(m.teams[0].short)} <b>${m.teams[0].st.goals}–${m.teams[1].st.goals}</b> ${esc(m.teams[1].short)}</div><div class="msk-l">${x.hl === 'key' ? 'Önemli anlar' : 'Genel özet'}: bir sonraki pozisyon bekleniyor</div>${lc ? `<div class="msk-t">${esc(lc.txt)}</div>` : ''}`; }
 const spdGet = () => { try { const r = localStorage.getItem('menajer_speed'); const v = r == null ? 1 : +r; return v >= 0 && v <= 3 ? v : 1; } catch (e) { return 1; } };
 
 UI.openMatch = function (fx) {
   const S = Game.S;
   const side = fx.h === S.club ? 0 : 1;
-  UI.match = { zoom: (() => { try { const v = localStorage.getItem('menajer_zoom'); return v == null ? 1 : +v; } catch (e) { return 1; } })(), view: (() => { try { return localStorage.getItem('menajer_view') || '2d'; } catch (e) { return '2d'; } })(), fx, side, phase: 'pre', m: null, speed: spdGet(), playing: false, tab: 'comm', preTab: 'opp', shown: 0, pressDone: {}, talks: {} };
+  UI.match = { hl: hlGet(), zoom: (() => { try { const v = localStorage.getItem('menajer_zoom'); return v == null ? 1 : +v; } catch (e) { return 1; } })(), view: (() => { try { return localStorage.getItem('menajer_view') || '2d'; } catch (e) { return '2d'; } })(), fx, side, phase: 'pre', m: null, speed: spdGet(), playing: false, tab: 'comm', preTab: 'opp', shown: 0, pressDone: {}, talks: {} };
   window.scrollTo(0, 0);
   drawPre();
 };
@@ -70,6 +83,7 @@ const MA = {
   skippress() { Game.S.pendingPress = null; Game.S.board.conf = clamp(Game.S.board.conf - 1, 0, 100); M().preTab = 'opp'; drawPre(); },
   totalk() { const x = M(); x.m = Game.buildMatch(x.fx); x.att = Game.attendance(x.fx); x.m.on(onEvent); talkSheet('pre', () => { try { x.m.say(Game.crowdLine('kickoff', x), 'crowd'); } catch (e) {} startLive(); }); },
   play() { const x = M(); x.playing = !x.playing; if (x.playing) { x.last = performance.now(); loop(); } crowdAmb(true); drawCtl(); },
+  hl(d) { const x = M(); x.hl = d.v; x.inMom = false; try { localStorage.setItem('menajer_hl', d.v); } catch (e) {} skipUI(d.v !== 'full'); if (d.v === 'full') paint(1); drawCtl(); },
   speed(d) { M().speed = +d.v; try { localStorage.setItem('menajer_speed', d.v); } catch (e) {} drawCtl(); },
   zoom() { const x = M(); x.zoom = ((x.zoom == null ? 1 : x.zoom) + 1) % 3; try { localStorage.setItem('menajer_zoom', x.zoom); } catch (e) {} drawCtl(); paint(1); },
   view() { const x = M(); x.view = x.view === '2d' ? '3d' : '2d'; try { localStorage.setItem('menajer_view', x.view); } catch (e) {} drawCtl(); paint(1); },
@@ -239,11 +253,13 @@ function drawLive() {
   app().querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { x.tab = b.dataset.mt; app().querySelectorAll('[data-mt]').forEach(y => y.classList.toggle('on', y === b)); x.shown = 0; drawPane(true); });
   x.cv = document.getElementById('mcv'); sizeCanvas(); window.onresize = sizeCanvas;
   drawCtl(); drawPane(true); drawXi(true); paint(1);
+  if (x.hl && x.hl !== 'full' && !x.inMom) skipUI(true);
 }
 function sizeCanvas() { const x = M(); if (!x || !x.cv) return; const r = x.cv.getBoundingClientRect(); const d = window.devicePixelRatio || 1; x.cv.width = Math.round(r.width * d); x.cv.height = Math.round(r.height * d); paint(1); }
 function drawCtl() {
   const x = M(); const el = document.getElementById('mctl'); if (!el) return;
   el.innerHTML = `<button class="btn ${x.playing ? '' : 'pri'}" data-m="play" aria-label="${x.playing ? 'Duraklat' : 'Oynat'}">${ic(x.playing ? 'pause' : 'play')}</button>
+    <div class="seg grow hlseg">${HLM.map(([k, n]) => `<button class="${(x.hl || 'full') === k ? 'on' : ''}" data-m="hl" data-v="${k}">${n}</button>`).join('')}</div>
     <div class="seg grow">${SPEEDS.map((s, i) => `<button class="${x.speed === i ? 'on' : ''}" data-m="speed" data-v="${i}">${s[1]}</button>`).join('')}</div>
     <button class="btn" data-m="view" aria-label="Kamera">${x.view === '2d' ? '3D' : '2D'}</button>${x.view === '2d' ? `<button class="btn" data-m="zoom" aria-label="Yakınlık"><span class="sm">${['Geniş', 'Orta', 'Yakın'][x.zoom == null ? 1 : x.zoom]}</span></button>` : ''}<button class="btn" data-m="subs">${ic('swap')} <span class="sm">${x.m.teams[x.side].subsLeft}</span></button><button class="btn" data-m="tac">${ic('tactic')}</button><button class="btn" data-m="snd" aria-label="Ses" title="Stat sesi">${Crowd.Snd.on ? SND_ON : SND_OFF}</button><button class="btn" data-m="skip" aria-label="Sonuca git">${ic('ff')}</button>`;
   bindM(el);
@@ -255,10 +271,16 @@ function loop() {
   if (!(x.hold > 0) && x.repBuf) { const rb = x.repBuf; x.repBuf = null; return startReplay(rb); }
   // tehlikeli bölgede (kaleye yakın) yavaş ve normal hızda oyunu biraz daha ağırlaştır: pozisyonlar okunabilsin
   const bx = x.m.ball ? x.m.ball.x : 52; const near = bx < 30 || bx > 75; const mid = bx > 38 && bx < 67 && !x.m.ball.flight; const slow = x.speed <= 1 && near ? 0.62 : x.speed === 2 && near ? 0.8 : x.speed <= 2 && mid ? 1.35 : 1;
-  x.acc += dt * SPEEDS[x.speed][0] * slow;
-  let steps = 0;
-  const ST = 0.1; while (x.acc >= ST && steps < 900 && x.phase === 'live' && !(x.hold > 0)) { snap(); x.m.step(ST); recFrame(x); x.acc -= ST; steps++; if (x.m.state !== 'play') break; }
-  paint(clamp(x.acc / ST, 0, 1));
+  const hlm = x.speed < 3 ? (x.hl || 'full') : 'full', key = hlm === 'key'; const skipping = hlm !== 'full' && !x.inMom;
+  x.acc += dt * (skipping ? 110 : SPEEDS[x.speed][0] * slow);
+  let steps = 0, lead = null;
+  const ST = 0.1; while (x.acc >= ST && steps < 900 && x.phase === 'live' && !(x.hold > 0)) { snap(); x.m.step(ST); recFrame(x); x.acc -= ST; steps++;
+    if (hlm !== 'full') { const h = hotNow(x.m, key);
+      if (x.inMom) { if (h) x.hlT = x.m.t + (key ? 2 : 4); else if (x.m.t > (x.hlT || 0)) { x.inMom = false; skipUI(true); x.acc = 0; break; } }
+      else if (h) { x.inMom = true; x.hlT = x.m.t + (key ? 3 : 5); x.acc = 0; skipUI(false); lead = (x.rec || []).slice(-(key ? 34 : 26)); break; } }
+    if (x.m.state !== 'play') break; }
+  if (lead && lead.length > 6) { x.cam = null; return startReplay(lead, { quiet: true, rate: SPEEDS[x.speed][0] * 10 * 0.7 }); }
+  if (hlm !== 'full' && !x.inMom) skipTxt(); else paint(clamp(x.acc / ST, 0, 1));
   updHud(); crowdTick(now);
   const st = x.m.state;
   if (st === 'ht' || st === 'etb' || st === 'ft') { x.playing = false; x.acc = 0; drawCtl(); return phaseBreak(st); }
@@ -268,14 +290,15 @@ function loop() {
 function capFrame(m) { const ps = []; for (const t of m.teams) for (const p of t.on) ps.push([p, p.x, p.y, p.kickT, p.diveT, p.fallT, p.stunUntil, p.out]); const b = m.ball; return { t: m.t, ps, b: [b.x, b.y, b.z || 0], own: b.owner, fl: b.flight, poss: m.poss }; }
 function putFrame(m, f) { for (const [p, px, py, kt, dv, fa, su, out] of f.ps) { p.x = px; p.y = py; p.kickT = kt; p.diveT = dv; p.fallT = fa; p.stunUntil = su; p.out = out; } m.t = f.t; const b = m.ball; b.x = f.b[0]; b.y = f.b[1]; b.z = f.b[2]; b.owner = f.own; b.flight = f.fl; m.poss = f.poss; }
 function recFrame(x) { const r = x.rec = x.rec || []; r.push(capFrame(x.m)); if (r.length > 90) r.shift(); if (x.wantRep) { x.wantRep = false; x.repBuf = r.slice(-62); } }
-function startReplay(buf) {
+function startReplay(buf, opt) {
+  opt = opt || {};
   const x = M(), m = x.m; const live = capFrame(m); x.phase = 'replay'; let i = 0, acc = 0, last = performance.now();
-  const host = document.querySelector('.ptch'); let el = null; if (host) { el = document.createElement('div'); el.className = 'rep-w'; host.appendChild(el); } if (el) el.innerHTML = `<div class="rep-b"><span class="rep-dot"></span>Tekrar<button class="rep-skip" id="repSkip">Geç</button></div>`;
+  const host = document.querySelector('.ptch'); let el = null; if (host) { el = document.createElement('div'); el.className = 'rep-w'; host.appendChild(el); } if (el && !opt.quiet) el.innerHTML = `<div class="rep-b"><span class="rep-dot"></span>Tekrar<button class="rep-skip" id="repSkip">Geç</button></div>`;
   const end = () => { if (x.phase !== 'replay') return; putFrame(m, live); x.prev = null; if (el) el.remove(); x.phase = 'live'; x.last = performance.now(); paint(1); if (x.playing) loop(); };
   const sk = document.getElementById('repSkip'); if (sk) sk.onclick = end;
-  const step = () => { if (x.phase !== 'replay' || M() !== x) return; const now = performance.now(); acc += Math.min(0.1, (now - last) / 1000) * 6.5; last = now;
+  const step = () => { if (x.phase !== 'replay' || M() !== x) return; const now = performance.now(); acc += Math.min(0.1, (now - last) / 1000) * (opt.rate || 6.5); last = now;
     while (acc >= 1 && i < buf.length - 1) { acc -= 1; i++; }
-    if (i >= buf.length - 1) { setTimeout(end, 600); return; }
+    if (i >= buf.length - 1) { if (opt.quiet) end(); else setTimeout(end, 600); return; }
     putFrame(m, buf[i]); const pv = buf[i - 1] || buf[i]; const pr = x.prev = {}; for (const [p, px, py] of pv.ps) pr[p.id] = [px, py]; pr.ball = pv.b.slice(); putFrame(m, buf[i]);
     paint(clamp(acc, 0, 1)); requestAnimationFrame(step); };
   putFrame(m, buf[0]); requestAnimationFrame(step);

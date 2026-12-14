@@ -24,7 +24,8 @@ function roleScore(p, rid) { const k = RKEY[rid]; if (!p || !k) return 10; let s
 function roleStars(p, rid, code) {
   if (!p) return 0; const fit = DB.posFit(p, code);
   const base = UI.toStars(UI.rt(p)); const all = Object.values(p.a).filter(v => v > 0); const avg = all.reduce((a, b) => a + b, 0) / Math.max(1, all.length);
-  let st = base + (roleScore(p, rid) - avg) * 0.32 - (fit < 0.95 ? (0.95 - fit) * 6 : 0);
+  // yıldız asıl yeteneği gösterir; rol yalnızca küçük bir artı/eksi yapar, uygun olmayan mevki düşürür
+  let st = base + clamp((roleScore(p, rid) - avg) * 0.12, -0.75, 0.5) - (fit < 0.95 ? (0.95 - fit) * 6 : 0);
   return clamp(Math.round(st * 2) / 2, 0.5, 5);
 }
 Game.roleStars = roleStars; Game.roleScore = roleScore;
@@ -257,7 +258,8 @@ function spTab(tac, fam, xi) {
   const tk = (k, n, at) => { const best = pl.slice().sort((a, b) => b.a[at] - a.a[at]).slice(0, 4); const curP = sp[k] ? Game.P(sp[k]) : null;
     return `<div class="sp-tk"><div class="sp-tkh"><b>${n}</b><span class="mu xs">${curP ? esc(curP.name) + ' · ' + curP.a[at] : 'Otomatik: en iyi ' + (best[0] ? esc(Game.shortN(best[0].name)) : '–')}</span></div>
       <div class="sp-tko"><button class="${!sp[k] ? 'on' : ''}" data-act="sptk" data-k="${k}" data-v="">Otomatik</button>${best.map(p => `<button class="${sp[k] === p.id ? 'on' : ''}" data-act="sptk" data-k="${k}" data-v="${p.id}">${face(p, 20)}<span>${esc(Game.shortN(p.name))}</span><i>${p.a[at]}</i></button>`).join('')}</div></div>`; };
-  return `<div class="sp-wrap"><div class="sp-side"><div class="card"><h3 style="margin:0 0 8px">Korner planı</h3>${cornerSVG(sp)}
+  const rsp = Game.spResp ? Game.spResp() : 'me'; const rs = rsp !== 'me' ? (Game.S.staff || {})[rsp] : null;
+  return `${rsp !== 'me' ? `<div class="card rs-ban"><span class="grow">Duran topları <b>${rs ? esc(rs.name) : 'ekibin'}</b> (${rsp === 'sp' ? 'duran top antrenörü' : 'yardımcı antrenör'}) yönetiyor. Bir ayarı değiştirirsen sorumluluk sana geçer.</span><button class="btn sm" data-act="resp" data-k="sp" data-v="me">Devral</button></div>` : ''}<div class="sp-wrap"><div class="sp-side"><div class="card"><h3 style="margin:0 0 8px">Korner planı</h3>${cornerSVG(sp)}
       <div class="sp-lg"><span><i class="cp-i a"></i>Hücumcu</span><span><i class="cp-i k"></i>Rakip kaleci</span><span><i class="cp-i z"></i>Hedef bölge</span></div></div>
       <div class="card"><div class="row"><h3 class="grow" style="margin:0">Duran top uyumu</h3><b class="num">%${Math.round(fam.sp * 100)}</b></div><div style="margin-top:8px">${UI.bar(fam.sp * 100, 'var(--gold)')}</div><p class="mu xs" style="margin:8px 0 0">Rutinler antrenmanda oturur. Değiştirdikçe uyum düşer, duran top antrenmanı geri getirir.</p></div></div>
     <div><div class="ti-sec"><h3>Hücumda</h3><div class="ti-grid">${SPI.filter(i => i.g === 'att').map(i => spCard(i, sp)).join('')}</div></div>

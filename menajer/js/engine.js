@@ -673,7 +673,7 @@ MP.decide = function (p) {
     if (ax < 40 && tac.buildUp === 'short') { if (d > 28) w *= 0.35; else if (d < 20) w *= 1.3; }
     if (ax < 45 && tac.buildUp === 'long' && rx - ax > 28) w *= 2.2;
     if (r.slot === 'GK') w *= 0.35;
-    if (!isGK && ax > 30 && ax < 78 && rx > ax + 6) w *= 1.12; // orta alanda ileri oyna
+    if (!isGK && ax > 30 && ax < 78 && rx > ax + 6) w *= 1.2; // orta alanda ileri oyna
     if (team.st.goals > this.teams[oppSide].st.goals && this.t * CLK > 80 * 60 && rx < ax) w *= 1.3;
     // aynı oyuncuya hemen geri pas (verkaç dışında) ve kendi ceza sahası önünde yatay pas: kötü karar
     if (p.lastPassFrom === r && this.t - (p.lastPassT || 0) < 4 && rx < ax + 6) w *= 0.35;
@@ -697,7 +697,7 @@ MP.decide = function (p) {
   const goalD = hyp(L - ax, ay - CY);
   if (thr) { /* taç: yalnızca pas */ } else if (goalD < 34 && !isGK) {
     const xg = xgOf(ax, ay) * (press < 1.6 ? 0.6 : press < 3 ? 0.85 : 1);
-    let w = Math.pow(xg, 1.25) * 0.4 * pr.shoot;
+    let w = Math.pow(xg, 1.25) * 0.47 * pr.shoot;
     if (goalD > 18) { const lonF = Math.pow(this.eff(p, 'lon') / 12, 1.5); w *= lonF * (tac.approach === 'shootSight' ? 2.2 : tac.approach === 'workBox' ? 0.3 : 1);
       if (goalD < 31 && press > 2 && Math.abs(ay - CY) < 16) w += (press > 4 ? 0.022 : 0.014) * lonF * pr.shoot * (tac.approach === 'shootSight' ? 2.6 : tac.approach === 'workBox' ? 0.12 : 0.55) * [0.6, 1, 1.5][tac.shotFilter ?? 1]; }
     if (tac.approach === 'workBox' && xg < 0.07) w *= 0.4;
@@ -944,7 +944,7 @@ MP.doShot = function (p, ax, ay, header, ctx) {
   const gk = this.gk(1 - side);
   const gkS = gk ? (this.eff(gk, 'ref') * 0.45 + this.eff(gk, 'oo') * (longR ? 0.1 : 0.3) + this.eff(gk, 'han') * 0.15 + this.eff(gk, 'pos') * (longR ? 0.3 : 0.1)) : 5;
   const sk = longR && !header ? 0.34 + Math.pow(skill / 20, 1.5) * 1.35 : 0.42 + Math.pow(skill / 20, 1.3) * 1.04;
-  const goalP = clamp(xg * 0.47 * sk * (1.3 - gkS / 20 * 0.62), 0.004, 0.9);
+  const goalP = clamp(xg * 0.44 * sk * (1.3 - gkS / 20 * 0.62), 0.004, 0.9);
   // blok
   let blockP = 0; for (const o of this.active(1 - side)) { if (o === gk) continue; const [ox, oy] = this.tp(side, o.x, o.y); if (ox > ax && ox < L) { const [dl] = segDist(ox, oy, ax, ay, L, CY); if (dl < 1.3) blockP += 0.15; } }
   blockP = clamp(blockP, 0, 0.45) * (header ? 0.3 : 1);

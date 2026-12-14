@@ -176,4 +176,32 @@ Game.monthly = function () {
     if (n) p.adh = (p.adh || []).concat([{ d: S.date, m }]).slice(-12);
   }
 };
+
+// ---- duran top sorumluluğu: 'me' | 'asst' | 'sp' (duran top antrenörü) ----
+Game.spResp = () => { const t = Game.trainInit(); const v = (t.deleg || {}).sp; return v === 'asst' || v === 'sp' ? v : 'me'; };
+Game.spSkill = function (who) {
+  const st = Game.S.staff || {}; const s = who === 'sp' ? st.sp : st.asst; if (!s) return 4;
+  return who === 'sp' ? s.a.spc * 0.8 + s.a.tac * 0.2 : s.a.spc * 0.55 + s.a.tac * 0.45;
+};
+// sorumlu kişi kadroya göre kullanıcıları ve korner planını seçer; zayıf antrenör daha kötü seçer (sabit, her hafta değişmez)
+Game.spAuto = function (quiet) {
+  const S = Game.S; const who = Game.spResp(); if (who === 'me' || !S.club) return null;
+  const q = clamp((Game.spSkill(who) - 3) / 15, 0.06, 0.94); const xi = Game.myXI().filter(p => p && p.pos !== 'GK'); if (xi.length < 5) return null;
+  const nz = p => (((p.id * 7919) % 11) - 5) * (1 - q) * 0.9;
+  const best = k => xi.slice().sort((a, b) => (b.a[k] || 0) + nz(b) - (a.a[k] || 0) - nz(a));
+  const sp = S.tactic.sp; const before = JSON.stringify(sp);
+  const cr = best('cor'); sp.cornerTakerL = cr[0].id; sp.cornerTakerR = (cr[1] || cr[0]).id; sp.fkTaker = best('fk')[0].id; sp.penTaker = best('pen')[0].id;
+  const air = xi.map(p => (p.a.hea || 10) * 0.6 + (p.a.jmp || 10) * 0.4).sort((a, b) => b - a).slice(0, 5); const ar = air.reduce((x, y) => x + y, 0) / air.length;
+  const good = q > 0.45; // iyi antrenör kadroya uygun plan kurar
+  sp.cornerTarget = !good ? 'mixed' : ar >= 14 ? 'far' : ar >= 12 ? 'spot' : ar >= 10.5 ? 'near' : 'short';
+  sp.cornerType = !good ? 'in' : ar >= 14 ? 'out' : 'in';
+  const fkb = best('fk')[0]; sp.fkPref = !good ? 'mixed' : (fkb.a.fk || 0) >= 15 ? 'shoot' : (fkb.a.fk || 0) <= 10 ? 'cross' : 'mixed';
+  const ch = JSON.stringify(sp) !== before;
+  if (ch && !quiet) { const s = (S.staff || {})[who]; if (s) Game.mail(s.name, 'Duran top planı güncellendi', `Kadroya göre duran top kullanıcılarını ve korner planını güncelledim. Kornerleri <b>${Game.shortN(Game.P(sp.cornerTakerL).name)}</b>, frikikleri <b>${Game.shortN(Game.P(sp.fkTaker).name)}</b>, penaltıları <b>${Game.shortN(Game.P(sp.penTaker).name)}</b> kullanacak.`, 'staff'); }
+  return ch;
+};
+Game.setSpResp = function (v) { const t = Game.trainInit(); t.deleg = t.deleg || {}; t.deleg.sp = v === 'me' ? false : v; if (v !== 'me') Game.spAuto(true); };
+// duran top antrenörü varsa duran top uyumu daha hızlı oturur
+const _wk2 = Game.weekly;
+Game.weekly = function () { _wk2.apply(this, arguments); const S = Game.S; if (!S.club || !S.train) return; if (Game.spResp() !== 'me') Game.spAuto(false); };
 })();

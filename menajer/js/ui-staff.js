@@ -31,7 +31,7 @@ function emptyRow(role) { return `<button class="li" data-act="staffFind" data-r
 UI.screen('staff', function () {
   const S = Game.S; if (!S.club) return UI.ph('Ekip') + '<div class="empty">Bir kulübü çalıştırmıyorsun.</div>';
   Game.ensureStaff();
-  const [t, cur] = UI.tabs('staffT', [['team', 'Teknik ekip'], ['scout', 'Gözlem'], ['rep', 'Raporlar'], ['find', 'Personel bul']], 'team');
+  const [t, cur] = UI.tabs('staffT', [['team', 'Teknik ekip'], ['resp', 'Sorumluluklar'], ['scout', 'Gözlem'], ['rep', 'Raporlar'], ['find', 'Personel bul']], 'team');
   const c = Game.myClub();
   let h = UI.ph('Ekip', `${Game.staffList().length} kişi · haftalık ${money(Game.staffWages())}`) + t;
   if (cur === 'team') {
@@ -52,6 +52,7 @@ UI.screen('staff', function () {
         ${j ? `<button class="btn sm" data-act="scCancel" data-id="${j.id}">İptal</button>` : `<button class="btn sm pri" data-act="scAssign" data-id="${s.id}">Görev ver</button>`}</div>`; }).join('') || '<div class="empty">Gözlemcin yok. Personel bul sekmesinden gözlemci alabilirsin.</div>'}</div>`;
     const sl = (S.shortlist || []).map(Game.P).filter(Boolean);
     if (sl.length) h += `<div class="sec"><h2>Takip listen</h2></div><div class="card flat list">${sl.map(p => { const kn = Game.knowOf(p); const r = Game.reportOf(p.id); return `<div class="li">${face(p, 34)}<span class="grow" style="min-width:0"><b class="ell" style="display:block" data-pid="${p.id}">${esc(p.name)}</b><span class="mu xs">${p.club ? esc(Game.C(p.club).name) : 'Serbest'} · Bilgi %${kn}</span></span>${r ? `<button class="btn sm" data-act="repOpen" data-id="${r.id}">Rapor ${r.grade}</button>` : `<button class="btn sm" data-act="scoutP" data-id="${p.id}">${ic('eye')} İzlet</button>`}</div>`; }).join('')}</div>`;
+  } else if (cur === 'resp') { h += `<div class="rs-wrap">${respView()}</div>`;
   } else if (cur === 'rep') {
     const [sg, sc] = UI.seg('repF', [['all', 'Tümü'], ['A', 'A'], ['B', 'B'], ['C', 'C ve altı']], 'all');
     const list = S.reports.filter(r => sc === 'all' || (sc === 'C' ? r.grade >= 'C' : r.grade === sc));
@@ -144,4 +145,37 @@ UI.openReport = function (rid) {
   UI.bind(pn);
 };
 UI.act('repOpen', d => UI.openReport(+d.id));
+
+// ---- sorumluluklar ve ekip maaş bütçesi ----
+function wageRoom() { const c = Game.myClub(); return c.wageBudget - Game.squad(c.id).reduce((s, p) => s + p.wage, 0) - Game.staffWages(); }
+function respView() {
+  const S = Game.S, c = Game.myClub(), t = Game.trainInit(), dg = t.deleg || {}, st = S.staff; const room = wageRoom();
+  const who = (k, n) => st[k] ? `${n}: <b>${esc(st[k].name)}</b>` : `${n} yok`;
+  const verd = h => h >= 0.8 ? ['Çok isabetli', 'var(--win)'] : h >= 0.6 ? ['İsabetli', '#A6D66B'] : h >= 0.4 ? ['Ortalama', 'var(--warn)'] : ['Zayıf', 'var(--loss)'];
+  const spH = w => clamp((Game.spSkill(w) - 3) / 15, 0.06, 0.94);
+  const opt = (act, k, cur, list) => `<div class="rs-seg">${list.map(([v, n, sub, h]) => `<button class="${cur === v ? 'on' : ''}" data-act="${act}" data-k="${k}" data-v="${v}"><b>${n}</b>${sub ? `<span class="mu xs">${sub}</span>` : ''}${h != null ? `<span class="xs" style="color:${verd(h)[1]}">${verd(h)[0]}</span>` : ''}</button>`).join('')}</div>`;
+  const aH = Game.asstHit('team'), iH = Game.asstHit('ind');
+  const row = (n, d, body) => `<div class="rs-row"><div class="rs-h"><b>${n}</b><span class="mu xs">${d}</span></div>${body}</div>`;
+  let h = `<p class="mu sm" style="margin:0 0 12px">İşleri kendin yapabilir ya da ekibine devredebilirsin. Devrettiğin işin sonucu sorumlu kişinin yeteneğine bağlıdır: zayıf bir antrenör daha isabetsiz kararlar verir.</p><div class="card flat rs">`;
+  h += row('Haftalık takım antrenmanı', 'Program seçimi, maç öncesi ve sonrası günler', opt('resp', 'team', dg.team ? 'asst' : 'me', [['me', 'Ben', 'Takvimi kendim hazırlarım'], ['asst', 'Yardımcı antrenör', st.asst ? esc(st.asst.name) : 'Yardımcın yok', aH]]));
+  h += row('Bireysel antrenmanlar', 'Oyuncu odakları ve yoğunlukları', opt('resp', 'ind', dg.ind ? 'asst' : 'me', [['me', 'Ben', 'Oyuncu oyuncu seçerim'], ['asst', 'Yardımcı antrenör', st.asst ? esc(st.asst.name) : 'Yardımcın yok', iH]]));
+  h += row('Duran toplar', 'Kullanıcılar, korner ve frikik planı', opt('resp', 'sp', Game.spResp(), [['me', 'Ben', 'Taktik → Duran toplar'], ['sp', 'Duran top antrenörü', st.sp ? esc(st.sp.name) : 'Duran top antrenörün yok', st.sp ? spH('sp') : null], ['asst', 'Yardımcı antrenör', st.asst ? esc(st.asst.name) : 'Yardımcın yok', spH('asst')]]));
+  h += `</div>`;
+  const sp = S.tactic.sp; if (Game.spResp() !== 'me' && sp.cornerTakerL) { const nm = id => { const p = Game.P(id); return p ? esc(Game.shortN(p.name)) : '–'; }; const TG = { mixed: 'Karışık', near: 'Ön direk', far: 'Arka direk', spot: 'Penaltı noktası', short: 'Kısa', edge: 'Ceza sahası dışı' };
+    h += `<div class="card" style="margin-top:12px"><h3 style="margin:0 0 8px">Sorumlunun duran top planı</h3><div class="rs-kv"><span><i>Korner</i><b>${nm(sp.cornerTakerL)} / ${nm(sp.cornerTakerR)}</b></span><span><i>Frikik</i><b>${nm(sp.fkTaker)}</b></span><span><i>Penaltı</i><b>${nm(sp.penTaker)}</b></span><span><i>Korner hedefi</i><b>${TG[sp.cornerTarget] || sp.cornerTarget}</b></span></div><p class="mu xs" style="margin:8px 0 0">Her hafta kadroya göre güncellenir. Taktik ekranında elle değişiklik yaparsan sorumluluk sana geçer.</p></div>`; }
+  h += `<div class="sec"><h2>Ekip maaş bütçesi</h2></div><div class="card"><div class="rs-kv"><span><i>Ekip maaşları</i><b>${money(Game.staffWages())}/hf</b></span><span><i>Maaş bütçesinde boş alan</i><b style="color:${room > 0 ? 'var(--win)' : 'var(--loss)'}">${money(Math.max(0, room))}/hf</b></span><span><i>Transfer bütçesi</i><b>${money(c.budget)}</b></span></div>
+    <p class="mu xs" style="margin:10px 0">Yeni personel almak için maaş bütçesinde boş alan gerekir. Transfer bütçesinden aktarım yapabilirsin: 52.000 € transfer bütçesi, haftalık 1.000 € maaşa denk gelir.</p>
+    <div class="row wrap" style="gap:6px">${[2.6e5, 1e6, 5e6].map(v => `<button class="btn sm" data-act="rsShift" data-v="${v}" ${c.budget < v ? 'disabled' : ''}>${money(v)} aktar <span class="mu">(+${money(Math.round(v / 52))}/hf)</span></button>`).join('')}<button class="btn sm ghost" data-act="rsShift" data-v="-1e6" ${room < 1e6 / 52 ? 'disabled' : ''}>Transfere geri ver (${money(1e6)})</button></div></div>`;
+  return h;
+}
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+UI.act('resp', d => { const t = Game.trainInit(); const S = Game.S;
+  if (d.k === 'sp') { if (d.v === 'sp' && !S.staff.sp) return UI.toast('Önce bir duran top antrenörü almalısın.'); Game.setSpResp(d.v); }
+  else Game.setDeleg(d.k, d.v === 'asst');
+  if (d.v !== 'me' && !S.staff.asst && d.v === 'asst') UI.toast('Yardımcı antrenörün yok; işi deneyimsiz bir ekip üyesi yapacak.', 3500);
+  UI.render(); });
+UI.act('rsShift', d => { const c = Game.myClub(), v = +d.v;
+  if (v > 0) { if (c.budget < v) return UI.toast('Transfer bütçesi yetersiz.'); c.budget -= v; c.wageBudget += Math.round(v / 52); UI.toast(`Maaş bütçesine haftalık ${money(Math.round(v / 52))} eklendi.`); }
+  else { const a = -v; if (wageRoom() < a / 52) return UI.toast('Maaş bütçesinde boş alan yok.'); c.wageBudget -= Math.round(a / 52); c.budget += a; }
+  Game._attC = null; UI.render(); });
 })();

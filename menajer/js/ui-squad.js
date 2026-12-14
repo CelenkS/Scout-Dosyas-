@@ -280,7 +280,8 @@ UI.tacLegacy = function (cur) {
   }
   return h;
 };
-function setTac(fn) { const S = Game.S; const prev = JSON.parse(JSON.stringify(S.tactic)); fn(S.tactic); Game.onTacticChange(prev, S.tactic); UI.render(); }
+function spTakeBack(prev, S) { if (Game.spResp && Game.spResp() !== 'me' && JSON.stringify(prev.sp) !== JSON.stringify(S.tactic.sp)) { Game.setSpResp('me'); UI.toast('Duran topları artık sen yönetiyorsun.'); } }
+function setTac(fn) { const S = Game.S; const prev = JSON.parse(JSON.stringify(S.tactic)); fn(S.tactic); spTakeBack(prev, S); Game.onTacticChange(prev, S.tactic); UI.render(); }
 UI.setTac = setTac;
 function optRow(k, n, d, opts) { const v = Game.S.tactic[k]; return `<div class="q" style="flex-wrap:wrap"><div style="min-width:120px"><div class="l">${n}</div>${d ? `<div class="d">${d}</div>` : ''}</div><div class="chips">${opts.map(([ov, on]) => `<button class="chip ${v === ov ? 'on' : ''}" data-act="topt" data-k="${k}" data-v="${ov}">${on}</button>`).join('')}</div></div>`; }
 function togRow(k, n, d) { return `<div class="q"><div><div class="l">${n}</div>${d ? `<div class="d">${d}</div>` : ''}</div><button class="tog ${Game.S.tactic[k] ? 'on' : ''}" data-act="ttog" data-k="${k}" aria-label="${n}"></button></div>`; }

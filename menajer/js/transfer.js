@@ -24,7 +24,10 @@ Game.askingPrice = function (p) {
   return Math.max(0, r10k(v));
 };
 // bonservisin bugünkü değeri: taksit ve sonraki satış payı
-Game.effectiveFee = (fee, inst, sellOn) => fee * (1 - (inst || 0) * 0.045) + fee * (sellOn || 0) / 100 * 0.35;
+// down: peşin oran (yoksa eşit taksit), inst: kalan kaç yıla bölünür, bonus: koşullu ek ödeme (yarı değerli sayılır)
+Game.downOf = (inst, down) => down != null ? down : 1 / ((inst || 0) + 1);
+Game.payPlan = (fee, inst, down) => { const d = inst ? Game.downOf(inst, down) : 1; const now = fee * d; return { now, each: inst ? (fee - now) / inst : 0, n: inst || 0, down: d }; };
+Game.effectiveFee = (fee, inst, sellOn, down, bonus) => { const d = inst ? Game.downOf(inst, down) : 1; return fee * (d + (1 - d) * (1 - 0.06 * (inst || 0))) + fee * (sellOn || 0) / 100 * 0.35 + (bonus || 0) * 0.45; };
 
 // ---------- teklif ----------
 // opt: { type:'perm'|'loan'|'pre'|'free', fee, inst (0..3 yıl), sellOn (0..30 %), wagePct (kiralık maaş payı 0..100) }
@@ -36,7 +39,7 @@ Game.makeBid = function (pid, opt) {
   if (type === 'perm' || type === 'loan') { if (!Game.inWindow()) return { ok: false, msg: 'Transfer dönemi kapalı. Yaz dönemi 1 Temmuz–1 Eylül, kış dönemi 1 Ocak–1 Şubat arasında. Sözleşmesi bu sezon biten oyunculara Ocak\'tan itibaren ön sözleşme teklif edebilirsiniz.' }; }
   if (type === 'pre' && !Game.canPreContract(p)) return { ok: false, msg: 'Ön sözleşme yalnızca sözleşmesinin son 6 ayına girmiş oyunculara (Ocak–Mayıs) yapılabilir.' };
   const fee = type === 'perm' ? Math.round(opt.fee || 0) : 0;
-  const upfront = fee / ((opt.inst || 0) + 1);
+  const upfront = Game.payPlan(fee, opt.inst || 0, opt.down).now;
   if (upfront > me.budget) return { ok: false, msg: `Peşin ödenecek tutar (${money(upfront)}) transfer bütçenizi aşıyor. Bütçe: ${money(me.budget)}. Taksit ekleyerek peşinatı düşürebilirsiniz.` };
   if (S.offers.some(o => o.out && o.pid === pid && ['pending', 'contract', 'medical'].includes(o.stage))) return { ok: false, msg: 'Bu oyuncu için süren bir görüşmeniz var.' };
   const prev = S.offers.find(o => o.out && o.pid === pid && o.stage === 'rejected' && o.season === S.season);
@@ -58,7 +61,7 @@ Game.clubAnswer = function (o) {
     else { o.stage = 'rejected'; Game.mail(seller.name, `${p.name} kiralık teklifine cevap`, rank < 13 ? `${seller.name}, ${p.name}'in planlarında önemli olduğunu, kiralık vermeyi düşünmediğini bildirdi.` : `${seller.name}, maaş katkısı teklifinizi yetersiz buldu.`, 'transfer', { pid: p.id }); }
     return;
   }
-  const ask = Game.askingPrice(p); const eff = Game.effectiveFee(o.fee, o.inst, o.sellOn);
+  const ask = Game.askingPrice(p); const eff = Game.effectiveFee(o.fee, o.inst, o.sellOn, o.down, o.bonus);
   const rival = seller.lg === buyer.lg && seller.rep >= buyer.rep - 5;
   const key = Game.isKey(p) && !p.wantAway && !p.listed;
   if (p.clause && o.fee >= p.clause) { o.stage = 'contract'; o.terms = Game.demands(p, o); Game.mail(seller.name, `${p.name}: serbest kalma maddesi ödendi`, `Teklifiniz ${p.name}'in ${money(p.clause)} olan serbest kalma bedelini karşılıyor. ${seller.name} transferi engelleyemez. Oyuncuyla görüşmeye başlayabilirsiniz.`, 'transfer', { offer: o.id, pid: p.id }); return; }
@@ -75,7 +78,7 @@ Game.clubAnswer = function (o) {
 };
 Game.acceptCounter = function (oid) {
   const S = Game.S, o = S.offers.find(x => x.id === oid); if (!o || o.stage !== 'counter') return 'Bu karşı teklif artık geçerli değil.';
-  const me = Game.myClub(); const upfront = o.counter.fee / (o.counter.inst + 1); if (upfront > me.budget) return `Peşinat (${money(upfront)}) bütçenizi aşıyor.`;
+  const me = Game.myClub(); const upfront = Game.payPlan(o.counter.fee, o.counter.inst, o.counter.down).now; if (upfront > me.budget) return `Peşinat (${money(upfront)}) bütçenizi aşıyor.`;
   Object.assign(o, o.counter); o.stage = 'contract'; o.terms = Game.demands(Game.P(o.pid), o);
   return `Kulüple anlaştınız (${money(o.fee)}). Sıra oyuncuyla kişisel şartlarda.`;
 };
@@ -107,7 +110,7 @@ Game.negotiate = function (oid, t) {
   const curW = Game.squad(S.club).reduce((s, q) => s + q.wage, 0) + (Game.staffWages ? Game.staffWages() : 0);
   const myWage = o.type === 'loan' ? t.wage * o.wagePct / 100 : t.wage;
   if (curW + myWage > me.wageBudget * 1.02) return { ok: false, msg: `Bu maaş haftalık maaş bütçenizi aşıyor. Kalan: ${money(Math.max(0, me.wageBudget - curW))}/hafta. Yönetimden ek bütçe isteyebilir veya oyuncu satabilirsiniz.` };
-  if ((t.bonus || 0) + (t.agent || 0) > me.budget - (o.fee || 0) / ((o.inst || 0) + 1)) return { ok: false, msg: 'İmza parası ve menajer ücreti transfer bütçenizden ödenir; bütçe yetmiyor.' };
+  if ((t.bonus || 0) + (t.agent || 0) > me.budget - Game.payPlan(o.fee || 0, o.inst || 0, o.down).now) return { ok: false, msg: 'İmza parası ve menajer ücreti transfer bütçenizden ödenir; bütçe yetmiyor.' };
   if (d.interest < 0.12 && d.rounds === 0 && rnd() < 0.7) { o.stage = 'dead'; return { ok: false, msg: `${p.name}, ${me.name}'e gelmeyi düşünmediğini söyledi. Kulübün itibarını (${Game.L(me.lg).name}) kariyeri için yeterli bulmuyor.` }; }
   // puanlama
   const issues = []; let sc = 0;
@@ -133,16 +136,17 @@ Game.completeDeal = function (o) {
   const S = Game.S, p = Game.P(o.pid), me = Game.myClub(), t = o.final;
   if (p.inj > 20 && rnd() < 0.5) { o.stage = 'dead'; Game.mail('Sağlık ekibi', `${p.name} sağlık kontrolünden geçemedi`, `${p.name}'in sakatlığı beklenenden ciddi çıktı. Transfer iptal edildi.`, 'med'); return; }
   if (o.type === 'pre') { o.stage = 'agreed'; S.preDeals = (S.preDeals || []).concat([{ pid: p.id, t }]); Game.mail('Sportif direktör', `${p.name} ile ön sözleşme imzalandı`, `${p.name}, 1 Temmuz'da bedelsiz olarak kadromuza katılacak.`, 'transfer', { pid: p.id }); Game.news(`${p.name} ${me.name} ile ön sözleşme imzaladı`, `${Game.C(p.club).name} forması giyen ${p.name}, sezon sonunda ${me.name}'e katılacak.`); return; }
-  const upfront = o.fee / (o.inst + 1);
+  const pp = Game.payPlan(o.fee || 0, o.inst || 0, o.down); const upfront = pp.now;
   me.budget -= upfront + (t.bonus || 0) + (t.agent || 0); me.balance -= (t.bonus || 0) + (t.agent || 0);
-  if (o.inst) S.debts = (S.debts || []).concat([{ to: o.seller, left: o.inst, each: o.fee / (o.inst + 1), pid: p.id, name: p.name }]);
+  if (o.inst) S.debts = (S.debts || []).concat([{ to: o.seller, left: o.inst, each: pp.each, pid: p.id, name: p.name }]);
+  if (o.bonus) p.addOn = { club: o.seller, amt: o.bonus, apps: 0, need: 25 };
   if (o.sellOn) p.sellOn = { club: o.seller, pct: o.sellOn };
   if (o.type === 'loan') { p.loan = { from: p.club, wagePct: o.wagePct, ownerWage: p.wage }; const from = Game.C(p.club); from.players = from.players.filter(id => id !== p.id); me.players.push(p.id); p.club = S.club; p.wage = t.wage; S.status[p.id] = t.status; S.lineup = null; p.recentMins = [];
     Game.news(`${p.name} kiralık olarak ${me.name}'de`, `${from.name}, ${p.name}'i sezon sonuna kadar ${me.name}'e kiraladı.`); }
   else { Game.transferPlayer(p, S.club, upfront, t.wage, t.years, upfront); if (S.transfers[0] && S.transfers[0].pid === p.id) S.transfers[0].fee = o.fee; p.clause = t.clause || 0; S.status[p.id] = t.status; }
   o.stage = 'done';
   p.morale = clamp(p.morale + 10, 0, 100);
-  Game.mail('Sportif direktör', `${p.name} resmen ${me.name}'de!`, `${p.name} sağlık kontrolünden geçti ve ${t.years ? t.years + ' yıllık ' : ''}sözleşmeye imza attı.<br>Bonservis: <b>${o.type === 'loan' ? 'Kiralık' : o.fee ? money(o.fee) : 'Bedelsiz'}</b>${o.inst ? ` (${o.inst + 1} taksit)` : ''}<br>Maaş: ${money(t.wage)}/hafta${o.type === 'loan' ? ` (%${o.wagePct} bizden)` : ''}<br>${t.bonus ? 'İmza parası: ' + money(t.bonus) + '<br>' : ''}${t.agent ? 'Menajer ücreti: ' + money(t.agent) + '<br>' : ''}${t.clause ? 'Serbest kalma maddesi: ' + money(t.clause) + '<br>' : ''}Rol: ${Game.STATUS.find(x => x.k === t.status).n}`, 'transfer', { pid: p.id });
+  Game.mail('Sportif direktör', `${p.name} resmen ${me.name}'de!`, `${p.name} sağlık kontrolünden geçti ve ${t.years ? t.years + ' yıllık ' : ''}sözleşmeye imza attı.<br>Bonservis: <b>${o.type === 'loan' ? 'Kiralık' : o.fee ? money(o.fee) : 'Bedelsiz'}</b>${o.inst ? ` (peşin ${money(pp.now)}, ${o.inst} yıllık taksit × ${money(pp.each)})` : ''}${o.bonus ? ` + ${money(o.bonus)} performans bonusu` : ''}<br>Maaş: ${money(t.wage)}/hafta${o.type === 'loan' ? ` (%${o.wagePct} bizden)` : ''}<br>${t.bonus ? 'İmza parası: ' + money(t.bonus) + '<br>' : ''}${t.agent ? 'Menajer ücreti: ' + money(t.agent) + '<br>' : ''}${t.clause ? 'Serbest kalma maddesi: ' + money(t.clause) + '<br>' : ''}Rol: ${Game.STATUS.find(x => x.k === t.status).n}`, 'transfer', { pid: p.id });
 };
 Game.transferDaily = function () {
   const S = Game.S;
@@ -152,6 +156,8 @@ Game.transferDaily = function () {
     else if (o.out && o.stage === 'counter' && S.date > Game.addDays(o.date, 10)) o.stage = 'dead';
     else if (!o.out && o.stage === 'open' && S.date > Game.addDays(o.date, 7)) { o.stage = 'expired'; }
   }
+  // performans bonusları: oyuncu 25 maça çıkınca öde
+  if (S.club) for (const p of Game.squad(S.club)) if (p.addOn) { const apps = Object.values(p.cs || {}).reduce((x, c) => x + c.apps, 0) + (p.addOn.done || 0); if (p.addOn.base == null) p.addOn.base = apps; if (apps - p.addOn.base >= p.addOn.need) { const me = Game.myClub(); me.balance -= p.addOn.amt; const c = Game.C(p.addOn.club); if (c) c.balance += p.addOn.amt; Game.mail('Sportif direktör', `${p.name} için performans bonusu ödendi`, `${p.name} 25 maça ulaştı. Anlaşma gereği ${c ? c.name : 'eski kulübüne'} ${money(p.addOn.amt)} bonus ödendi.`, 'transfer', { pid: p.id }); delete p.addOn; } }
   // ön sözleşmeler ve taksitler 1 Temmuz'da
   if (S.date.slice(5) === '07-01') {
     for (const d of S.preDeals || []) { const p = Game.P(d.pid); if (!p || p.club === S.club || !S.club) continue; Game.transferPlayer(p, S.club, 0, d.t.wage, d.t.years, 0); S.status[p.id] = d.t.status; Game.mail('Sportif direktör', `${p.name} aramızda`, `Ön sözleşme imzaladığımız ${p.name} bugün itibarıyla resmen oyuncumuz.`, 'transfer', { pid: p.id }); }
@@ -188,10 +194,10 @@ Game.respondOffer = function (oid, act, counter) {
   if (act === 'accept') {
     if (o.type === 'loan') { o.stage = 'done'; p.loan = { from: S.club, wagePct: 100, ownerWage: p.wage }; Game.myClub().players = Game.myClub().players.filter(id => id !== p.id); buyer.players.push(p.id); p.club = buyer.id; delete S.status[p.id]; S.lineup = null; Game.news(`${p.name} kiralık olarak ${buyer.name}'e gitti`, ''); return `${p.name} sezon sonuna kadar ${buyer.name}'e kiralandı.`; }
     if (rnd() > Game.interest(p, buyer.id) + 0.25) { o.stage = 'dead'; return `Kulüpler anlaştı ancak ${p.name}, ${buyer.name}'e gitmek istemedi. Oyuncu kadroda kalıyor.`; }
-    o.stage = 'done'; const now = o.fee / (o.inst + 1);
+    o.stage = 'done'; const spp = Game.payPlan(o.fee, o.inst, o.down); const now = spp.now;
     Game.transferPlayer(p, buyer.id, now, Game.demandsAI(p, buyer.id), 3);
     if (S.transfers[0] && S.transfers[0].pid === p.id) S.transfers[0].fee = o.fee;
-    if (o.inst) S.credits = (S.credits || []).concat([{ from: buyer.id, left: o.inst, each: o.fee / (o.inst + 1) }]);
+    if (o.inst) S.credits = (S.credits || []).concat([{ from: buyer.id, left: o.inst, each: spp.each }]);
     Game.myClub().budget += Math.round(now * 0.75) - Math.round(now * 0.8); // transferPlayer %80 ekledi; yönetim %75 verir
     return `${p.name}, ${money(o.fee)} karşılığında ${buyer.name}'e satıldı. Gelirin %75'i transfer bütçenize eklendi.`;
   }
@@ -315,4 +321,80 @@ Game.recommend = function (opt) {
   for (const r of res) { per[r.grp] = (per[r.grp] || 0) + 1; if (per[r.grp] > (opt.pos ? 40 : 5)) continue; out.push(r); if (out.length >= (opt.limit || 30)) break; }
   return { list: out, needs, avg: Math.round(avg), budget, room };
 };
+// ================= canlı pazarlık (alış) =================
+// oturum: S.deal = { pid, need, pat, round, log:[], best }
+const DEAL_N = ['Sportif direktör', 'Genel menajer', 'Kulüp başkanı'];
+Game.dealOpen = function (pid) {
+  const S = Game.S, p = Game.P(pid);
+  if (!S.club || !p || !p.club || p.club === S.club) return { ok: false, msg: 'Bu oyuncu için kulüple pazarlık yapılamaz.' };
+  if (S.deal && S.deal.pid === pid && S.deal.date === S.date && S.deal.pat > 0) return { ok: true, deal: S.deal };
+  const prev = S.offers.find(o => o.out && o.pid === pid && o.stage === 'rejected' && o.season === S.season);
+  if (prev && prev.tries >= 3) return { ok: false, msg: `${Game.C(p.club).name} bu sezon artık bu oyuncu için teklif kabul etmiyor.` };
+  const seller = Game.C(p.club), buyer = Game.myClub(); const ask = Game.askingPrice(p);
+  const rival = seller.lg === buyer.lg && seller.rep >= buyer.rep - 5; const key = Game.isKey(p) && !p.wantAway && !p.listed;
+  let need = ask * (rival ? 1.25 : 1) * (key && seller.rep > buyer.rep ? 1.5 : 1) * (0.95 + rnd() * 0.1);
+  if (S.date.slice(5) >= '08-25' && S.date.slice(5) <= '09-01' && key) need *= 1.15;
+  const neg = Game.mA ? Game.mA('neg') : 10;
+  S.deal = { pid, seller: p.club, need, floor: need * (0.86 - (neg - 10) * 0.006), pat: key ? 3 : 4, round: 0, log: [], date: S.date, key, who: DEAL_N[Math.floor(rnd() * 2)], ask };
+  S.deal.log.push({ s: 'them', t: key ? `${p.name} bizim için çok önemli bir oyuncu. Satmak gibi bir niyetimiz yok ama dinleriz. Ciddi bir teklifiniz varsa masaya koyun.` : `${p.name} için görüşmeye açığız. Beklentimiz ${money(r10k(ask))} civarında.` });
+  return { ok: true, deal: S.deal };
+};
+// t: { fee, down, inst, sellOn, bonus }
+Game.dealPropose = function (t) {
+  const S = Game.S, D = S.deal; if (!D) return { res: 'none' };
+  const p = Game.P(D.pid), me = Game.myClub(), seller = Game.C(D.seller);
+  if (!Game.inWindow()) return { res: 'err', msg: 'Transfer dönemi kapalı.' };
+  const pp = Game.payPlan(t.fee, t.inst, t.down);
+  if (pp.now > me.budget) return { res: 'err', msg: `Peşinat (${money(pp.now)}) transfer bütçenizi (${money(me.budget)}) aşıyor. Peşin oranını düşürün ya da taksit ekleyin.` };
+  const eff = Game.effectiveFee(t.fee, t.inst, t.sellOn, t.down, t.bonus);
+  D.round++;
+  const desc = `${money(t.fee)}${t.inst ? `, %${Math.round(pp.down * 100)} peşin + ${t.inst} yıl taksit` : ' peşin'}${t.sellOn ? `, %${t.sellOn} sonraki satış` : ''}${t.bonus ? `, ${money(t.bonus)} bonus` : ''}`;
+  D.log.push({ s: 'me', t: desc });
+  const mk = () => { const o = { id: S.id++, out: true, pid: p.id, seller: D.seller, type: 'perm', fee: r10k(t.fee), inst: t.inst || 0, down: t.inst ? pp.down : 1, sellOn: t.sellOn || 0, bonus: t.bonus || 0, stage: 'contract', date: S.date, due: S.date, tries: 1, season: S.season };
+    S.offers.push(o); o.terms = Game.demands(p, o); return o; };
+  if (p.clause && t.fee >= p.clause && !t.inst) { const o = mk(); D.done = o.id; D.log.push({ s: 'them', t: `Serbest kalma maddesini ödüyorsunuz, engelleyemeyiz. Oyuncuyla görüşebilirsiniz.` }); return { res: 'accept', offer: o.id }; }
+  if (eff >= D.need * 0.995) { const o = mk(); D.done = o.id; D.log.push({ s: 'them', t: pick(['Anlaştık. Oyuncuyla kişisel şartları görüşebilirsiniz.', 'Tamam, bu teklifi kabul ediyoruz. Kolay gelsin.', 'Bu rakamlarla el sıkışabiliriz. Oyuncuyla konuşabilirsiniz.']) }); return { res: 'accept', offer: o.id }; }
+  const ratio = eff / D.need;
+  if (ratio < 0.6) { D.pat -= 2; D.log.push({ s: 'them', t: pick(['Bu teklif ciddi değil. Zamanımızı boşa harcamayalım.', 'Şaka mı yapıyorsunuz? Bu rakam oyuncunun değerinin çok altında.']) }); }
+  else {
+    D.pat -= 1;
+    // kulüp biraz yaklaşır (taban altına inmez)
+    const step = (D.need - eff) * (0.18 + rnd() * 0.12);
+    D.need = Math.max(D.floor, D.need - step);
+  }
+  if (D.pat <= 0) { const prev = S.offers.find(o => o.out && o.pid === p.id && o.stage === 'rejected' && o.season === S.season); if (prev) prev.tries++; else S.offers.push({ id: S.id++, out: true, pid: p.id, seller: D.seller, type: 'perm', fee: t.fee, stage: 'rejected', date: S.date, tries: 1, season: S.season });
+    D.log.push({ s: 'them', t: `Görüşmeleri burada bitiriyoruz. ${p.name} satılık değil.` }); D.dead = true; return { res: 'walk' }; }
+  // karşı teklif: tercih ettikleri yapı (daha çok peşin, en çok 2 yıl taksit)
+  const cin = Math.min(t.inst || 0, 2), cdown = cin ? Math.max(t.inst ? pp.down : 1, 0.5) : 1, cso = Math.max(t.sellOn || 0, D.key ? 15 : 10);
+  const f = (cdown + (1 - cdown) * (1 - 0.06 * cin)) + cso / 100 * 0.35;
+  const cfee = r10k((D.need - (t.bonus || 0) * 0.45) / f * (1.01 + rnd() * 0.03));
+  D.counter = { fee: cfee, inst: cin, down: cdown, sellOn: cso, bonus: t.bonus || 0 };
+  const cd = `${money(cfee)}${cin ? `, %${Math.round(cdown * 100)} peşin + ${cin} yıl taksit` : ' peşin'}, %${cso} sonraki satış${t.bonus ? `, ${money(t.bonus)} bonus` : ''}`;
+  D.log.push({ s: 'them', t: (ratio > 0.9 ? 'Yaklaştık ama bu yeterli değil. ' : 'Aramızda hâlâ fark var. ') + `Bizim önerimiz: ${cd}.`, c: true });
+  return { res: 'counter', counter: D.counter };
+};
+Game.dealAcceptCounter = function () { const D = Game.S.deal; if (!D || !D.counter) return { res: 'none' }; const c = D.counter; D.need = Math.min(D.need, Game.effectiveFee(c.fee, c.inst, c.sellOn, c.down, c.bonus)); return Game.dealPropose(c); };
+const pick = a => a[Math.floor(rnd() * a.length)];
+
+// ================= canlı pazarlık (satış) =================
+Game.sellTerms = function (o) { if (o.max == null) { const p = Game.P(o.pid); o.max = o.fee * (1.12 + rnd() * 0.3) * (Game.isKey(p) ? 1.1 : 1); o.pat = 3; } return o; };
+// t: { fee, down, inst } — alıcı kulübün maliyeti
+Game.sellPropose = function (oid, t) {
+  const S = Game.S, o = S.offers.find(x => x.id === oid); if (!o || o.stage !== 'open') return { res: 'err', msg: 'Bu teklif artık geçerli değil.' };
+  Game.sellTerms(o); const buyer = Game.C(o.from), p = Game.P(o.pid);
+  const cost = Game.effectiveFee(t.fee, t.inst, 0, t.down);
+  const maxEff = Game.effectiveFee(o.max, o.inst0 != null ? o.inst0 : o.inst, 0, o.down);
+  o.log = o.log || [];
+  o.log.push({ s: 'me', t: `${money(t.fee)}${t.inst ? `, %${Math.round(Game.downOf(t.inst, t.down) * 100)} peşin + ${t.inst} yıl taksit` : ' peşin'}` });
+  if (cost <= maxEff && t.fee <= buyer.budget * 1.25) { o.fee = r10k(t.fee); o.inst = t.inst || 0; o.down = t.inst ? Game.downOf(t.inst, t.down) : 1; o.log.push({ s: 'them', t: 'Kabul ediyoruz.' }); const msg = Game.respondOffer(oid, 'accept'); return { res: 'accept', msg }; }
+  o.pat -= cost > maxEff * 1.45 ? 2 : 1;
+  if (o.pat <= 0) { o.stage = 'rejected'; o.log.push({ s: 'them', t: 'Bu rakamlar bizim için çok yüksek. Görüşmelerden çekiliyoruz.' }); return { res: 'walk', msg: `${buyer.name} görüşmelerden çekildi.` }; }
+  const prevCost = Game.effectiveFee(o.fee, o.inst, 0, o.down);
+  const newCost = Math.min(maxEff, prevCost + (cost - prevCost) * (0.35 + rnd() * 0.2));
+  const f = (o.inst ? (Game.downOf(o.inst, o.down) + (1 - Game.downOf(o.inst, o.down)) * (1 - 0.06 * o.inst)) : 1);
+  o.fee = r10k(newCost / f);
+  o.log.push({ s: 'them', t: `Teklifimizi ${money(o.fee)}${o.inst ? ` (${o.inst} yıl taksitli)` : ''} seviyesine çıkarabiliriz. Daha fazlası zor.`, c: true });
+  return { res: 'counter' };
+};
+
 })(typeof window !== 'undefined' ? window : globalThis);

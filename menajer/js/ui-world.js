@@ -146,10 +146,10 @@ UI.screen('transfers', function () {
 UI.act('recPos', d => { UI.st.recPos = d.v || ''; UI.render(); });
 UI.act('goScout', () => { UI.tab.staffT = 'scout'; UI.go('staff'); });
 // teklif ekranı
-UI.act('bid', d => {
+UI.bidSheet = function (d) {
   const S = Game.S, p = Game.P(+d.id); UI.closeSheet();
   const pre = Game.canPreContract(p); const free = !p.club; const ask = p.club ? Game.askingPrice(p) : 0; const mv = Game.marketValue(p);
-  const st = { type: free ? 'free' : pre && !Game.inWindow() ? 'pre' : 'perm', fee: Math.round(ask / 1e5) / 10, inst: 0, sellOn: 0, wagePct: 50 };
+  const st = { type: free ? 'free' : d.loan ? 'loan' : pre && !Game.inWindow() ? 'pre' : 'perm', fee: Math.round(ask / 1e5) / 10, inst: 0, sellOn: 0, wagePct: 50 };
   const draw = () => {
     const me = Game.myClub(); const fee = st.fee * 1e6; const up = fee / (st.inst + 1);
     const pn = UI.sheet(`<div class="row" style="margin-bottom:12px">${face(p, 48)}<div class="grow"><h2>${esc(p.name)}</h2><div class="mu sm">${p.club ? esc(Game.C(p.club).name) : 'Serbest oyuncu'} · Değer ${money(mv)} · Sözleşme ${p.contract || '–'}</div></div></div>
@@ -171,7 +171,8 @@ UI.act('bid', d => {
     pn.querySelector('#bgo').onclick = () => { rd(); const r = Game.makeBid(p.id, { type: st.type, fee: st.fee * 1e6, inst: st.inst, sellOn: st.sellOn, wagePct: st.wagePct }); UI.toast(r.msg, 4500); if (r.ok) { UI.closeSheet(); if (r.contract) setTimeout(() => UI.negotiate(r.offer), 300); UI.render(); } };
   };
   draw();
-});
+};
+UI.act('bid', d => UI.bidSheet(d));
 // sözleşme pazarlığı
 UI.negotiate = function (oid) {
   const S = Game.S, o = S.offers.find(x => x.id === oid); if (!o || o.stage !== 'contract') { UI.toast('Görüşme artık geçerli değil.'); return; }

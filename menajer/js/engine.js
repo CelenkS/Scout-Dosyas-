@@ -393,7 +393,7 @@ MP.targets = function (rs) {
     for (const p of team.on) {
       if (p.out) continue;
       const pr = p.prm, [bx, by] = p.base; let x, y;
-      if (p === b.owner) { this.carryTarget(p); continue; }
+      if (p === b.owner) { this.carryTarget(p); if (!p.throwIn && !this.restart) this.inPitch(p); continue; }
       if (p.slot === 'GK') {
         if (att) { x = clamp(5 + (qx - 25) * 0.16 + (pr.sweep ? 6 : 0), 4, pr.sweep ? 28 : 18); y = CY + (qy - CY) * 0.1; }
         else { // açıyı kapat: top ile kale ortası arasındaki çizgide; top uzaktayken savunma arkasını süpürmek için öne çıkar
@@ -513,6 +513,7 @@ MP.moveAll = function (dt, slow) {
     if (el > mx) { vx += ex / el * mx; vy += ey / el * mx; } else { vx = wx; vy = wy; }
     p.vx = vx; p.vy = vy; const sp = hyp(vx, vy);
     p.x += vx * dt; p.y = clamp(p.y + vy * dt, -1.5, 69.5); p.x = clamp(p.x, -2, 107);
+    if (p === own && !p.throwIn && !this.restart) { if (p.x < 0.8 || p.x > 104.2) { p.x = clamp(p.x, 0.8, 104.2); p.vx = 0; } if (p.y < 0.8 || p.y > 67.2) { p.y = clamp(p.y, 0.8, 67.2); p.vy = 0; } }
     if (sp > 0.3) { p.fx = vx / sp; p.fy = vy / sp; }
     p.sprint = sp > 6.2;
   }
@@ -522,7 +523,7 @@ MP.moveAll = function (dt, slow) {
     const sp = hyp(o.vx || 0, o.vy || 0);
     const touch = sp > 1.2 ? 0.45 + 0.9 * ((this.t * 1.3 + o.num * 0.13) % 1) * Math.min(1, sp / 6) : 0.4;
     if (o.throwIn) { this.ball.x = o.x; this.ball.y = o.y; this.ball.z = 2.25; } // taç: top başın üstünde
-    else { this.ball.x = o.x + fx * touch; this.ball.y = o.y + fy * touch; this.ball.z = 0; }
+    else { this.ball.x = o.x + fx * touch; this.ball.y = o.y + fy * touch; this.ball.z = 0; if (!this.restart) { this.ball.x = clamp(this.ball.x, 0.3, 104.7); this.ball.y = clamp(this.ball.y, 0.3, 67.7); } }
   }
 };
 MP.fatigue = function (dt) {
@@ -543,6 +544,7 @@ MP.carryTarget = function (p) {
   }
   const [cx, cy] = this.fp(p.side, p.carry[0], p.carry[1]); p.tx = cx; p.ty = cy;
 };
+MP.inPitch = function (p) { p.tx = clamp(p.tx, 1.2, 103.8); p.ty = clamp(p.ty, 1.2, 66.8); };
 MP.duelVec = function (p) { const du = p.duel; const f = this.dir(p.side); return [f, 0, 0, du.s]; };
 MP.duelMove = function (p) {
   const du = p.duel, k = du.t / du.dur, f = this.dir(p.side);

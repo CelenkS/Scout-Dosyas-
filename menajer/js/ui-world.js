@@ -290,6 +290,7 @@ UI.screen('club', function () {
       ${(S.credits || []).length ? `<div class="card"><h3>Taksit alacakları</h3>${S.credits.map(d => `<div class="row sm" style="padding:4px 0"><span class="grow">${esc(Game.C(d.from).name)}</span><span class="num">${d.left} × ${money(d.each)}</span></div>`).join('')}</div>` : ''}`;
   } else if (cur === 'fac') {
     const fac = [['trainFac', 'Antrenman tesisi', 'Oyuncu gelişimini ve takım uyumunun oturma hızını artırır, antrenman sakatlıklarını azaltır.'], ['youthFac', 'Altyapı tesisi', 'Altyapı oyuncularının gelişim hızını artırır.'], ['youthRec', 'Oyuncu bulma ağı', 'Her yıl gelen altyapı grubunun kalitesini ve cevher çıkma ihtimalini artırır.']];
+    h += stadCard(c);
     h += fac.map(([k, n, ds]) => `<div class="card"><div class="row"><div class="grow"><h3>${n}</h3><div class="mu sm">${ds}</div></div><b class="num" style="font-size:26px">${S[k]}<span class="mu sm">/20</span></b></div><div style="margin:10px 0">${bar(S[k] * 5, 'var(--gold)')}</div><button class="btn sm" data-act="upfac" data-k="${k}" ${S[k] >= 20 ? 'disabled' : ''}>Yönetimden yatırım iste (${money(Game.facilityCost(k))})</button></div>`).join('');
   } else {
     const tro = (S.trophies || []).filter(x => x.club === c.id);
@@ -303,6 +304,34 @@ UI.act('shiftb', d => { const c = Game.myClub(); const v = +d.v; if (v > 0) { if
 UI.act('askfunds', () => { const S = Game.S, c = Game.myClub(); if (S.askedFunds && Game.addDays(S.askedFunds, 60) > S.date) return UI.toast('Yönetim yakın zamanda talebinizi değerlendirdi. Bir süre beklemelisiniz.'); S.askedFunds = S.date;
   if (S.board.conf >= 70 && c.balance > c.budget * 2) { const add = Math.round(c.balance * 0.08 / 1e5) * 1e5; c.budget += add; UI.toast(`Başkan ${esc(c.chair.name)} ek ${money(add)} transfer bütçesi onayladı.`, 4500); } else { S.board.conf = clamp(S.board.conf - 2, 0, 100); UI.toast(`Başkan ${esc(c.chair.name)}: "${S.board.conf < 70 ? 'Önce sonuçlarla güvenimizi kazanın.' : 'Kasamız buna müsait değil.'}"`, 4500); } UI.render(); });
 
+
+// ---------------- stadyum kartı ve projeler ----------------
+function stadCard(c) {
+  const S = Game.S; const a = Game.atmo(c.id); const dem = Game.stadDemand(c); const g = Game.stadProgress && Game.stadProgress();
+  const last = S.lastAtt ? Math.round(S.lastAtt.n / S.lastAtt.seats * 100) : null;
+  let h = `<div class="card sd-card"><div class="sd-top"><div class="grow"><h3>${esc(c.stad || 'Stadyum')}</h3><div class="mu sm">${Game.stadKindName(c.stadKind)} · ${(c.seats || 0).toLocaleString('tr-TR')} koltuk</div></div><div class="sd-atmo"><span class="mu xs">Atmosfer</span><b>${Game.atmoText(a)}</b><span class="bar"><i style="width:${Math.round(a * 100)}%;background:var(--gold)"></i></span></div></div>
+    <div class="sd-kp"><div><span class="mu xs">Taraftar talebi</span><b class="num">~${dem.toLocaleString('tr-TR')}</b><span class="mu xs">sıradan lig maçı</span></div><div><span class="mu xs">Talep / kapasite</span><b class="num" style="color:${dem / c.seats >= 0.95 ? 'var(--win)' : dem / c.seats >= 0.75 ? 'var(--warn)' : 'var(--loss)'}">%${Math.round(dem / c.seats * 100)}</b><span class="mu xs">${dem > c.seats ? 'Bilet bulamayan taraftar var' : dem / c.seats >= 0.8 ? 'Stat çoğu maçta dolu' : 'Boş koltuklar çok'}</span></div><div><span class="mu xs">Son iç saha</span><b class="num">${last != null ? '%' + last : '–'}</b><span class="mu xs">${S.lastAtt ? S.lastAtt.n.toLocaleString('tr-TR') + ' seyirci' : 'henüz maç yok'}</span></div><div><span class="mu xs">Bilet fiyatı</span><b class="num">${money(Game.ticketPrice(c))}</b><span class="mu xs">ortalama</span></div></div>`;
+  if (g) { const pr = g.pr; h += `<div class="sd-proj"><div class="row"><b class="grow">${pr.kind === 'new' ? 'Yeni stat: ' + esc(pr.name) : 'Genişleme: +' + pr.add.toLocaleString('tr-TR') + ' koltuk'}</b><span class="mu sm">${g.left ? g.left + ' ay kaldı' : 'bitmek üzere'}</span></div><div class="sd-pb"><i style="width:${Math.round(g.pct * 100)}%"></i></div><div class="mu xs">Hedef kapasite ${pr.seats.toLocaleString('tr-TR')} · Toplam ${money(pr.cost)}${S.stadLoan ? ` · Aylık kredi ödemesi ${money(S.stadLoan.each)} (${S.stadLoan.left} ay)` : ''}${pr.kind === 'exp' ? ' · Çalışmalar boyunca kapasite %12 azaldı' : ''}</div></div>`; }
+  else h += `${S.stadLoan ? `<div class="mu xs" style="margin-top:8px">Stat kredisi: aylık ${money(S.stadLoan.each)} · ${S.stadLoan.left} ay kaldı</div>` : ''}<div class="row wrap" style="margin-top:12px;gap:8px"><button class="btn sm" data-act="stadSheet" data-k="exp">${ic('plus')} Kapasiteyi artır</button><button class="btn sm" data-act="stadSheet" data-k="new">${ic('board')} Yeni stat inşa et</button></div>`;
+  return h + '</div>';
+}
+UI.act('stadSheet', d => {
+  const c = Game.myClub(); const O = Game.stadOptions(); const isNew = d.k === 'new'; const list = isNew ? O.nw : O.exp; let sel = 0; let name = c.name.split(' ')[0] + ' Arena';
+  if (!list.length) return UI.toast('Bu stat için uygun bir seçenek yok.');
+  const draw = () => {
+    const o = list[sel]; const ch = Game.stadCheck(o);
+    const pn = UI.sheet(`<h2>${isNew ? 'Yeni stat inşa et' : 'Kapasiteyi artır'}</h2><p class="mu sm">${isNew ? 'Yeni stat yaklaşık 2,5–3,5 yıl sürer; bu sürede eski statında oynarsın. Kapalı arena daha pahalıdır ama sesi tutar ve atmosferi yükseltir; büyük modern çanak statlar daha ucuzdur ama atmosferi biraz dağıtır.' : 'Genişleme 7–16 ay sürer; çalışmalar boyunca bir tribün kısmen kapalı kalır.'} Taraftar talebi şu an ~${O.dem.toLocaleString('tr-TR')} kişi.</p>
+      <div class="sd-opts">${list.map((x, i) => `<button class="sd-opt ${i === sel ? 'on' : ''}" data-i="${i}"><b class="num">${x.seats.toLocaleString('tr-TR')}</b><span class="sm">${isNew ? (x.styp === 'arena' ? 'Kapalı arena' : 'Modern çanak') : '+' + x.add.toLocaleString('tr-TR') + ' koltuk'}</span><span class="mu xs">${money(x.cost)} · ${x.months} ay</span><span class="mu xs">Talep karşılama %${Math.round(Math.min(1, O.dem / x.seats) * 100)}</span></button>`).join('')}</div>
+      ${isNew ? `<label class="mu xs" style="display:block;margin-top:12px">Statın adı</label><input class="inp" id="sdn" maxlength="40" value="${esc(name)}">` : ''}
+      <div class="sd-sum"><div><span class="mu xs">Peşinat (%20)</span><b>${money(ch.up)}</b></div><div><span class="mu xs">Aylık kredi</span><b>${money(ch.monthly)}</b><span class="mu xs">${ch.loanM} ay, %5 faiz</span></div><div><span class="mu xs">Transfer bütçesinden</span><b>${money(Math.round(o.cost * 0.05 / 1e5) * 1e5)}</b></div></div>
+      ${ch.ok ? '<div class="sd-ok">Yönetim bu projeyi destekliyor.</div>' : `<div class="sd-no"><b>Yönetim onaylamıyor</b>${ch.why.map(w => `<div class="sm">${esc(w)}</div>`).join('')}</div>`}
+      <div class="row" style="margin-top:12px;gap:8px"><button class="btn grow" id="sdx">Vazgeç</button><button class="btn pri grow" id="sdgo" ${ch.ok ? '' : 'disabled'}>${isNew ? 'Temeli at' : 'Genişlemeyi başlat'}</button></div>`);
+    pn.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const n = pn.querySelector('#sdn'); if (n) name = n.value; sel = +b.dataset.i; draw(); });
+    pn.querySelector('#sdx').onclick = () => UI.closeSheet();
+    pn.querySelector('#sdgo').onclick = () => { const n = pn.querySelector('#sdn'); const r = Game.startStadium(o, n ? n.value : ''); UI.closeSheet(); UI.toast(r.msg, 4500); UI.render(); };
+  };
+  draw();
+});
 // ---------------- rakip kulüp ----------------
 UI.screen('clubView', function (a) {
   const S = Game.S, c = Game.C(a.id); if (!c) return UI.ph('Kulüp') + '<div class="empty">Bulunamadı.</div>';
@@ -356,7 +385,7 @@ UI.screen('clubView', function (a) {
     const row = x => { const home = x.h === c.id, opp = home ? x.a : x.h; let res = ''; if (x.hg != null) { const gf = home ? x.hg : x.ag, ga = home ? x.ag : x.hg; const k = gf > ga ? 'G' : gf < ga ? 'M' : 'B'; res = `<span class="form"><i class="f-${k}">${k}</i></span><b class="num">${gf}–${ga}</b>`; } return `<button class="li" data-cid="${opp}"><span class="mu xs" style="width:54px">${shortD(x.d)}</span>${crest(opp, 24)}<span class="grow ell">${esc(Game.C(opp).name)} <span class="mu">(${home ? 'İ' : 'D'})</span></span>${res}</button>`; };
     h += `<div class="grid2"><div><div class="sec"><h2>Son maçlar</h2></div><div class="card flat list">${played.map(row).join('') || '<div class="empty">Henüz maç oynanmadı.</div>'}</div></div><div><div class="sec"><h2>Sıradaki maçlar</h2></div><div class="card flat list">${next.map(row).join('') || '<div class="empty">Fikstür yok.</div>'}</div></div></div>`;
   } else {
-    h += `<div class="grid2"><div class="card"><h3>Kulüp</h3><div class="list" style="margin-top:6px">${[['Lig', esc(lg.name)], ['Stadyum', esc(c.stad || '–')], ['Kapasite', c.seats ? c.seats.toLocaleString('tr-TR') : '–'], ['Başkan', esc(c.chair.name)], ['İtibar', c.rep], ['Transfer bütçesi', money(c.budget || 0)]].map(([k, v]) => `<div class="li"><span class="grow mu sm">${k}</span><b class="sm">${v}</b></div>`).join('')}</div></div>
+    h += `<div class="grid2"><div class="card"><h3>Kulüp</h3><div class="list" style="margin-top:6px">${[['Lig', esc(lg.name)], ['Stadyum', esc(c.stad || '–')], ['Kapasite', c.seats ? c.seats.toLocaleString('tr-TR') : '–'], ['Atmosfer', Game.atmo ? Game.atmoText(Game.atmo(c.id)) : '–'], ['Başkan', esc(c.chair.name)], ['İtibar', c.rep], ['Transfer bütçesi', money(c.budget || 0)]].map(([k, v]) => `<div class="li"><span class="grow mu sm">${k}</span><b class="sm">${v}</b></div>`).join('')}</div></div>
       <div class="card"><h3>Lig tablosu</h3><div class="list" style="margin-top:6px">${tb.slice(Math.max(0, pos - 4), Math.max(0, pos - 4) + 7).map((r, i) => `<button class="li ${r.id === c.id ? 'on' : ''}" data-cid="${r.id}"><span class="num mu" style="width:22px">${tb.indexOf(r) + 1}</span>${crest(r.id, 20)}<span class="grow ell sm">${esc(Game.C(r.id).name)}</span><b class="num sm">${r.pts}</b></button>`).join('')}</div></div></div>`;
   }
   return h;

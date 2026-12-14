@@ -249,7 +249,7 @@ Game.buildMatch = function (fx, opts) {
   const rgb = x => { const n = parseInt(String(x).slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
   const dist = (x, y) => { const A = rgb(x), B = rgb(y); return Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]); };
   if (dist(h.color, a.color) < 140) { const alt = Game.C(fx.a).color2; a.color = alt && dist(h.color, alt) >= 140 ? alt : (dist(h.color, '#F5F5F5') >= 140 ? '#F5F5F5' : '#16181C'); }
-  return new E.Match(h, a, Object.assign({ seed: (Date.now() ^ (fx.h * 31 + fx.a)) >>> 0, ko: !!fx.ko && !fx.lp, agg: Game.aggFor(fx), neutral: !!fx.neutral }, opts || {}));
+  return new E.Match(h, a, Object.assign({ seed: (Date.now() ^ (fx.h * 31 + fx.a)) >>> 0, ko: !!fx.ko && !fx.lp, agg: Game.aggFor(fx), neutral: !!fx.neutral, homeAdv: Game.homeAdv ? Game.homeAdv(fx) : 1.025 }, opts || {}));
 };
 Game.familiarity = function () {
   const S = Game.S, f = S.fam; const form = f.form[S.tactic.formation] || 0.4;
@@ -499,7 +499,7 @@ Game.playerTalk = function (pid, k) {
 };
 Game.checkPromises = function () {
   const S = Game.S;
-  for (const pr of S.promises) { if (pr.done) continue; const p = Game.P(pr.pid); if (!p || p.club !== S.club) { pr.done = true; continue; }
+  for (const pr of S.promises) { if (pr.done || pr.k === 'keep') continue; const p = Game.P(pr.pid); if (!p || p.club !== S.club) { pr.done = true; continue; }
     const recent = (p.recentMins || []).slice(-4); const share = recent.length ? recent.reduce((a, b) => a + b, 0) / (recent.length * 90) : 0;
     if (share >= 0.5 && recent.length >= 3) { pr.done = true; p.talkBoost = (p.talkBoost || 0) + 6; Game.mail('Yardımcı antrenör', p.name + ' memnun', `${p.name} verdiğiniz forma sözünü tuttuğunuz için mutlu.`, 'staff', { pid: p.id }); }
     else if (S.date > pr.until) { pr.done = true; pr.broken = true; p.morale = clamp(p.morale - 20, 0, 100); p.wantAway = p.ps.loy < 14; S.harmony = clamp(S.harmony - 4, 0, 100); Game.mail('Yardımcı antrenör', p.name + ' sözünüzü tutmadığınızı düşünüyor', `${p.name}, söz verdiğiniz forma şansını alamadığı için çok kırgın${p.wantAway ? ' ve transfer olmak istediğini söyledi' : ''}. Bu durum diğer oyuncuların size güvenini de etkiliyor.`, 'staff', { pid: p.id }); }
@@ -772,7 +772,7 @@ Game.serialize = function () {
     q.ca = Math.round(p.ca * 10) / 10; q.pa = Math.round(p.pa * 10) / 10; q.cond = Math.round(p.cond); q.morale = Math.round(p.morale); if (q.sharp != null) q.sharp = Math.round(q.sharp);
     if (q.st && !q.st.apps) delete q.st; if (!q.inj) delete q.inj; if (!q.ban) delete q.ban; if (q.cs && !Object.keys(q.cs).length) delete q.cs;
     pl[p.id] = q; }
-  const clubs = {}; for (const c of Object.values(W.clubs)) clubs[c.id] = { lg: c.lg, players: c.players, balance: c.balance, budget: c.budget, wageBudget: c.wageBudget, value: c.value, rep: c.rep, form: c.form, formMgr: c.formMgr, mgr: c.mgr, chair: c.chair, bconf: c.bconf, vacantSince: c.vacantSince, lastPos: c.lastPos, wages: c.wages };
+  const clubs = {}; for (const c of Object.values(W.clubs)) clubs[c.id] = { lg: c.lg, players: c.players, balance: c.balance, budget: c.budget, wageBudget: c.wageBudget, value: c.value, rep: c.rep, form: c.form, formMgr: c.formMgr, mgr: c.mgr, chair: c.chair, bconf: c.bconf, vacantSince: c.vacantSince, lastPos: c.lastPos, wages: c.wages, seats: c.seats, stad: c.stad, stadKind: c.stadKind };
   const leagues = {}; for (const l of Object.values(W.leagues)) leagues[l.id] = l.clubs;
   return { S, players: Object.values(pl), clubs, leagues, mgr: W.mgr, ts: Date.now() };
 };

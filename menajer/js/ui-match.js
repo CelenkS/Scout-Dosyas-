@@ -63,17 +63,18 @@ function bindM(root) {
 }
 const MA = {
   leave() { if (M().phase === 'pre') { UI.match = null; UI.render(); } },
-  prof(d) { const x = UI.match; UI.match = null; UI._resumeMatch = x; x.preTabKeep = x.preTab; UI.go('player', { id: +d.id }); UI.toast('Profile baktıktan sonra alttaki "Maça dön" düğmesine dokun.', 4000); },
-  club(d) { const x = UI.match; UI.match = null; UI._resumeMatch = x; x.preTabKeep = x.preTab; UI.go('clubView', { id: +d.id }); UI.toast('İnceledikten sonra alttaki "Maça dön" düğmesine dokun.', 4000); },
-  edit() { UI.match.resume = true; const x = UI.match; UI.match = null; UI._resumeMatch = x; UI.go('tactics'); UI.toast('Düzenlemeyi bitirince alttaki "Maça git" düğmesine dokun.', 4500); },
+  prof(d) { try { Crowd.Snd.stop(); } catch (e) {}  const x = UI.match; UI.match = null; UI._resumeMatch = x; x.preTabKeep = x.preTab; UI.go('player', { id: +d.id }); UI.toast('Profile baktıktan sonra alttaki "Maça dön" düğmesine dokun.', 4000); },
+  club(d) { try { Crowd.Snd.stop(); } catch (e) {}  const x = UI.match; UI.match = null; UI._resumeMatch = x; x.preTabKeep = x.preTab; UI.go('clubView', { id: +d.id }); UI.toast('İnceledikten sonra alttaki "Maça dön" düğmesine dokun.', 4000); },
+  edit() { try { Crowd.Snd.stop(); } catch (e) {}  UI.match.resume = true; const x = UI.match; UI.match = null; UI._resumeMatch = x; UI.go('tactics'); UI.toast('Düzenlemeyi bitirince alttaki "Maça git" düğmesine dokun.', 4500); },
   pressgo() { const pr = Game.S.pendingPress; UI.pressRoom(pr, () => { M().preTab = 'opp'; drawPre(); }); },
   skippress() { Game.S.pendingPress = null; Game.S.board.conf = clamp(Game.S.board.conf - 1, 0, 100); M().preTab = 'opp'; drawPre(); },
   totalk() { const x = M(); x.m = Game.buildMatch(x.fx); x.att = Game.attendance(x.fx); x.m.on(onEvent); talkSheet('pre', () => { try { x.m.say(Game.crowdLine('kickoff', x), 'crowd'); } catch (e) {} startLive(); }); },
-  play() { const x = M(); x.playing = !x.playing; if (x.playing) loop(); drawCtl(); },
+  play() { const x = M(); x.playing = !x.playing; if (x.playing) { x.last = performance.now(); loop(); } crowdAmb(true); drawCtl(); },
   speed(d) { M().speed = +d.v; try { localStorage.setItem('menajer_speed', d.v); } catch (e) {} drawCtl(); },
   zoom() { const x = M(); x.zoom = ((x.zoom == null ? 1 : x.zoom) + 1) % 3; try { localStorage.setItem('menajer_zoom', x.zoom); } catch (e) {} drawCtl(); paint(1); },
   view() { const x = M(); x.view = x.view === '2d' ? '3d' : '2d'; try { localStorage.setItem('menajer_view', x.view); } catch (e) {} drawCtl(); paint(1); },
-  subs() { subsSheet(); }, tac() { tacSheet(); }, skip() { skipToEnd(); },
+  subs() { subsSheet(); }, tac() { tacSheet(); }, skip() { try { Crowd.Snd.stop(); } catch (e) {} skipToEnd(); },
+  snd() { const on = Crowd.Snd.toggle(); if (on) crowdAmb(true); UI.toast(on ? 'Stat sesi açık' : 'Stat sesi kapalı', 1400); drawCtl(); },
 };
 // ---------------- soyunma odası: takım konuşması ----------------
 // Kendine ait sahne: dolaplar, formalar, oyuncular. Konuşma adım adım ilerler: takıma hitap, kaptanın cevabı,
@@ -83,12 +84,15 @@ const LR_LINES = {
   crit: { pos: ['Haklısınız hocam. Bu hafta antrenmanda farkı göreceksiniz.', 'Kabul ediyorum, daha iyisini yapmam lazım.'], neg: ['Bunu herkesin önünde söylemenize gerek yoktu.', 'Sahada kötü olan sadece ben miydim?', 'Saygı duyuyorum ama katılmıyorum hocam.'] },
   more: { pos: ['Beni izleyin hocam.', 'Hazırım, ne isterseniz yaparım.'], neg: ['Elimden geleni zaten yapıyorum.', 'Bu baskı bana yardımcı olmuyor hocam.'] },
   back: { pos: ['Bunu duymaya ihtiyacım vardı hocam.', 'Arkamda olduğunuzu bilmek önemli.'], neg: ['Tamam hocam.', 'Anladım.'] },
+  cool: { pos: ['Haklısınız, kafamı soğutacağım.', 'Tamam hocam, kartla oynuyorum, dikkat ederim.'], neg: ['Hakem bana karşı hocam, ben ne yapayım!', 'Sakinim zaten!'] },
+  lead: { pos: ['Takımı ben toparlarım hocam.', 'Sözüm söz, sahada sesimi duyacaklar.'], neg: ['Bu yük bana fazla hocam.', 'Herkes kendi işini yapsın önce.'] },
+  task: { pos: ['Anlaşıldı. Planı harfiyen uygulayacağım.', 'Tamam hocam, o bölgeyi kapatırım.'], neg: ['Zaten bunu yapıyorum hocam.', 'Sahada işler göründüğü gibi değil.'] },
 };
-const LR_IND = [['praise', 'Övgü', 'Bugünkü oyununu takdir ediyorum.'], ['back', 'Destek ol', 'Sana güveniyorum, kafana takma.'], ['more', 'Daha fazlasını iste', 'Senden daha fazlasını bekliyorum.'], ['crit', 'Eleştir', 'Bugün seviyenin altındaydın.']];
+const LR_IND = [['praise', 'Övgü', 'Bugünkü oyununu takdir ediyorum.'], ['back', 'Destek ol', 'Sana güveniyorum, kafana takma.'], ['more', 'Daha fazlasını iste', 'Senden daha fazlasını bekliyorum.'], ['crit', 'Eleştir', 'Bugün seviyenin altındaydın.'], ['cool', 'Sakinleştir', 'Kafanı soğut, kartla oynuyorsun; bize on bir kişi lazım.'], ['task', 'Görevini hatırlat', 'Senden tek bir şey istiyorum: görevine sadık kal.'], ['lead', 'Liderlik iste', 'Sahada takımı sen sürükleyeceksin, sesini duyur.']];
 const LR_CLOSE = {
-  ft: [['rest', 'Yarın izin. Dinlenin, kafanızı boşaltın.', 'rahat'], ['work', 'Pazartesi sabah erkenden sahadayız. Çok çalışacağız.', 'disiplin'], ['next', 'Bu maçı kapatıyoruz. Önümüzdeki maça odaklanın.', 'odak']],
-  ht: [['tight', 'Sahaya çıkın, ilk on dakika hata yok.', 'odak'], ['go', 'Gidin ve oyunu alın!', 'tutku'], ['calm', 'Planımız aynı. Sakin ve sabırlı.', 'sakin']],
-  pre: [['focus', 'Plan belli. İlk düdükten itibaren konsantre olun.', 'odak'], ['enjoy', 'Bu formayı giymenin tadını çıkarın.', 'rahat'], ['war', 'Her topa son topmuş gibi gidin!', 'tutku']],
+  ft: [['rest', 'Yarın izin. Dinlenin, kafanızı boşaltın.', 'rahat'], ['work', 'Pazartesi sabah erkenden sahadayız. Çok çalışacağız.', 'disiplin'], ['next', 'Bu maçı kapatıyoruz. Önümüzdeki maça odaklanın.', 'odak'], ['proud', 'Sonuç ne olursa olsun, bugün mücadelenizle gurur duydum.', 'gurur'], ['angry', 'Bu kabul edilemez! Bu formayı terletmeyen bir daha giymez.', 'öfke']],
+  ht: [['tight', 'Sahaya çıkın, ilk on dakika hata yok.', 'odak'], ['go', 'Gidin ve oyunu alın!', 'tutku'], ['calm', 'Planımız aynı. Sakin ve sabırlı.', 'sakin'], ['believe', 'Bu maç bitmedi. Size inanıyorum!', 'inanç'], ['angry', 'Bu ilk yarı utanç vericiydi. Kendinize gelin!', 'öfke']],
+  pre: [['focus', 'Plan belli. İlk düdükten itibaren konsantre olun.', 'odak'], ['enjoy', 'Bu formayı giymenin tadını çıkarın.', 'rahat'], ['war', 'Her topa son topmuş gibi gidin!', 'tutku'], ['fans', 'Tribünlere bakın. Bugün bu insanlar için oynuyoruz.', 'taraftar'], ['nofear', 'Kimseden korkmuyoruz. Kendi oyunumuzu dayatacağız.', 'cesaret']],
 };
 const pick = a => a[Math.floor(Math.random() * a.length)];
 function jersey(col, num) {
@@ -141,7 +145,8 @@ function lockerRoom(ctx, done) {
     if (st.step === 'indk') {
       const p = st.sel; const tk = LR_IND.find(t => t[0] === k); say(S.manager || 'Teknik direktör', `“${esc(p.sn)}, ${esc(tk[2].charAt(0).toLowerCase() + tk[2].slice(1))}”`); O.innerHTML = '';
       const P0 = Game.P(p.id) || {}; const ps = P0.ps || { tmp: 10, prs: 10, prof: 10, amb: 10 }; const r = rate(p);
-      let v = k === 'praise' ? (r >= 7 ? 7 : r >= 6.5 ? 3 : -4) : k === 'crit' ? (r < 6.3 ? (ps.prof >= 13 ? 5 : ps.tmp <= 8 ? -10 : -3) : -9) : k === 'more' ? (ps.amb >= 13 ? 4 : r < 6.4 ? 1 : -3) : (r < 6.4 || diff < 0 ? 6 : 2);
+      let v = k === 'praise' ? (r >= 7 ? 7 : r >= 6.5 ? 3 : -4) : k === 'crit' ? (r < 6.3 ? (ps.prof >= 13 ? 5 : ps.tmp <= 8 ? -10 : -3) : -9) : k === 'more' ? (ps.amb >= 13 ? 4 : r < 6.4 ? 1 : -3) : k === 'cool' ? (p.yc ? (ps.tmp >= 9 ? 5 : 1) : ps.tmp <= 7 ? 2 : -2) : k === 'task' ? (ps.prof >= 12 ? 3 : r >= 7 ? -2 : 1) : k === 'lead' ? ((P0.a && P0.a.ldr >= 13) || ps.prs >= 14 ? 6 : -3) : (r < 6.4 || diff < 0 ? 6 : 2);
+      if (k === 'cool' && v > 0 && p.yc) p.calm = 1; if (k === 'lead' && v > 0) me.on.forEach(q => { if (!q.out && q !== p) q.morale = clamp((q.morale || 60) + 2, 0, 100); });
       if (ctx === 'pre' && k !== 'more' && k !== 'back') v = Math.min(v, 1);
       p.morale = clamp((p.morale || 60) + v, 0, 100); if (P0.id) { P0.morale = clamp(P0.morale + v * 0.6, 0, 100); P0.talkBoost = clamp((P0.talkBoost || 0) + Math.round(v / 2), -20, 20); }
       setMood(v * 0.6);
@@ -151,7 +156,7 @@ function lockerRoom(ctx, done) {
     }
     if (st.step === 'close') {
       const c = LR_CLOSE[ctx].find(t => t[0] === k); say(S.manager || 'Teknik direktör', '“' + esc(c[1]) + '”'); O.innerHTML = '';
-      const eff = { rest: 2, work: diff < 0 ? 2 : -1, next: 1, tight: 1, go: diff < 0 ? 2 : 0, calm: diff >= 0 ? 2 : 0, focus: 1, enjoy: 1, war: 2 }[k] || 0;
+      const fav = (x.fx && Game.C(x.fx.h === Game.S.club ? x.fx.h : x.fx.a).rep || 50) - (x.fx && Game.C(x.fx.h === Game.S.club ? x.fx.a : x.fx.h).rep || 50); const eff = { rest: 2, work: diff < 0 ? 2 : -1, next: 1, tight: 1, go: diff < 0 ? 2 : 0, calm: diff >= 0 ? 2 : 0, focus: 1, enjoy: 1, war: 2, proud: diff < 0 ? 3 : 1, angry: diff < 0 ? (Math.random() < 0.55 ? 3 : -3) : -4, believe: diff < 0 ? 3 : diff === 0 ? 2 : 0, fans: x.fx && x.fx.h === Game.S.club ? 3 : 0, nofear: fav < -8 ? 3 : fav > 8 ? -1 : 1 }[k] || 0;
       me.on.forEach(p => { if (!p.out) p.morale = clamp((p.morale || 60) + eff, 0, 100); }); setMood(eff * 2);
       if (ctx === 'ft' && k === 'rest') S.restNext = true;
       setTimeout(() => { const lbl = ctx === 'ft' ? 'Soyunma odasından çık' : ctx === 'ht' ? 'Sahaya dön' : 'Tünele çık';
@@ -165,16 +170,67 @@ function lockerRoom(ctx, done) {
   say(S.manager || 'Teknik direktör', intro); T.innerHTML = `<span class="tw">${intro}</span>`; Wh.textContent = 'Soyunma odası'; Wh.className = 'lr-who nar';
   setTimeout(() => { opts(Game.TALKS[ctx].map(t => [t.k, t.n, 'Ton: ' + t.tone]).concat([['', 'Bir şey söyleme', 'Sessizce dinle']])); }, 400);
 }
+
+// ---------------- tribün ve ses ----------------
+const Crowd = window.Crowd || { draw() {}, Snd: { on: false, init() {}, resume() {}, setAmb() {}, roar() {}, ooh() {}, groan() {}, clap() {}, boo() {}, whistle() {}, chant() {}, toggle() { return false; }, stop() {} } };
+const SND_ON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l6 4V6l-6 4z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+const SND_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l6 4V6l-6 4z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/></svg>';
+if (!window._sndGest) { window._sndGest = 1; const g = () => { if (Crowd.Snd.ac) Crowd.Snd.resume(); }; document.addEventListener('pointerdown', g, true); document.addEventListener('keydown', g, true); }
+function crowdState() {
+  const x = M(); if (x.cst) return x.cst; const fx = x.fx, h = Game.C(fx.h), a = Game.C(fx.a), m = x.m;
+  const att = x.att || { fill: 0.75, mood: 0 }; const atmo = Game.atmo ? Game.atmo(fx.h) : 0.6;
+  const awayFill = clamp(0.25 + (a ? a.rep / 160 : 0.3) + (att.derby ? 0.3 : 0), 0.15, 1) * (fx.neutral ? 0.9 : 1);
+  x.cst = { fill: clamp(att.fill, 0.05, 1), awayFill, hc: h.color || m.teams[0].color, hc2: h.color2 || '#FFFFFF', ac: m.teams[1].color, atmo, name: m.teams[0].short || h.name, derby: !!att.derby, key: fx.h + '-' + fx.a + '-' + Math.round(att.fill * 100) };
+  return x.cst;
+}
+function crowdMood(k) { const x = M(); if (!x) return; x.cmood = { k, t0: performance.now() }; }
+// ortam uğultusu: atmosfer × doluluk; atak kaleye yaklaştıkça yükselir; duraklatınca kısılır
+function crowdAmb(force) {
+  const x = M(); if (!x || !x.m) return; const Sd = Crowd.Snd; if (!Sd.ac) return; const st = crowdState();
+  let v = 0.05 + st.atmo * 0.16 * (0.35 + st.fill * 0.65); if (st.derby) v *= 1.2;
+  const b = x.m.ball; if (b && x.playing) { if (b.x > 80) v *= 1.5; else if (b.x < 22) v *= 1.15; }
+  if (!x.playing || x.phase !== 'live') v *= 0.35; if (x.speed >= 3) v *= 0.55;
+  const k = x.cmood && x.cmood.k, age = x.cmood ? (performance.now() - x.cmood.t0) / 1000 : 99;
+  if (k === 'boo' && age < 8) v *= 0.7; if ((k === 'away') && age < 10) v *= 0.55;
+  Sd.setAmb(Math.min(0.5, v));
+}
+function crowdStart() {
+  const x = M(); if (!x) return; const Sd = Crowd.Snd; x.cmood = { k: 'idle', t0: 0 };
+  if (Sd.on) { Sd.init(); Sd.resume(); }
+  if (!x.fast) { Sd.whistle(1, true); setTimeout(() => crowdAmb(true), 200); }
+  const i = document.getElementById('mstdi'); if (i) { const st = crowdState(); i.innerHTML = `<b>${(x.att ? x.att.n : 0).toLocaleString('tr-TR')}</b> seyirci · %${Math.round(st.fill * 100)} dolu · ${Game.atmoText ? Game.atmoText(st.atmo) : ''}`; }
+}
+function crowdTick(now) {
+  const x = M(); if (!x) return; const cv = document.getElementById('mstd');
+  if (cv && now - (x.stT || 0) > 33) { x.stT = now; try { Crowd.draw(cv, crowdState(), x.cmood || { k: 'idle' }, now); } catch (e) {} }
+  if (now - (x.ambT || 0) > 700) { x.ambT = now; crowdAmb();
+    // tezahürat: ateşli tribün, önde ya da baskıdayken; hızlı modda yok
+    const m = x.m, hg = m.teams[0].st.goals, ag = m.teams[1].st.goals, st = crowdState();
+    if (x.speed < 3 && Crowd.Snd.on && now - (x.chT || 0) > 22000 && Math.random() < 0.08 * st.atmo * (hg >= ag ? 1.4 : 0.6) * (0.4 + st.fill)) { x.chT = now; Crowd.Snd.chant(st.atmo); } }
+}
+function crowdEv(ev) {
+  const x = M(); if (!x || x.fast) return; const Sd = Crowd.Snd; const quiet = x.speed >= 3;
+  const m = x.m, hg = m.teams[0].st.goals, ag = m.teams[1].st.goals;
+  if (ev.type === 'goal') { if (ev.side === 0) { crowdMood('cheer'); Sd.roar(hg - ag <= 1 && m.minute() > 75 || (crowdState().derby)); } else { crowdMood('away'); Sd.groan(); setTimeout(() => Sd.clap(1.5, 0.12), 400); if (hg < ag && x.att && x.att.mood < 0.2) setTimeout(() => { crowdMood('boo'); Sd.boo(); }, 1600); } return; }
+  if (quiet) return;
+  if (ev.type === 'save' || ev.type === 'miss') { if (ev.side === 0) { if (ev.xg > 0.12 || ev.hard) { crowdMood('oh'); Sd.ooh(); } } else if (ev.type === 'save' && ev.xg > 0.2) Sd.clap(2, 0.3); else if (ev.type === 'miss' && ev.xg > 0.25) Sd.clap(1.6, 0.18); }
+  else if (ev.type === 'card') { Sd.whistle(1); if (ev.side === 1) setTimeout(() => Sd.clap(1.2, 0.2), 300); else if (Math.random() < 0.6) setTimeout(() => { crowdMood('boo'); Sd.boo(); }, 400); }
+  else if (ev.type === 'sendoff') { Sd.whistle(1, true); setTimeout(() => { if (ev.side === 0) { crowdMood('boo'); Sd.boo(); } else Sd.roar(false); }, 500); }
+  else if (ev.type === 'pen') { Sd.whistle(1, true); if (ev.side === 1) setTimeout(() => { crowdMood('boo'); Sd.boo(); }, 600); else { crowdMood('oh'); setTimeout(() => Sd.ooh(), 500); } }
+  else if (ev.type === 'pensave' || ev.type === 'penmiss') { if (ev.side === 1) { crowdMood('cheer'); Sd.roar(false); } else Sd.groan(); }
+  else if (ev.type === 'injury') Sd.whistle(1);
+}
 // ---------------- canlı maç ----------------
 function startLive() {
   const x = M(); x.phase = 'live'; x.playing = true; x.acc = 0; x.last = performance.now();
-  drawLive(); loop();
+  drawLive(); loop(); crowdStart();
 }
 function drawLive() {
   const x = M(), m = x.m, fx = x.fx;
   app().innerHTML = `<div class="mx live">
     <div class="board" style="--hc:${m.teams[0].color};--ac:${m.teams[1].color}"><div class="tm">${crest(fx.h, 34)}<b class="ell">${esc(m.teams[0].short)}</b></div><div><div class="sc" id="msc">0<i></i>0</div><div class="clock" id="mclk">0'</div></div><div class="tm r"><b class="ell">${esc(m.teams[1].short)}</b>${crest(fx.a, 34)}</div></div>
     ${fx.leg === 2 ? `<div class="mu xs" style="text-align:center;margin-top:4px" id="magg"></div>` : ''}
+    <div class="mstd" id="mstdw"><canvas id="mstd"></canvas><div class="mstd-i" id="mstdi"></div></div>
     <div class="ptch"><canvas id="mcv"></canvas><div id="mflash"></div><div id="mset" class="setp"></div><div id="mtick" class="tick" aria-live="polite"></div></div>
     <div class="mctl" id="mctl"></div>
     <div class="mxi" id="mxi"></div>
@@ -189,7 +245,7 @@ function drawCtl() {
   const x = M(); const el = document.getElementById('mctl'); if (!el) return;
   el.innerHTML = `<button class="btn ${x.playing ? '' : 'pri'}" data-m="play" aria-label="${x.playing ? 'Duraklat' : 'Oynat'}">${ic(x.playing ? 'pause' : 'play')}</button>
     <div class="seg grow">${SPEEDS.map((s, i) => `<button class="${x.speed === i ? 'on' : ''}" data-m="speed" data-v="${i}">${s[1]}</button>`).join('')}</div>
-    <button class="btn" data-m="view" aria-label="Kamera">${x.view === '2d' ? '3D' : '2D'}</button>${x.view === '2d' ? `<button class="btn" data-m="zoom" aria-label="Yakınlık"><span class="sm">${['Geniş', 'Orta', 'Yakın'][x.zoom == null ? 1 : x.zoom]}</span></button>` : ''}<button class="btn" data-m="subs">${ic('swap')} <span class="sm">${x.m.teams[x.side].subsLeft}</span></button><button class="btn" data-m="tac">${ic('tactic')}</button><button class="btn" data-m="skip" aria-label="Sonuca git">${ic('ff')}</button>`;
+    <button class="btn" data-m="view" aria-label="Kamera">${x.view === '2d' ? '3D' : '2D'}</button>${x.view === '2d' ? `<button class="btn" data-m="zoom" aria-label="Yakınlık"><span class="sm">${['Geniş', 'Orta', 'Yakın'][x.zoom == null ? 1 : x.zoom]}</span></button>` : ''}<button class="btn" data-m="subs">${ic('swap')} <span class="sm">${x.m.teams[x.side].subsLeft}</span></button><button class="btn" data-m="tac">${ic('tactic')}</button><button class="btn" data-m="snd" aria-label="Ses" title="Stat sesi">${Crowd.Snd.on ? SND_ON : SND_OFF}</button><button class="btn" data-m="skip" aria-label="Sonuca git">${ic('ff')}</button>`;
   bindM(el);
 }
 function loop() {
@@ -202,7 +258,7 @@ function loop() {
   let steps = 0;
   const ST = 0.1; while (x.acc >= ST && steps < 900 && x.phase === 'live' && !(x.hold > 0)) { snap(); x.m.step(ST); x.acc -= ST; steps++; if (x.m.state !== 'play') break; }
   paint(clamp(x.acc / ST, 0, 1));
-  updHud();
+  updHud(); crowdTick(now);
   const st = x.m.state;
   if (st === 'ht' || st === 'etb' || st === 'ft') { x.playing = false; x.acc = 0; drawCtl(); return phaseBreak(st); }
   x.raf = requestAnimationFrame(() => { x.last = x.last || performance.now(); loop(); });
@@ -214,8 +270,9 @@ function onEvent(ev) {
   if (ev.type === 'fx') { if ((x.speed < 3 || ((ev.k === "save" || ev.k === "drib") && x.speed < 20)) && FXT[ev.k] && FXT[ev.k][0]) { (x.fxs = x.fxs || []).push({ k: ev.k, pid: ev.pid, t0: performance.now() }); if (x.fxs.length > 6) x.fxs.shift(); } return; }
   if (ev.type !== 'say' && x.att && x.m) { const m = x.m, hg = m.teams[0].st.goals, ag = m.teams[1].st.goals, mn = m.minute(), mood = x.att.mood;
     if (ev.type === 'goal') m.say(Game.crowdLine(ev.side === 0 ? 'homeGoal' : (hg < ag && mood < 0.2 ? 'awayGoalBoo' : 'awayGoal'), x), 'crowd');
-    else if (mn >= 70 && !x.cBoo && hg < ag && mood < 0.15) { x.cBoo = 1; m.say(Game.crowdLine('boo70', x), 'crowd'); }
+    else if (mn >= 70 && !x.cBoo && hg < ag && mood < 0.15) { x.cBoo = 1; m.say(Game.crowdLine('boo70', x), 'crowd'); crowdMood('boo'); if (!x.fast && x.speed < 3) Crowd.Snd.boo(); }
     else if (mn >= 60 && !x.cPr && hg <= ag && mood > -0.5) { x.cPr = 1; m.say(Game.crowdLine('pressure', x), 'crowd'); } }
+  crowdEv(ev);
   if (ev.type === 'goal') { const mine = ev.side === x.side; flash(mine ? 'GOL!' : 'Gol', `${esc(ev.sn || ev.name)}${ev.astName ? ` <span class="mu" style="font-size:15px">· asist ${esc(Game.shortN(ev.astName))}</span>` : ''}`, mine); if (x.speed < 3) x.hold = 1.8; }
   if (ev.type === 'injury' && ev.side === x.side && x.phase === 'live' && !x.fast) { x.playing = false; drawCtl(); UI.toast(`${esc(ev.name)} sakatlandı! Değişiklik yapmalısın.`, 4500); setTimeout(() => subsSheet(ev.pid), 300); }
   if ((ev.type === 'sendoff' || (ev.type === 'card' && (ev.card === 'red' || ev.card === 'red2'))) && x.speed < 3) { flash('Kırmızı kart', esc(ev.name || ''), false, true); x.hold = 1.4; }
@@ -678,7 +735,9 @@ function phaseBreak(st) {
   const x = M(), m = x.m;
   if (x.att && !x['c_' + st] && (st === 'ht' || st === 'ft')) { x['c_' + st] = 1; const hg = m.teams[0].st.goals, ag = m.teams[1].st.goals;
     const k = st === 'ht' ? (hg < ag && x.att.mood < 0.35 ? 'htBoo' : hg > ag ? 'htCheer' : '') : (hg > ag ? 'ftWin' : hg < ag ? (x.att.mood < 0.4 ? 'ftBoo' : 'ftAwayWin') : 'ftDraw');
-    if (k) { x.crowdFT = Game.crowdLine(k, x); try { m.say(x.crowdFT, 'crowd'); } catch (e) {} } }
+    if (k) { x.crowdFT = Game.crowdLine(k, x); try { m.say(x.crowdFT, 'crowd'); } catch (e) {} }
+    if (!x.fast) { const Sd = Crowd.Snd; Sd.whistle(st === 'ht' ? 2 : 3, true); if (/Boo/.test(k)) { crowdMood('boo'); setTimeout(() => Sd.boo(), 900); } else if (k === 'htCheer' || k === 'ftWin') { crowdMood('cheer'); setTimeout(() => { Sd.clap(4, 0.45); if (k === 'ftWin') Sd.roar(false); }, 800); } else if (k === 'ftAwayWin') { crowdMood('away'); setTimeout(() => Sd.clap(3, 0.18), 800); } else setTimeout(() => Sd.clap(2.5, 0.25), 800);
+      setTimeout(() => { if (st === 'ft' || !(M() && M().playing)) Sd.setAmb(st === 'ft' ? 0 : 0.06); }, 2600); } }
   if (st === 'ht') {
     if (x.fast) { m.resumeSecondHalf(); return; }
     UI.closeSheet();
@@ -784,7 +843,7 @@ function finish() {
     try { Game.applyResult(x.fx, x.res, true); } catch (e) { console.error('applyResult', e); }
     try { for (const r of x.res.players[x.side]) if (r.inj) { const p = Game.P(r.id); if (p) Game.mail('Sağlık ekibi', `${p.name} sakatlandı`, `${p.name} maçta sakatlandı ve yaklaşık <b>${r.inj} gün</b> sahalardan uzak kalacak.`, 'med', { pid: p.id }); } } catch (e) { console.error(e); } }
   let post = null; try { if (Game.S.club && Game.makePress && Game.pressSummary) post = Game.makePress('post', x.fx, Game.pressSummary(x.fx, x.m, x.side)); } catch (e) { post = null; }
-  window.onresize = null; cancelAnimationFrame(x.raf); UI.match = null; UI.stack = []; UI.view = 'home';
+  window.onresize = null; cancelAnimationFrame(x.raf); UI.match = null; UI.stack = []; UI.view = 'home'; try { Crowd.Snd.stop(); } catch (e) {}
   try { UI.closeSheet(); } catch (e) {}
   try { UI.autosave(); } catch (e) {}
   window.scrollTo(0, 0);

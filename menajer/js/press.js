@@ -23,6 +23,10 @@ const DERBY = [
 Game.derbyOf = function (a, b) {
   const A = Game.C(a), B = Game.C(b); if (!A || !B) return null;
   for (const [x, y, n] of DERBY) if ((A.name === x && B.name === y) || (A.name === y && B.name === x)) return n;
+  // kurgusal dünya: aynı şehrin iki kulübü (şehir adı en fazla iki kulüpte geçer; "City", "FC" gibi kalıp sözcükler çok kulüpte geçtiği için elenir)
+  const W = Game.W; if (!W._cityTok) { const f = {}; for (const c of Object.values(W.clubs)) for (const t of new Set(c.name.split(' '))) f[t] = (f[t] || 0) + 1; W._cityTok = f; }
+  const LA = Game.L(A.lg), LB = Game.L(B.lg); if (!LA || !LB || LA.country !== LB.country) return null;
+  const tb = new Set(B.name.split(' ')); for (const t of A.name.split(' ')) if (t.length >= 3 && tb.has(t) && W._cityTok[t] === 2) return t + ' derbisi';
   return null;
 };
 
@@ -63,7 +67,26 @@ function context(fx) {
   return { S, me, opp, oppId, home, lg, isLeague, tb, n, myPos, oppPos, played, leader, second, safePts, down, injured, banned, form, oppStar, myStar, unhappy, signing, sold, om, h2h,
     derby: Game.derbyOf(S.club, oppId), cup: !isLeague, cupName: Game.compName ? Game.compName(fx.comp) : '', round: fx.rn || '', final: /final/i.test(fx.rn || '') && !/yarı|çeyrek/i.test(fx.rn || ''),
     stk: streak(form), unb: unbeaten(form), wl: winless(form), conf: S.board.conf, fans: S.fans, first: form.length === 0, gap: Math.max(0, myPos > 1 ? leader.pts - played.pts : played.pts - second.pts),
-    big: oppPos && oppPos <= 3 && myPos <= 4 && played.p >= 4, fav: (me.rep - opp.rep) + (home ? 4 : -4), stadium: Game.C(fx.h) };
+    big: oppPos && oppPos <= 3 && myPos <= 4 && played.p >= 4, fav: (me.rep - opp.rep) + (home ? 4 : -4), stadium: Game.C(fx.h), ...extra(fx, me, opp, oppId, tb, sq, form) };
+}
+// ek bağlam: gol kuraklığı, savunma, genç yıldız, takvim yoğunluğu, transfer dönemi, rakibin formu, stat projesi, kaptan
+function extra(fx, me, opp, oppId, tb, sq, form) {
+  const S = Game.S; const my = tb.find(x => x.id === me.id) || { p: 0, gf: 0, ga: 0 }; const op = tb.find(x => x.id === oppId) || { p: 0, form: [], gf: 0, ga: 0 };
+  const res = []; for (const lid in S.fixtures) for (const r of S.fixtures[lid] || []) for (const m of r) if (m.hg != null && (m.h === S.club || m.a === S.club)) res.push({ d: m.d, f: m.h === S.club ? m.hg : m.ag, a: m.h === S.club ? m.ag : m.hg });
+  res.sort((a, b) => a.d < b.d ? -1 : 1); const last = res.slice(-4);
+  const dry = last.length >= 3 && last.every(r => r.f === 0) ? last.length : last.slice(-2).every(r => r.f === 0) && last.length >= 2 ? 2 : 0;
+  const leaky = last.length >= 3 ? last.reduce((t, r) => t + r.a, 0) : 0;
+  const young = sq.filter(p => Game.age(p) <= 20 && p.st && p.st.apps >= 3 && (p.formAvg || 0) >= 6.9).sort((a, b) => (b.formAvg || 0) - (a.formAvg || 0))[0];
+  const nx = Game.allFixturesOf ? Game.allFixturesOf(S.club).filter(m => m.hg == null && m.d > S.date && m.d <= Game.addDays(S.date, 9)).length : 0;
+  const opf = (op.form || []).slice(-5); const opW = opf.filter(r => r === 'G').length, opL = opf.filter(r => r === 'M').length;
+  const lowScorer = sq.filter(p => ['ST', 'CF'].includes(p.pos) && p.st && p.st.apps >= 6 && p.st.goals <= 1).sort((a, b) => b.ca - a.ca)[0];
+  const capt = S.captain ? Game.P(S.captain) : null;
+  const oppNewMgr = Game.mgrOf && (Game.mgrOf(oppId) || {}).since && Game.addDays((Game.mgrOf(oppId) || {}).since, 30) >= S.date;
+  const youthUsed = sq.filter(p => Game.age(p) <= 19 && p.st && p.st.apps >= 2).length;
+  const wages = sq.reduce((t, p) => t + (p.wage || 0), 0);
+  return { dry, leaky, young, congest: nx >= 2, window: Game.inWindow && Game.inWindow(), opHot: opW >= 4, opCold: opL >= 3, opForm: opf, lowScorer, capt, oppNewMgr, youthUsed,
+    gd: my.gf - my.ga, myGF: my.gf, myGA: my.ga, myP: my.p, proj: S.stadProj && S.stadProj.club === me.id ? S.stadProj : null, overWage: wages > me.wageBudget * 1.02, atmo: Game.atmo ? Game.atmo(fx.h) : 0.6,
+    season: S.date.slice(5, 7), lastRes: res.length ? res[res.length - 1] : null };
 }
 
 // ---------------- konu kütüphanesi (maç öncesi) ----------------
@@ -174,10 +197,86 @@ const POST = {
     a: [{ t: 'Taraftar ne isterse onu hak ediyoruz. Kendimizi affettireceğiz.', [T]: 'Anlayışlı', e: { fans: 4 } }, { t: 'Zor günlerde takımın yanında olmalarını isterdim.', [T]: 'Sitemkâr', e: { fans: -4, team: 2 } }] }) }
 };
 
+
+// ---------------- genişletilmiş konular ----------------
+const pv = (...xs) => pick(xs);
+Object.assign(PRE, {
+  dry: { w: c => c.dry ? 50 + c.dry * 8 : 0, make: c => ({ q: pv(`Son ${c.dry} maçta gol atamadınız. Hücum hattında ne sorun var?`, 'Takım gol yollarında kısır. Forvetlere güveniniz sarsıldı mı?', `Pozisyona girmekte zorlanıyorsunuz. ${c.opp.name} karşısında hücumda yeni bir şey görecek miyiz?`),
+    a: [{ t: 'Goller gelecek. Pozisyon üretiyoruz, bitiricilik bir anda döner.', [T]: 'Sabırlı', e: { team: 2 } }, { t: 'Antrenmanlarda bitiriciliğe ekstra çalıştık. Yarın farklı bir hücum göreceksiniz.', [T]: 'Planlı', e: { team: 1, board: 1 } }, { t: 'Forvetlerimin daha bencil olması gerekiyor.', [T]: 'Talepkar', e: { team: -1, fans: 1 } }, { t: 'Gerekirse dizilişi değiştiririm. Kimsenin yeri garanti değil.', [T]: 'Sert', e: { team: -2, board: 1, harmony: -1 } }] }) },
+  leaky: { w: c => c.leaky >= 7 ? 55 : 0, make: c => ({ q: pv(`Son maçlarda ${c.leaky} gol yediniz. Savunma neden bu kadar kolay açılıyor?`, 'Savunmanız ligin en çok gol yiyenlerinden. Bu bir sistem sorunu mu, oyuncu sorunu mu?'),
+    a: [{ t: 'Savunma bütün takımın işi. Önde baskıyı düzeltirsek arkası da düzelir.', [T]: 'Sistemci', e: { team: 2 } }, { t: 'Bireysel hatalar çok. Bunu kabul etmeyeceğim.', [T]: 'Eleştirel', e: { team: -3, harmony: -2, board: 1 } }, { t: 'Daha dengeli oynayacağız. Gerekirse bir orta sahayı geri çekeceğim.', [T]: 'Taktiksel', e: { board: 2 } }] }) },
+  young: { w: c => c.young ? 34 : 0, make: c => { const p = c.young; return { q: pv(`${Game.age(p)} yaşındaki ${p.name} herkesin dilinde. Ona ne kadar süre vereceksiniz?`, `${p.name} için milli takım konuşuluyor. Erken mi?`, `Büyük kulüplerin ${p.name} için gözlemci gönderdiği söyleniyor. Endişeli misiniz?`),
+    a: [{ t: 'Ayakları yere basıyor. Onu korumak bizim işimiz, adım adım ilerleyecek.', [T]: 'Koruyucu', e: { pl: [p.id, 4], board: 1 } }, { t: 'Bu kulübün geleceği o. Satılık değil.', [T]: 'Kararlı', e: { pl: [p.id, 6], fans: 3 } }, { t: 'Henüz hiçbir şey kanıtlamadı. Övgüler ona zarar verir.', [T]: 'Talepkar', e: { pl: [p.id, p.ps && p.ps.prof >= 13 ? 2 : -4] } }] }; } },
+  congest: { w: c => c.congest ? 30 : 0, make: c => ({ q: pv('Önümüzdeki günlerde üç maç oynayacaksınız. Fikstür yoğunluğu nasıl yönetilecek?', 'Oyuncular yorgun görünüyor. Rotasyon yapacak mısınız?', 'Bu tempoda sakatlık riskinden korkuyor musunuz?'),
+    a: [{ t: 'Geniş bir kadromuz var; herkes forma şansı bulacak.', [T]: 'Planlı', e: { harmony: 2, team: 1 } }, { t: 'En iyi on bir oynar. Yorgunluk bahanesi kabul etmem.', [T]: 'Sert', e: { team: -1, board: 1 } }, { t: 'Federasyon bu takvimi yaparken oyuncuları düşünmüyor.', [T]: 'Eleştirel', e: { fans: 2, board: -1 } }] }) },
+  window: { w: c => c.window ? 32 : 0, make: c => ({ q: pv('Transfer dönemi açık. Kadroya takviye gelecek mi?', 'Bir oyuncunuzla ilgili yurt dışından teklif geldiği söyleniyor. Gitmesine izin verir misiniz?', 'Taraftarlar transfer bekliyor. Yönetimden ne istediniz?', 'Bu dönem satış yapmak zorunda mısınız?'),
+    a: [{ t: 'Eksiklerimizi biliyoruz, doğru oyuncu gelirse kapımız açık.', [T]: 'Dengeli', e: { board: 1 } }, { t: 'İki, üç takviye şart. Yönetim de bunun farkında.', [T]: 'Talepkar', e: { fans: 3, board: -3 } }, { t: 'Bu kadroya güveniyorum. Transfer için transfer yapmayız.', [T]: 'Güvenli', e: { team: 3, board: 2, fans: -1 } }, { t: 'Spekülasyonlara cevap vermem.', [T]: 'Kaçamak', e: {} }] }) },
+  opHot: { w: c => c.opHot ? 38 : 0, make: c => ({ q: pv(`${c.opp.name} son beş maçın ${c.opForm.filter(r => r === 'G').length} tanesini kazandı. Formdaki bir rakiple karşılaşmak sizi zorlar mı?`, `${c.opp.name} müthiş bir dönemden geçiyor. Serilerini siz mi bitireceksiniz?`),
+    a: [{ t: 'Her seri bir gün biter. Neden bizimle bitmesin?', [T]: 'İddialı', e: { team: 3, opp: 1, risk: 1 } }, { t: 'Formdaki bir takım. Dikkatli olacağız ama korkmuyoruz.', [T]: 'Saygılı', e: { team: 1, board: 1 } }, { t: 'Rakibin formu bizi ilgilendirmiyor.', [T]: 'Kısa', e: {} }] }) },
+  opCold: { w: c => c.opCold && !c.derby ? 30 : 0, make: c => ({ q: pv(`${c.opp.name} kötü bir dönemde. Bu maç tam da kazanılması gereken maç mı?`, `Rakibiniz son haftalarda puan kaybediyor. Yaralı rakip daha mı tehlikeli?`),
+    a: [{ t: 'Yaralı rakip en tehlikelisidir. Ciddiyetle hazırlandık.', [T]: 'Temkinli', e: { team: 2, board: 1 } }, { t: 'Kendi oyunumuzu oynarsak kazanırız.', [T]: 'Güvenli', e: { team: 2 } }, { t: 'Üç puan almazsak bunun açıklaması olmaz.', [T]: 'Baskıcı', e: { fans: 2, team: -1, risk: 1 } }] }) },
+  lowScorer: { w: c => c.lowScorer && !c.dry ? 30 : 0, make: c => { const p = c.lowScorer; return { q: pv(`${p.name} ${p.st.apps} maçta ${p.st.goals} gol attı. Hâlâ ilk tercihiniz mi?`, `${p.name} eleştirilerin hedefinde. Ona mesajınız ne?`),
+    a: [{ t: 'Gol atmasa da takıma çok şey veriyor. Arkasındayım.', [T]: 'Koruyucu', e: { pl: [p.id, 7], team: 1 } }, { t: 'Forvetler golle yaşar. Daha fazlasını bekliyorum.', [T]: 'Talepkar', e: { pl: [p.id, p.ps && p.ps.prs >= 13 ? 2 : -6] } }, { t: 'Herkes formasını sahada hak eder. Rekabet açık.', [T]: 'Dengeli', e: { pl: [p.id, -2], harmony: 1 } }] }; } },
+  oppNewMgr: { w: c => c.oppNewMgr ? 35 : 0, make: c => ({ q: pv(`${c.opp.name} hoca değiştirdi. Yeni teknik direktörün etkisi henüz bilinmiyor. Nasıl hazırlandınız?`, 'Rakip kulübün yeni hocası ilk maçlarında. Sizce bu bir avantaj mı, dezavantaj mı?'),
+    a: [{ t: 'Yeni hoca etkisi bilinen bir şey. Ekstra motivasyonlu bir rakip bekliyoruz.', [T]: 'Temkinli', e: { team: 2 } }, { t: 'Henüz sistemlerini oturtamadılar. Bunu kullanacağız.', [T]: 'Fırsatçı', e: { team: 2, opp: 1 } }] }) },
+  captain: { w: c => c.capt && c.capt.morale < 50 ? 40 : 0, make: c => { const p = c.capt; return { q: `Kaptanınız ${p.name} ile aranızın bozuk olduğu iddia ediliyor. Kaptanlık el değiştirecek mi?`,
+    a: [{ t: 'Kaptanım o. Bu konu kapanmıştır.', [T]: 'Destekleyici', e: { pl: [p.id, 8], harmony: 2 } }, { t: 'Kaptanlık bir sorumluluk. Bunu herkes hak etmeli.', [T]: 'Talepkar', e: { pl: [p.id, -6], harmony: -2 } }, { t: 'Soyunma odası kendi meselelerini kendi çözer.', [T]: 'Kaçamak', e: { harmony: 1 } }] }; } },
+  youthPolicy: { w: c => c.youthUsed >= 2 ? 22 : 0, make: c => ({ q: pv('Bu sezon altyapıdan çok oyuncuya şans verdiniz. Bu bir felsefe mi, zorunluluk mu?', 'Genç oyunculara güvenmeniz taraftar tarafından takdir görüyor. Daha fazlası gelecek mi?'),
+    a: [{ t: 'Kulübün geleceği altyapıda. Bu yolda devam edeceğiz.', [T]: 'Vizyoner', e: { fans: 3, board: 2 } }, { t: 'Kim iyiyse o oynar, yaş önemli değil.', [T]: 'Dengeli', e: { team: 1 } }] }) },
+  finances: { w: c => c.overWage ? 30 : 0, make: c => ({ q: pv('Maaş bütçesinin aşıldığı konuşuluyor. Satış baskısı hissediyor musunuz?', 'Kulübün mali durumu kadroyu etkiler mi?'),
+    a: [{ t: 'Mali konular yönetimin işi. Ben sahaya odaklanıyorum.', [T]: 'Profesyonel', e: { board: 1 } }, { t: 'Kadroyu zayıflatacak bir satışa onay vermem.', [T]: 'Kararlı', e: { fans: 3, board: -3 } }, { t: 'Kulübün sağlığı her şeyden önemli. Gerekirse fedakârlık yaparız.', [T]: 'Kurumsal', e: { board: 4, fans: -2 } }] }) },
+  stadiumProj: { w: c => c.proj ? 26 : 0, make: c => ({ q: c.proj.kind === 'new' ? pv(`Yeni stat ${c.proj.name} yükseliyor. Taraftarlar şimdiden heyecanlı. Sizin için ne ifade ediyor?`, 'Yeni stat projesi kadroya ayrılacak bütçeyi kısar mı?') : 'Stat genişlemesi sürerken bazı tribünler kapalı. Bu iç saha avantajınızı azaltıyor mu?',
+    a: [{ t: 'Bu kulübün büyüme hikâyesinin bir parçası olmak gurur verici.', [T]: 'Gururlu', e: { fans: 3, board: 2 } }, { t: 'Stat güzel ama maçları kadro kazanır. Bütçe dengesi korunmalı.', [T]: 'Talepkar', e: { board: -2, fans: 1 } }, { t: 'Taraftarımız az da olsa sesini her zaman duyuruyor.', [T]: 'Taraftar dostu', e: { fans: 2 } }] }) },
+  atmos: { w: c => c.home && c.atmo >= 0.82 ? 22 : 0, make: c => ({ q: pv('Statınız ligin en ateşli atmosferlerinden birine sahip. Bu taraftar size kaç puan kazandırıyor?', 'Rakipler sizin sahanıza gelirken zorlandıklarını söylüyor. Bu atmosferi nasıl kullanıyorsunuz?'),
+    a: [{ t: 'Taraftarımız on ikinci oyuncumuz. Onlara bu desteği hak ettirmeliyiz.', [T]: 'Taraftar dostu', e: { fans: 4 } }, { t: 'İlk dakikalardan baskı kurup tribünü oyuna katacağız.', [T]: 'Taktiksel', e: { team: 2, fans: 1 } }] }) },
+  newSeason: { w: c => c.myP === 0 && !c.first ? 60 : 0, make: c => ({ q: pv('Yeni sezon başlıyor. Hazırlık döneminden memnun musunuz?', 'Sezonun ilk maçı öncesi hedefinizi açık açık söyler misiniz?', 'Geçen sezonla kıyaslarsanız bu kadro daha mı güçlü?'),
+    a: [{ t: 'Hazırlık iyi geçti. Hedefimiz geçen sezonun üzerine çıkmak.', [T]: 'Hırslı', e: { board: 2, fans: 2 } }, { t: 'Hedefleri sahada konuşacağız. Önce iyi başlamalıyız.', [T]: 'Temkinli', e: { board: 1 } }, { t: 'Bu kadroyla şampiyonluğa oynarız.', [T]: 'İddialı', e: { fans: 5, board: -1, risk: 1 } }] }) },
+  winter: { w: c => c.season === '01' && c.myP >= 15 ? 26 : 0, make: c => ({ q: 'Devre arası geride kaldı. İkinci yarıda takımda neler değişecek?',
+    a: [{ t: 'Kampta fiziksel olarak çok çalıştık; daha diri bir takım göreceksiniz.', [T]: 'Planlı', e: { team: 2 } }, { t: 'İlk yarının eksiklerini gördük; sistemde ufak değişiklikler yaptık.', [T]: 'Analitik', e: { board: 2 } }] }) },
+  gdTalk: { w: c => c.myP >= 8 && c.gd >= 12 ? 24 : 0, make: c => ({ q: `${c.myGF} gol attınız, ${c.myGA} gol yediniz. Ligin en dengeli takımı mısınız?`,
+    a: [{ t: 'Rakamlar emeğin karşılığı. Ama kupa rakamlarla değil puanla kazanılır.', [T]: 'Sakin', e: { board: 2 } }, { t: 'Bu takım her bölgede rakiplerinden iyi.', [T]: 'İddialı', e: { team: 3, opp: 1 } }] }) },
+  rumourJob: { w: c => c.conf >= 70 && c.S.me && c.S.me.rep >= 55 ? 18 : 0, make: c => ({ q: pv('Adınız daha büyük kulüplerle anılıyor. Burada mutlu musunuz?', 'Yurt dışından teklif aldığınız konuşuluyor. Sözleşmenizi tamamlayacak mısınız?'),
+    a: [{ t: 'Burada bitirmem gereken bir iş var. Başka hiçbir şey düşünmüyorum.', [T]: 'Sadık', e: { board: 4, fans: 4 } }, { t: 'Futbolda gelecek belli olmaz. Şu an işime odaklıyım.', [T]: 'Kaçamak', e: { board: -3, fans: -2 } }] }) },
+  rivalRef: { w: c => !c.derby ? 10 : 0, make: c => ({ q: pv('Geçen hafta hakem kararları çok tartışıldı. VAR uygulaması hakkında ne düşünüyorsunuz?', 'Hakemlerin size karşı sert olduğunu düşünüyor musunuz?'),
+    a: [{ t: 'Hakemler de insan. Biz kendi işimize bakıyoruz.', [T]: 'Profesyonel', e: { board: 2 } }, { t: 'VAR adaleti getirmeli ama bazen karışıklık yaratıyor.', [T]: 'Dengeli', e: {} }, { t: 'Son haftalarda aleyhimize verilen kararlar dikkat çekici.', [T]: 'Sert', e: { fans: 3, board: -3, risk: 1 } }] }) },
+  tactic: { w: () => 14, make: c => ({ q: pv(`${c.opp.name} karşısında taktiksel bir sürpriz hazırladınız mı?`, 'Sistem değişikliği düşünüyor musunuz?', 'Topa sahip olmak mı, geçiş oyunu mu? Bu maçta nasıl oynayacaksınız?', 'Duran toplara özel çalıştığınız söyleniyor. Doğru mu?'),
+    a: [{ t: 'Taktik detayları rakibe vermem; yarın göreceksiniz.', [T]: 'Gizemli', e: {} }, { t: 'Kimliğimizden vazgeçmeyeceğiz. Kendi oyunumuzu oynayacağız.', [T]: 'Kararlı', e: { team: 2 } }, { t: 'Rakibe göre ufak ayarlamalar yaptık, özellikle kanatlarda.', [T]: 'Analitik', e: { team: 1, board: 1 } }] }) },
+  personal: { w: () => 8, make: c => ({ q: pv('Bu kadar baskının altında kendinizi nasıl dinlendiriyorsunuz?', 'Teknik direktörlükte örnek aldığınız biri var mı?', 'Kariyerinizin bu noktasında sizi en çok ne motive ediyor?'),
+    a: [{ t: 'Ailemle vakit geçirmek ve maç izlemek. Futboldan kaçış yok aslında.', [T]: 'Samimi', e: { fans: 2 } }, { t: 'Kazanma isteği. Kaybetmeye alışmadım, alışmayacağım.', [T]: 'Hırslı', e: { team: 2, board: 1 } }, { t: 'Kişisel konulara girmek istemiyorum.', [T]: 'Mesafeli', e: { fans: -1 } }] }) }
+});
+// eski genel soruları da zenginleştir
+const _gen = PRE.general.make; PRE.general.make = c => { const r = _gen(c); r.q = pv(r.q, `${c.opp.name} maçında hangi oyuncunun fark yaratmasını bekliyorsunuz?`, 'Hafta içi antrenmanlarda sizi en çok ne memnun etti?', `${c.home ? 'Taraftar önünde' : 'Deplasmanda'} oynamak bu maçta ne fark ettirecek?`, 'Kadroda sakatlık dışında eksik var mı?'); return r; };
+
+Object.assign(POST, {
+  sub: { w: c => c.subGoal ? 50 : 0, make: c => { const p = Game.P(c.subGoal); if (!p) return null; return { q: pv(`Oyuna sonradan giren ${p.name} golü buldu. Joker hamleniz tuttu.`, `${p.name} kenardan gelip maçı değiştirdi. Bu değişikliği planlamış mıydınız?`),
+    a: [{ t: 'Antrenmanlarda çok iyi. Fırsatı değerlendirdi.', [T]: 'Övgü', e: { pl: [p.id, 7], team: 1 } }, { t: 'Bizim gücümüz kadro derinliği.', [T]: 'Takımcı', e: { harmony: 2, team: 2 } }, { t: 'Rakibin yorulduğunu gördük, hız gerekiyordu.', [T]: 'Taktiksel', e: { board: 2 } }] }; } },
+  dominate: { w: c => c.shotsMy != null && c.shotsMy >= c.shotsOp * 2 && c.res !== 'G' ? 55 : 0, make: c => ({ q: pv(`${c.shotsMy} şut çektiniz ama kazanamadınız. Bitiricilik mi, şanssızlık mı?`, 'Oyunu domine ettiniz ama skor bunu göstermiyor. Ne eksikti?'),
+    a: [{ t: 'Bu oyunla çoğu maçı kazanırız. Devam edeceğiz.', [T]: 'İyimser', e: { team: 3 } }, { t: 'Domine etmek yetmez, gol atmak lazım. Çalışacağız.', [T]: 'Öz eleştiri', e: { board: 2 } }, { t: 'Rakip kaleci bugün inanılmazdı.', [T]: 'Saygılı', e: { team: 1 } }] }) },
+  outplayed: { w: c => c.shotsOp != null && c.shotsOp >= c.shotsMy * 2 && c.res === 'G' ? 55 : 0, make: c => ({ q: pv('Rakip çok daha fazla pozisyona girdi ama kazanan siz oldunuz. Biraz şanslı mıydınız?', 'Kaleniz çok baskı altında kaldı. Bu galibiyeti nasıl yorumluyorsunuz?'),
+    a: [{ t: 'Şans çok çalışanı sever. Savunmamız çok disiplinliydi.', [T]: 'Gururlu', e: { team: 3 } }, { t: 'Haklısınız, oyun olarak iyi değildik. Bunu düzelteceğiz.', [T]: 'Dürüst', e: { board: 2, fans: 1 } }, { t: 'Futbolda üç puan sayılır, gerisi yorum.', [T]: 'Pragmatik', e: {} }] }) },
+  bigWin: { w: c => c.res === 'G' && c.fav < -12 ? 60 : 0, make: c => ({ q: pv(`${c.opp.name} gibi bir devi devirdiniz. Bu galibiyet sezonun dönüm noktası olabilir mi?`, 'Kimse sizden bu skoru beklemiyordu. Sırrınız neydi?'),
+    a: [{ t: 'Oyuncularım kendilerine inandı. Bu galibiyet onların.', [T]: 'Gururlu', e: { team: 4, fans: 3 } }, { t: 'Tek maç. Ayaklarımız yere basmalı.', [T]: 'Temkinli', e: { board: 3 } }, { t: 'Bu takımın gerçek gücünü artık herkes gördü.', [T]: 'İddialı', e: { fans: 4, opp: 1, risk: 1 } }] }) },
+  upset: { w: c => c.res === 'M' && c.fav > 14 ? 60 : 0, make: c => ({ q: pv(`${c.opp.name} karşısında favoriydiniz ama kaybettiniz. Bu bir sürpriz mi, alarm mı?`, 'Kâğıt üzerinde çok güçlüydünüz. Ne ters gitti?'),
+    a: [{ t: 'Rakibi küçümsemedik ama sahada gereken ciddiyeti gösteremedik.', [T]: 'Öz eleştiri', e: { board: 2, team: -1 } }, { t: 'Bu bir alarm. Hafta içi herkes hesap verecek.', [T]: 'Sert', e: { team: -3, harmony: -2, fans: 2 } }, { t: 'Futbol bu. Rakibi tebrik ediyorum.', [T]: 'Sportmen', e: { fans: -2, board: 1 } }] }) },
+  goalsFest: { w: c => c.my + c.op >= 6 ? 45 : 0, make: c => ({ q: `${c.my + c.op} gollü bir maç. Seyirci keyif aldı ama siz teknik direktör olarak?`,
+    a: [{ t: 'Bu kadar gol yemek beni rahatsız ediyor.', [T]: 'Mükemmeliyetçi', e: { board: 2 } }, { t: 'Futbolun güzelliği bu. Taraftar mutlu ayrıldı.', [T]: 'Rahat', e: { fans: 3 } }] }) },
+  boring: { w: c => c.my + c.op === 0 ? 35 : 0, make: c => ({ q: pv('Golsüz, pozisyonun az olduğu bir maçtı. Seyirci için sıkıcı mıydı?', 'Sıfır sıfırdan memnun musunuz?'),
+    a: [{ t: 'Taktiksel bir satranç maçıydı. Bir puan iyi.', [T]: 'Gerçekçi', e: { board: 1 } }, { t: 'Daha cesur olmalıydık. Bu benim hatam.', [T]: 'Öz eleştiri', e: { fans: 2, team: 1 } }] }) },
+  ref: { w: c => c.red || (c.res === 'M' && Math.random() < 0.25) ? 28 : 0, make: c => ({ q: pv('Hakemin yönetimini nasıl buldunuz?', 'Maçın kritik anlarındaki hakem kararları hakkında ne düşünüyorsunuz?'),
+    a: [{ t: 'Hakemi konuşmam. Kendi hatalarımıza bakmalıyız.', [T]: 'Profesyonel', e: { board: 2 } }, { t: 'Bazı kararlar tartışılır ama sonucu belirlemedi.', [T]: 'Dengeli', e: {} }, { t: 'Bugün iki farklı kural uygulandı. Bunu herkes gördü.', [T]: 'Sert', e: { fans: 4, board: -4, risk: 1 } }] }) },
+  fansThanks: { w: c => c.home && c.res === 'G' && c.fans >= 60 ? 30 : 0, make: c => ({ q: 'Tribünler bugün inanılmazdı. Taraftara bir mesajınız var mı?',
+    a: [{ t: 'Bu galibiyetin yarısı onların. Her maç böyle olsun.', [T]: 'Taraftar dostu', e: { fans: 5 } }, { t: 'Desteklerini deplasmanda da bekliyoruz.', [T]: 'Çağrı', e: { fans: 2, team: 1 } }] }) },
+  away: { w: c => !c.home && c.res === 'G' ? 28 : 0, make: c => ({ q: pv('Deplasmanda değerli bir galibiyet. Zor bir atmosferde ne yaptınız?', 'Bu sahadan galibiyetle dönmek kolay değil. Anahtar neydi?'),
+    a: [{ t: 'İlk dakikalarda sakin kaldık; sonra oyunu elimize aldık.', [T]: 'Analitik', e: { team: 2, board: 1 } }, { t: 'Karakter. Bu takımda karakter var.', [T]: 'Gururlu', e: { team: 3 } }] }) },
+  next: { w: () => 16, make: c => ({ q: pv('Önümüzdeki maç için kadroda değişiklik olacak mı?', 'Bu sonuçtan sonra hafta nasıl geçecek?', 'Takımın kondisyonu bir sonraki maç için yeterli mi?'),
+    a: [{ t: 'Herkesi yarın kontrolden geçirip karar vereceğiz.', [T]: 'Planlı', e: {} }, { t: 'Moral yüksek. Bu enerjiyle devam edeceğiz.', [T]: 'Pozitif', e: { team: 2 } }, { t: 'Videoları izleyip hataları tek tek konuşacağız.', [T]: 'Analitik', e: { board: 1 } }] }) },
+  youngPost: { w: c => c.youngShine ? 40 : 0, make: c => { const p = Game.P(c.youngShine); if (!p) return null; return { q: `${p.name} genç yaşına rağmen sahanın en iyilerindendi. Onu nasıl değerlendirirsiniz?`,
+    a: [{ t: 'Büyük bir yetenek ama onu şımartmayalım.', [T]: 'Koruyucu', e: { pl: [p.id, 3], board: 1 } }, { t: 'Bugün bir yıldızın doğuşunu izlediniz.', [T]: 'Övgü', e: { pl: [p.id, 7], fans: 2 } }] }; } }
+});
 // ---------------- seçim ----------------
 function build(lib, c, ctxKey, count) {
   const S = Game.S; S.press = S.press || {}; const hist = S.press.hist || [];
-  const recent = new Set(hist.slice(-3).flatMap(h => h.topics));
+  const recent = new Set(hist.slice(-4).flatMap(h => h.topics));
   const cand = [];
   for (const k in lib) { let w = lib[k].w(c); if (!w) continue; if (recent.has(ctxKey + ':' + k) && w < 85) w *= 0.25; cand.push([k, w * (0.75 + Math.random() * 0.5)]); }
   cand.sort((a, b) => b[1] - a[1]);
@@ -203,6 +302,9 @@ Game.pressSummary = function (fx, m, side) {
   const sc = {}; for (const g of goals) if (g.side === side) sc[g.pid] = (sc[g.pid] || 0) + 1;
   const top = Object.entries(sc).sort((x, y) => y[1] - x[1])[0]; if (top && top[1] >= 2) s.hero = { pid: +top[0], goals: top[1] };
   const inj = m.events.find(e => e.type === 'injury' && e.side === side); if (inj) s.injP = inj.pid;
+  try { s.shotsMy = m.teams[side].st.shots; s.shotsOp = m.teams[1 - side].st.shots; } catch (e) {}
+  const subIn = new Set(m.events.filter(e => e.type === 'sub' && e.side === side).map(e => e.in)); const sg = goals.find(g => g.side === side && subIn.has(g.pid)); if (sg) s.subGoal = sg.pid;
+  try { const yo = (m.teams[side].on || []).concat(m.teams[side].bench || []).filter(p => { const q = Game.P(p.id); return q && Game.age(q) <= 20 && (p.rating || 0) >= 7.6; })[0]; if (yo) s.youngShine = yo.id; } catch (e) {}
   return s;
 };
 })(typeof window !== 'undefined' ? window : globalThis);

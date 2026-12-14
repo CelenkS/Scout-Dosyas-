@@ -187,7 +187,7 @@ function Match(home, away, opts) {
   this.teams = [this._mkTeam(home, 0), this._mkTeam(away, 1)];
   this.ball = { x: L / 2, y: CY, owner: null, flight: null, z: 0 };
   this.poss = 0; this.lastTouch = null; this.restart = null; this.wait = 0; this.cpUntil = [0, 0]; this.ctUntil = [0, 0];
-  this.homeAdv = opts.neutral ? 0 : 1;
+  this.homeAdv = opts.neutral ? 0 : (opts.homeAdv != null ? opts.homeAdv : 1.025);
   this.ko = !!opts.ko; this.agg = opts.agg || null;
   this.detail = opts.detail !== false;
 }
@@ -236,7 +236,7 @@ MP.eff = function (p, k) {
   const cond = phys ? 0.72 + 0.28 * (p.cond / 100) : 0.86 + 0.14 * (p.cond / 100);
   const team = this.teams[p.side];
   const fam = /^(dec|pos|ant|otb|tea|cnc|vis)$/.test(k) ? 0.85 + 0.15 * team.fam : 1;
-  const home = (p.side === 0 && this.homeAdv ? 1.025 : 1) * (1 + (team.prep || 0));
+  const home = (p.side === 0 && this.homeAdv ? this.homeAdv : 1) * (1 + (team.prep || 0));
   const fit = p.slot === 'GK' || k === 'ref' ? 1 : 0.8 + 0.2 * p.posFit;
   return v * mor * cond * fam * home * fit * (LIFT_A.has(k) ? team.liftA || 1 : LIFT_D.has(k) ? team.liftD || 1 : 1);
 };
@@ -295,8 +295,12 @@ MP.updLift = function () {
   for (const [t, o] of [[a, b], [b, a]]) {
     const diff = t.st.goals - o.st.goals; let la = 1, ld = 1;
     if (diff >= 3) ld -= 0.06; else if (diff === 2) ld -= 0.03; else if (diff <= -2) la += 0.05; else if (diff === -1 && mins > 60) la += 0.03;
-    if (mins > 15 && tot >= 6) { const sh = t.st.shots / tot; if (sh < 0.32) la += (0.32 - sh) * 0.45; }
-    t.liftA = clamp(la, 1, 1.14); t.liftD = clamp(ld, 0.92, 1);
+    // ezilen takım: geride kapanıp daha konsantre savunur, topu kazanınca daha cesur çıkar (gerçek maçlardaki "otobüs" etkisi)
+    if (mins > 12 && tot >= 6) { const sh = t.st.shots / tot;
+      if (sh < 0.32) { la += (0.32 - sh) * 0.3; ld += (0.32 - sh) * 0.3; }
+      // baskın takım oyunu yönetir: üst üste şut bulunca acele etmez, hücum keskinliği biraz düşer
+      else if (sh > 0.68) la -= (sh - 0.68) * 0.4; }
+    t.liftA = clamp(la, 0.9, 1.14); t.liftD = clamp(ld, 0.92, 1.08);
   }
 };
 MP.step = function (dt) {

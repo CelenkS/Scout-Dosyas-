@@ -187,6 +187,7 @@ UI.render = function () {
 // olay bağlama: data-go / data-root / data-act / data-pid / data-cid
 const ACTS = {};
 UI.act = (k, fn) => ACTS[k] = fn;
+UI.runAct = (k, d) => ACTS[k] && ACTS[k](d || {}, null, null);
 // metin içindeki oyuncu ve kulüp adlarını tıklanabilir yap (mail, haber, tablo…)
 let LK = null;
 function lkIndex() {

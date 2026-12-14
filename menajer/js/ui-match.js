@@ -10,6 +10,13 @@ const SPEEDS = [[2.6, 'Yavaş'], [5, 'Normal'], [11, 'Hızlı'], [65, 'Turbo']];
 const HLM = [['full', 'Tümü'], ['ext', 'Genel özet'], ['key', 'Önemli anlar']];
 const hlGet = () => { try { const v = localStorage.getItem('menajer_hl'); return HLM.some(h => h[0] === v) ? v : 'full'; } catch (e) { return 'full'; } };
 // önemli an devam ediyor mu: şut havada, penaltı ya da şut sonrası korner/dönen top
+// genel özet: tehlikeli atak başlarken canlı izlemeye geç (ceza sahasına yaklaşma, ara pas, orta, korner, yakın frikik)
+function danger(m) {
+  const r = m.restart; if (r) return r.type === 'corner' || r.type === 'pen' || (r.type === 'fk' && r.at && r.at[0] > 70);
+  const b = m.ball, f = b.flight;
+  if (f) { if (f.kind === 'cross' || f.shot) return true; if (f.kind === 'pass' && (f.through || f.type === 't')) { const [ax] = m.tp(f.side, f.x1, f.y1); return ax > 68; } return false; }
+  const o = b.owner; if (!o || o.slot === 'GK') return false; const [ax, ay] = m.tp(o.side, o.x, o.y); return ax > 80 && Math.abs(ay - 34) < 22;
+}
 function hotNow(m) {
   const b = m.ball, r = m.restart;
   if (r) return r.type === 'pen';
@@ -286,7 +293,8 @@ function loop() {
   const ST = 0.1; while (x.acc >= ST && steps < 900 && x.phase === 'live' && !(x.hold > 0)) { snap(); x.m.step(ST); recFrame(x); x.acc -= ST; steps++;
     if (hlm !== 'full') {
       // an: önemli bir olay (tehlikeli şut, penaltı, kırmızı kart, gol) olunca gelişimi geriden gösterilir, sonucu canlı izlenir
-      if (x.inMom) { if (hotNow(x.m)) x.hlT = Math.max(x.hlT || 0, x.m.t + 1.5); else if (x.m.t > (x.hlT || 0)) { x.inMom = false; x.hlEv = null; x.hlEndT = x.m.t; skipUI(true); x.acc = 0; break; } }
+      if (x.inMom) { if (hotNow(x.m)) x.hlT = Math.max(x.hlT || 0, x.m.t + 1.5); else if (!key && danger(x.m)) x.hlT = Math.max(x.hlT || 0, x.m.t + 1.2); else if (x.m.t > (x.hlT || 0)) { x.inMom = false; x.hlEv = null; x.hlEndT = x.m.t; skipUI(true); x.acc = 0; break; } }
+      else if (!key && !x.hlEv && x.m.t - (x.hlEndT || -99) > 16 && danger(x.m)) { x.inMom = true; x.hlT = x.m.t + 2.5; x.acc = 0; skipUI(false); x.dbgMom = (x.dbgMom || 0) + 1; break; }
       else if (x.hlEv) { const ev = x.hlEv; x.hlEv = null; x.inMom = true; x.hlT = x.m.t + (ev.type === 'shot' ? 2.5 : 3.5); x.acc = 0; skipUI(false); if (ev.type !== 'goal') lead = (x.rec || []).filter(f => f.t > (x.hlEndT || -1) + 0.3).slice(-(key ? 55 : 45)); break; } }
     if (x.m.state !== 'play') break; }
   if (lead && lead.length > 6) { x.cam = null; return startReplay(lead, { quiet: true, rate: SPEEDS[x.speed][0] * 10 * 0.7 }); }

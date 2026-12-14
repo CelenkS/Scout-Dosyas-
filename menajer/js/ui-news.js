@@ -107,13 +107,13 @@ function trend() {
 // ---- ekran
 const ROLE = { fan: 'Taraftar', gaz: 'Gazeteci', yor: 'Yorumcu', rakip: 'Rakip taraftar', ist: 'İstatistik' };
 function avatarOf(p) {
-  if (p.pid) { const pl = Game.P(p.pid); if (pl) return `<span class="sm-av">${face(pl, 40)}</span>`; }
-  if (p.cid) return `<span class="sm-av" style="--ac:${col(p.cid)}">${crest(p.cid, 30)}</span>`;
-  return `<span class="sm-av ini" style="--ac:hsl(${hash(p.n) % 360} 45% 38%)">${esc(p.ini || p.n.slice(0, 2))}</span>`;
+  if (p.pid) { const pl = Game.P(p.pid); if (pl) return `<span class="so-av">${face(pl, 40)}</span>`; }
+  if (p.cid) return `<span class="so-av" style="--ac:${col(p.cid)}">${crest(p.cid, 30)}</span>`;
+  return `<span class="so-av ini" style="--ac:hsl(${hash(p.n) % 360} 45% 38%)">${esc(p.ini || p.n.slice(0, 2))}</span>`;
 }
 function postHtml(p) {
-  return `<article class="sm-p">${avatarOf(p)}<div class="grow" style="min-width:0"><div class="sm-ph"><b class="ell">${esc(p.n)}</b><span class="mu xs ell">${esc(p.h || '')} · ${p.ago} sa</span><span class="sm-role r-${p.k}">${ROLE[p.k] || ''}</span></div>
-    <p>${esc(p.t).replace(/(#\w+)/g, '<span class="sm-tag">$1</span>')}</p><div class="sm-ft"><span>${ic('chat')} ${Math.round(p.rt / 3)}</span><span>↻ ${p.rt}</span><span>♥ ${p.likes >= 1000 ? (p.likes / 1000).toFixed(1) + 'B' : p.likes}</span></div></div></article>`;
+  return `<article class="so-p">${avatarOf(p)}<div class="grow" style="min-width:0"><div class="so-ph"><b class="ell">${esc(p.n)}</b><span class="mu xs ell">${esc(p.h || '')} · ${p.ago} sa</span><span class="so-role r-${p.k}">${ROLE[p.k] || ''}</span></div>
+    <p>${esc(p.t).replace(/(#\w+)/g, '<span class="so-tag">$1</span>')}</p><div class="so-ft"><span>${ic('chat')} ${Math.round(p.rt / 3)}</span><span>↻ ${p.rt}</span><span>♥ ${p.likes >= 1000 ? (p.likes / 1000).toFixed(1) + 'B' : p.likes}</span></div></div></article>`;
 }
 function matchCard(m, big) {
   const S = Game.S; const r = S.club && (m.h === S.club || m.a === S.club) ? resOf(m) : null;
@@ -150,9 +150,9 @@ UI.screen('news', function () {
       <h3 class="nw-sec">Futbol dünyası</h3><div class="nw-cards">${ns.slice(leadH ? 3 : 4).map((n, i) => newsCard(n, i)).join('') || '<div class="empty sm">Henüz haber yok.</div>'}</div>`;
   } else if (tab === 'soc') {
     const ps = posts(); const tr = trend();
-    body = `<div class="sm-wrap"><div class="sm-feed">${ps.map(postHtml).join('') || '<div class="empty">Henüz konuşulacak bir şey yok. İlk maçından sonra herkes seni konuşacak.</div>'}</div>
-      <aside class="sm-side"><div class="card"><h3>Gündem</h3>${tr.map((t, i) => `<div class="sm-tr"><span class="mu xs">${i + 1} · Futbol gündemi</span><b>${esc(t)}</b><span class="mu xs">${(1 + hash(S.date + t) % 40) / 2} B gönderi</span></div>`).join('')}</div>
-      ${S.club ? `<div class="card sm-mood"><h3>Taraftarın nabzı</h3>${(() => { const c = S.board ? S.board.conf : 50; const f = Math.round((S.fans && S.fans.mood != null ? S.fans.mood : c)); return `<div class="sm-bar"><i style="width:${clamp(f, 3, 100)}%"></i></div><span class="mu sm">${f >= 70 ? 'Taraftar seni çok seviyor.' : f >= 45 ? 'Taraftar temkinli, sonuç bekliyor.' : 'Taraftar sabırsızlanıyor.'}</span>`; })()}</div>` : ''}</aside></div>`;
+    body = `<div class="so-wrap"><div class="so-feed">${ps.map(postHtml).join('') || '<div class="empty">Henüz konuşulacak bir şey yok. İlk maçından sonra herkes seni konuşacak.</div>'}</div>
+      <aside class="so-side"><div class="card"><h3>Gündem</h3>${tr.map((t, i) => `<div class="so-tr"><span class="mu xs">${i + 1} · Futbol gündemi</span><b>${esc(t)}</b><span class="mu xs">${(1 + hash(S.date + t) % 40) / 2} B gönderi</span></div>`).join('')}</div>
+      ${S.club ? `<div class="card sm-mood"><h3>Taraftarın nabzı</h3>${(() => { const c = S.board ? S.board.conf : 50; const f = Math.round((S.fans && S.fans.mood != null ? S.fans.mood : c)); return `<div class="so-bar"><i style="width:${clamp(f, 3, 100)}%"></i></div><span class="mu sm">${f >= 70 ? 'Taraftar seni çok seviyor.' : f >= 45 ? 'Taraftar temkinli, sonuç bekliyor.' : 'Taraftar sabırsızlanıyor.'}</span>`; })()}</div>` : ''}</aside></div>`;
   } else {
     const r = lastRound(); const me = S.club ? Game.myClub() : null;
     if (!r || !r.length) body = '<div class="empty">Ligde henüz maç oynanmadı.</div>';

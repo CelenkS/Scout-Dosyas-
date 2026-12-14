@@ -37,9 +37,13 @@ function playerCard(p) {
 }
 // satış pazarlığı paneli (gelen teklif)
 const SL = {};
+// Bonservis girişi: küçük rakamlarda "bin €", büyüklerde "milyon €"; adım 10 bin / 50 bin / 100 bin.
+function feeU(ref) { return ref < 5e6 ? { u: 1e3, step: ref < 1e6 ? 10 : 50, lab: 'bin €' } : { u: 1e6, step: 0.1, lab: 'milyon €' }; }
+const fv = (m, U) => { const v = m * 1e6 / U.u; return U.u === 1e3 ? Math.round(v) : +v.toFixed(2); };
+const fsnap = (m, U) => { const st = U.step * U.u / 1e6; return +(Math.round(m / st) * st).toFixed(4); };
 function sellPanel(o) {
   const p = Game.P(o.pid), buyer = Game.C(o.from); Game.sellTerms(o);
-  const st = SL[o.id] = SL[o.id] || { fee: Math.round(o.fee * 1.25 / 1e5) / 10, inst: 0, down: 1 };
+  const U = feeU(o.fee), st = SL[o.id] = SL[o.id] || { fee: fsnap(o.fee * 1.25 / 1e6, U), inst: 0, down: 1 };
   const pp = Game.payPlan(st.fee * 1e6, st.inst, st.down);
   const cur = Game.payPlan(o.fee, o.inst, o.down);
   const mv = Game.marketValue(p);
@@ -48,14 +52,14 @@ function sellPanel(o) {
       <div class="dl-vs"><span class="xs mu">Piyasa değerine göre</span><span class="dl-meter"><i style="width:${clamp(o.fee / mv * 50, 3, 100)}%;background:${o.fee >= mv ? 'var(--win)' : o.fee >= mv * 0.8 ? 'var(--warn)' : 'var(--loss)'}"></i><em></em></span><b class="xs">%${Math.round(o.fee / mv * 100)}</b></div></div>
     ${(o.log || []).length ? `<div class="dl-log">${o.log.slice(-6).map(l => `<div class="dl-msg ${l.s}">${l.s === 'them' ? crest(o.from, 22) : ''}<span>${esc(l.t)}</span></div>`).join('')}</div>` : ''}
     <div class="dl-form"><h4>Şartlarını öner</h4>
-      <div class="dl-f"><label>İstediğin bonservis</label><div class="dl-in"><input id="slFee" type="number" step="0.1" min="0" value="${st.fee}"><span>milyon €</span></div><div class="chips">${[1, 1.15, 1.3, 1.5].map(k => `<button class="chip" data-slq="${(o.fee * k / 1e6).toFixed(1)}">${k === 1 ? 'Teklif' : '+%' + Math.round((k - 1) * 100)}</button>`).join('')}</div></div>
+      <div class="dl-f"><label>İstediğin bonservis</label><div class="dl-in"><input id="slFee" type="number" step="${U.step}" min="0" value="${fv(st.fee, U)}" data-u="${U.u}"><span>${U.lab}</span></div><div class="mu xs dl-fv">${money(st.fee * 1e6)}</div><div class="chips">${[1, 1.15, 1.3, 1.5].map(k => `<button class="chip" data-slq="${fsnap(o.fee * k / 1e6, U)}">${k === 1 ? 'Teklif' : '+%' + Math.round((k - 1) * 100)}</button>`).join('')}</div></div>
       <div class="dl-f"><label>Ödeme şekli</label><div class="seg">${[[0, 'Tamamı peşin'], [1, '1 yıl taksit'], [2, '2 yıl taksit'], [3, '3 yıl taksit']].map(([k, n]) => `<button class="${st.inst === k ? 'on' : ''}" data-sli="${k}">${n}</button>`).join('')}</div>
       ${st.inst ? `<div class="seg" style="margin-top:6px">${[0.75, 0.5, 0.33, 0.25].map(k => `<button class="${Math.abs(st.down - k) < 0.01 ? 'on' : ''}" data-sld="${k}">%${Math.round(k * 100)} peşin</button>`).join('')}</div>` : ''}</div>
       <div class="dl-sum"><span>Şimdi kasaya girecek <b>${money(pp.now)}</b></span>${st.inst ? `<span>Sonra ${st.inst} yıl × <b>${money(pp.each)}</b></span>` : ''}<span class="mu xs">Gelirin %75'i transfer bütçesine eklenir.</span></div>
       <div class="row wrap" style="gap:8px"><button class="btn danger" data-sx="rej">Reddet</button><button class="btn grow" data-sx="prop">Şartları öner</button><button class="btn pri grow" data-sx="acc">Mevcut teklifi kabul et</button></div></div></div>`;
 }
 function bindSell(root, o) {
-  const st = SL[o.id]; const rd = () => { const f = root.querySelector('#slFee'); if (f) st.fee = parseFloat(f.value) || 0; };
+  const st = SL[o.id]; const rd = () => { const f = root.querySelector('#slFee'); if (f) st.fee = Math.max(0, (parseFloat(f.value) || 0) * (+f.dataset.u) / 1e6); };
   root.querySelectorAll('[data-slq]').forEach(b => b.onclick = () => { st.fee = +b.dataset.slq; UI.render(); });
   root.querySelectorAll('[data-sli]').forEach(b => b.onclick = () => { rd(); st.inst = +b.dataset.sli; st.down = st.inst ? (st.down < 1 ? st.down : 0.5) : 1; UI.render(); });
   root.querySelectorAll('[data-sld]').forEach(b => b.onclick = () => { rd(); st.down = +b.dataset.sld; UI.render(); });
@@ -112,7 +116,7 @@ UI.act('bid', d => {
   UI.bidSheet(d);
 });
 function dealSt(p, D) {
-  const st = DS[p.id] = DS[p.id] || { fee: Math.round(D.ask * 0.9 / 1e5) / 10, inst: 0, down: 1, sellOn: 0, bonusK: 0 };
+  const U = feeU(D.ask), st = DS[p.id] = DS[p.id] || { fee: fsnap(D.ask * 0.9 / 1e6, U), inst: 0, down: 1, sellOn: 0, bonusK: 0 };
   return st;
 }
 function hint(ratio) {
@@ -121,7 +125,7 @@ function hint(ratio) {
 UI.screen('deal', function (a) {
   const S = Game.S, p = Game.P(a.id); if (!p) return UI.ph('Pazarlık odası') + '<div class="empty">Oyuncu bulunamadı.</div>';
   const r = Game.dealOpen(p.id); if (!r.ok) return UI.ph('Pazarlık odası') + `<div class="empty">${esc(r.msg)}</div>`;
-  const D = r.deal, st = dealSt(p, D), me = Game.myClub(), seller = Game.C(D.seller);
+  const D = r.deal, U = feeU(D.ask), st = dealSt(p, D), me = Game.myClub(), seller = Game.C(D.seller);
   const fee = st.fee * 1e6, bonus = Math.round(fee * st.bonusK / 1e4) * 1e4, pp = Game.payPlan(fee, st.inst, st.down);
   const eff = Game.effectiveFee(fee, st.inst, st.sellOn, st.down, bonus);
   // menajerin pazarlık yeteneği ipucunun isabetini belirler
@@ -147,9 +151,9 @@ UI.screen('deal', function (a) {
     ${done ? `<div class="dl-done">${ic('check')}<div class="grow"><b>Kulüple anlaştınız</b><div class="mu xs">Sırada oyuncu ve menajeriyle kişisel şartlar var.</div></div><button class="btn pri" data-act="nego" data-id="${done.id}">Oyuncuyla görüş</button></div>` : D.dead ? `<div class="dl-done bad"><div class="grow"><b>Görüşmeler bitti</b><div class="mu xs">${esc(seller.name)} masadan kalktı. Bu sezon en fazla 3 kez deneyebilirsin.</div></div></div>` : ''}
   </section>
   <section class="dl-build ${done || D.dead ? 'off' : ''}"><h3>Teklifini hazırla</h3>
-    <div class="dl-f"><label>Bonservis</label><div class="dl-in big"><input id="dlFee" type="number" step="0.1" min="0" value="${st.fee}"><span>milyon €</span></div>
-      <input type="range" id="dlR" min="${Math.max(0.1, D.ask * 0.4 / 1e6).toFixed(1)}" max="${(D.ask * 2 / 1e6).toFixed(1)}" step="0.1" value="${st.fee}">
-      <div class="chips">${[0.8, 0.9, 1, 1.1, 1.25].map(k => `<button class="chip" data-dq="${(D.ask * k / 1e6).toFixed(1)}">${money(Math.round(D.ask * k / 1e4) * 1e4)}</button>`).join('')}</div></div>
+    <div class="dl-f"><label>Bonservis</label><div class="dl-in big"><input id="dlFee" type="number" step="${U.step}" min="0" value="${fv(st.fee, U)}" data-u="${U.u}"><span>${U.lab}</span><b class="dl-fv" id="dlFv">${money(st.fee * 1e6)}</b></div>
+      <input type="range" id="dlR" min="${fv(Math.max(U.step * U.u / 1e6, fsnap(D.ask * 0.4 / 1e6, U)), U)}" max="${fv(fsnap(D.ask * 2 / 1e6, U), U)}" step="${U.step}" value="${fv(st.fee, U)}">
+      <div class="chips">${[0.8, 0.9, 1, 1.1, 1.25].map(k => `<button class="chip" data-dq="${fsnap(D.ask * k / 1e6, U)}">${money(fsnap(D.ask * k / 1e6, U) * 1e6)}</button>`).join('')}</div></div>
     <div class="dl-f"><label>Ödeme planı</label><div class="seg">${[[0, 'Tamamı peşin'], [1, '1 yıl'], [2, '2 yıl'], [3, '3 yıl'], [4, '4 yıl']].map(([k, n]) => `<button class="${st.inst === k ? 'on' : ''}" data-di="${k}">${n}</button>`).join('')}</div>
       ${st.inst ? `<div class="seg" style="margin-top:6px">${[0.75, 0.5, 0.33, 0.2].map(k => `<button class="${Math.abs(st.down - k) < 0.01 ? 'on' : ''}" data-dd="${k}">%${Math.round(k * 100)} peşin</button>`).join('')}</div>` : ''}
       <div class="mu xs" style="margin-top:4px">Taksitler her yıl 1 Temmuz'da ödenir. Kulüpler peşin parayı daha değerli bulur.</div></div>
@@ -169,17 +173,18 @@ function bindDeal() {
   const S = Game.S, id = UI.args.id, p = Game.P(id), D = S.deal; if (!p || !D) return;
   const st = DS[p.id]; if (!st) return; const root = document.querySelector('.dl'); if (!root) return;
   const lg = root.querySelector('#dlLog'); if (lg) lg.scrollTop = lg.scrollHeight;
-  const rd = () => { const f = root.querySelector('#dlFee'); if (f) st.fee = Math.max(0, parseFloat(f.value) || 0); };
+  const toM = el => Math.max(0, (parseFloat(el.value) || 0) * (+(el.dataset.u || root.querySelector('#dlFee').dataset.u)) / 1e6);
+  const rd = () => { const f = root.querySelector('#dlFee'); if (f) st.fee = toM(f); };
   const rr = () => UI.render();
   const f = root.querySelector('#dlFee'); if (f) f.onchange = () => { rd(); rr(); };
-  const rg = root.querySelector('#dlR'); if (rg) { rg.oninput = () => { if (f) f.value = rg.value; }; rg.onchange = () => { st.fee = +rg.value; rr(); }; }
+  const rg = root.querySelector('#dlR'); if (rg) { rg.oninput = () => { if (f) f.value = rg.value; const fv2 = root.querySelector('#dlFv'); if (fv2) fv2.textContent = money(toM(rg) * 1e6); }; rg.onchange = () => { st.fee = toM(rg); rr(); }; }
   root.querySelectorAll('[data-dq]').forEach(b => b.onclick = () => { st.fee = +b.dataset.dq; rr(); });
   root.querySelectorAll('[data-di]').forEach(b => b.onclick = () => { rd(); st.inst = +b.dataset.di; st.down = st.inst ? (st.down < 1 ? st.down : 0.5) : 1; rr(); });
   root.querySelectorAll('[data-dd]').forEach(b => b.onclick = () => { rd(); st.down = +b.dataset.dd; rr(); });
   root.querySelectorAll('[data-ds]').forEach(b => b.onclick = () => { rd(); st.sellOn = +b.dataset.ds; rr(); });
   root.querySelectorAll('[data-db]').forEach(b => b.onclick = () => { rd(); st.bonusK = +b.dataset.db; rr(); });
   const go = root.querySelector('[data-dx=go]'); if (go) go.onclick = () => { rd(); const fee = st.fee * 1e6; const r = Game.dealPropose({ fee, inst: st.inst, down: st.inst ? st.down : 1, sellOn: st.sellOn, bonus: Math.round(fee * st.bonusK / 1e4) * 1e4 }); if (r.res === 'err') UI.toast(r.msg, 5000); afterDeal(r); };
-  const acc = root.querySelector('[data-dx=acc]'); if (acc) acc.onclick = () => { const c = D.counter; st.fee = Math.round(c.fee / 1e5) / 10; st.inst = c.inst; st.down = c.down; st.sellOn = c.sellOn; const r = Game.dealAcceptCounter(); if (r.res === 'err') UI.toast(r.msg, 5000); afterDeal(r); };
+  const acc = root.querySelector('[data-dx=acc]'); if (acc) acc.onclick = () => { const c = D.counter; st.fee = c.fee / 1e6; st.inst = c.inst; st.down = c.down; st.sellOn = c.sellOn; const r = Game.dealAcceptCounter(); if (r.res === 'err') UI.toast(r.msg, 5000); afterDeal(r); };
 }
 function afterDeal(r) { UI.render(); if (r.res === 'accept') { UI.toast('Kulüple anlaştınız! Şimdi oyuncuyla kişisel şartları görüşün.', 4500); Game.S.lineup = Game.S.lineup; } }
 UI.act('bidloan', d => { UI.bidSheet({ id: d.id, loan: 1 }); });

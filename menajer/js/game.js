@@ -11,7 +11,7 @@ function dDiff(a, b) { return Math.round((new Date(b + 'T12:00:00Z') - new Date(
 const TR_MONTH = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 const TR_DAY = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
 function fmtDate(d, withDay) { const x = new Date(d + 'T12:00:00Z'); return x.getUTCDate() + ' ' + TR_MONTH[x.getUTCMonth()] + ' ' + x.getUTCFullYear() + (withDay ? ', ' + TR_DAY[x.getUTCDay()] : ''); }
-function money(v) { const a = Math.abs(v), s = v < 0 ? '-' : ''; if (a >= 1e6) return s + '€' + (a / 1e6).toFixed(a >= 1e8 ? 0 : 1).replace('.0', '') + 'M'; if (a >= 1e3) return s + '€' + Math.round(a / 1e3) + ' bin'; return s + '€' + Math.round(a); }
+function money(v) { const a = Math.abs(v), s = v < 0 ? '-' : ''; if (a >= 1e6) return s + '€' + (a >= 1e8 ? Math.round(a / 1e6) : +(a / 1e6).toFixed(a >= 1e7 ? 1 : 2)) + 'M'; if (a >= 1e3) return s + '€' + Math.round(a / 1e3) + ' bin'; return s + '€' + Math.round(a); }
 
 const STATUS = [
   { k:'star', n:'Yıldız oyuncu', share:0.9 }, { k:'key', n:'Önemli oyuncu', share:0.75 }, { k:'rot', n:'Rotasyon', share:0.45 },

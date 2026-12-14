@@ -350,7 +350,8 @@ function leagueCandidates(j, s) {
     if (f.foot && f.foot !== 'any' && p.foot !== f.foot && p.foot !== 'B') continue;
     // gözlemci kendi algısıyla değerlendirir
     const pe = p.ca + (rnd() - 0.5) * (22 - s.a.jud) * noise, po = p.pa + (rnd() - 0.5) * (26 - s.a.jpo) * noise;
-    let score = f.mode === 'pot' ? po - ref + (age < 22 ? 8 : 0) : f.mode === 'bal' ? (pe + po) / 2 - ref + (age < 24 ? 3 : 0) : pe - ref;
+    const atL = f.anyReach ? 'ok' : Game.attainable(p).lvl;
+    let score = (atL === 'no' ? -40 : atL === 'hard' ? -6 : 0) + (f.mode === 'pot' ? po - ref + (age < 22 ? 8 : 0) : f.mode === 'bal' ? (pe + po) / 2 - ref + (age < 24 ? 3 : 0) : pe - ref);
     if (f.role && Game.roleScore) { const all = Object.values(p.a); const avg = all.reduce((t, v) => t + v, 0) / all.length; score += (Game.roleScore(p, f.role) - avg) * 2.2;
       // içe kat eden roller ters ayağı sever
       if (['if', 'iw'].includes(f.role)) { if ((f.pos === 'RW' || f.pos === 'RM') && p.foot === 'L') score += 4; if ((f.pos === 'LW' || f.pos === 'LM') && p.foot === 'R') score += 4; } }
@@ -368,6 +369,17 @@ const PROS = {
   ref: 'Refleksleri çok iyi', han: 'Topu güvenli tutuyor', oo: 'Birebirlerde başarılı', aer: 'Hava toplarına iyi çıkıyor', cmd: 'Ceza sahasına hükmediyor', kic: 'Oyun kurulumuna katkı veren ayaklar',
 };
 const CONS = { pac: 'Hız konusunda sınırlı', sta: 'Dayanıklılığı maç sonlarında düşüyor', str: 'Fiziksel olarak hafif', pas: 'Pas yüzdesi düşük', dec: 'Karar verme konusunda tutarsız', cmp: 'Baskı altında hata yapabiliyor', fir: 'İlk kontrolü zaman zaman kaçıyor', fin: 'Bitiricilikte istikrarsız', tck: 'Müdahalelerinde geç kalabiliyor', pos: 'Pozisyon hataları yapıyor', cnc: 'Konsantrasyon kayıpları yaşıyor', wor: 'Savunmaya katkısı sınırlı', hea: 'Hava toplarında zayıf', han: 'Topu ellerinden kaçırabiliyor', cmd: 'Ceza sahası hakimiyeti zayıf' };
+// ulaşılabilirlik: oyuncu gelmek ister mi, bonservis ve maaş kulübün imkânlarına uyar mı
+Game.attainable = function (p) {
+  const S = Game.S, me = Game.myClub(); const intr = Game.interest ? Game.interest(p, S.club) : 0.5;
+  const budget = Math.max(0, me.budget); const price = p.club ? Game.askingPrice(p) : 0;
+  const ck = Game._attC; let room; if (ck && ck.d === S.date && ck.c === S.club) room = ck.room; else { const wages = Game.squad(S.club).reduce((t, q) => t + q.wage, 0) + (Game.staffWages ? Game.staffWages() : 0); room = Math.max(0, me.wageBudget - wages); Game._attC = { d: S.date, c: S.club, room }; }
+  const wage = Game.wageDemand ? Game.wageDemand(p, S.club) : p.wage;
+  const why = [];
+  if (intr < 0.25) why.push('kulübümüze gelmeyi düşünmez'); if (p.club && price > budget * 1.5 + 2e5) why.push('bonservisi bütçemizin çok üstünde'); if (wage > room * 1.6 + wage * 0.25 && wage > 2000) why.push('maaş beklentisi bizim için çok yüksek');
+  const lvl = why.length ? 'no' : (intr < 0.45 || (p.club && price > budget) || wage > room) ? 'hard' : 'ok';
+  return { lvl, why, intr, price, wage };
+};
 function makeReport(p, s, direct, job) {
   const S = Game.S; const ref = Game.refCA(); const age = Game.age(p);
   // gözlemcinin hatası: değerlendirme yeteneğine bağlı, oyuncu bazında sabit (aynı gözlemci aynı yanılgıyı yapar)
@@ -385,12 +397,16 @@ function makeReport(p, s, direct, job) {
   const priceOk = ask <= Game.myClub().budget;
   const score = Math.max(cur, pot * 0.85 - (age > 24 ? 0.5 : 0));
   const grade = score >= 4 ? 'A' : score >= 3.2 ? 'B' : score >= 2.5 ? 'C' : 'D';
-  const rec = { A: 'Kesinlikle almalıyız', B: 'Alınmalı', C: 'Takip edilmeli', D: 'Önermiyorum' }[grade];
+  const att = p.club !== S.club ? Game.attainable(p) : { lvl: 'ok', why: [] };
+  let rec = { A: 'Kesinlikle almalıyız', B: 'Alınmalı', C: 'Takip edilmeli', D: 'Önermiyorum' }[grade];
+  let fitT = fit;
+  if (att.lvl === 'no' && grade <= 'C') { rec = grade <= 'B' ? 'Kaliteli ama bize gelmesi gerçekçi değil' : 'Ulaşılabilir değil'; fitT = 'Oyuncu ' + att.why.join(', ') + '. Şu an için peşine düşmemizi önermem'; }
+  else if (att.lvl === 'hard' && grade === 'A') { rec = 'Çok iyi ama zor bir transfer'; fitT = fit + '. İkna etmek ve bütçeyi zorlamak gerekir'; }
   const interest = Game.interest ? Game.interest(p, S.club) : 0.5;
-  const rep = { id: S.id++, pid: p.id, sid: s.id, sn: s.name, date: S.date, cur, pot, jid: job ? job.id : null, role: job && job.f.role ? job.f.role : null, rs: job && job.f.role && Game.roleStars ? Game.roleStars(p, job.f.role, job.f.pos && job.f.pos.length === 2 && job.f.pos !== 'GK' ? job.f.pos : p.pos) : null, pros: pros.slice(0, 4), cons: cons.slice(0, 3), grade, rec, fit, ask, wage, interest, priceOk, club: p.club, conf: Math.round(40 + s.q * 3) };
+  const rep = { id: S.id++, pid: p.id, sid: s.id, sn: s.name, date: S.date, cur, pot, jid: job ? job.id : null, role: job && job.f.role ? job.f.role : null, rs: job && job.f.role && Game.roleStars ? Game.roleStars(p, job.f.role, job.f.pos && job.f.pos.length === 2 && job.f.pos !== 'GK' ? job.f.pos : p.pos) : null, pros: pros.slice(0, 4), cons: cons.slice(0, 3), grade, rec, fit: fitT, att: att.lvl, ask, wage, interest, priceOk, club: p.club, conf: Math.round(40 + s.q * 3) };
   S.reports = [rep].concat(S.reports.filter(r => r.pid !== p.id)).slice(0, 220);
   S.known[p.id] = Math.max(S.known[p.id] || 0, 55 + Math.round(s.q * 2.2));
-  if (!job || grade <= 'B') Game.mail(s.name, `Gözlem raporu: ${p.name}`, `${p.name} (${age}, ${p.pos}${p.club ? ', ' + Game.C(p.club).name : ''}) için raporum hazır. Değerlendirmem: <b>${rec}</b>. ${fit}.`, direct ? 'scout' : 'scoutL', { pid: p.id, rid: rep.id });
+  if (!job || (grade <= 'B' && att.lvl !== 'no')) Game.mail(s.name, `Gözlem raporu: ${p.name}`, `${p.name} (${age}, ${p.pos}${p.club ? ', ' + Game.C(p.club).name : ''}) için raporum hazır. Değerlendirmem: <b>${rec}</b>. ${fitT}.`, direct ? 'scout' : 'scoutL', { pid: p.id, rid: rep.id });
   return rep;
 }
 Game.makeReport = makeReport;

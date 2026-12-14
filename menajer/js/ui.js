@@ -526,6 +526,7 @@ UI.openMail = function (id) {
   if (o && o.out && o.stage === 'contract') act = `<button class="btn pri wide" style="margin-top:16px" data-act="nego" data-id="${o.id}">Sözleşme görüşmesine başla</button>`;
   if (m.kind === 'jobOffer' && (S.jobOffers || []).some(x => x.id === m.job)) act = `<div class="row" style="margin-top:16px"><button class="btn grow" data-act="jobAns" data-id="${m.job}" data-y="0">Geri çevir</button><button class="btn pri grow" data-act="jobAns" data-id="${m.job}" data-y="1">Kabul et</button></div>`;
   if (m.rid && (S.reports || []).some(r => r.id === m.rid)) act = `<button class="btn pri wide" style="margin-top:16px" data-act="repOpen" data-id="${m.rid}">Raporu aç</button>` + act;
+  if (m.xiSug && Game.todayUserMatch && Game.todayUserMatch()) act = `<div class="row" style="margin-top:16px;gap:8px"><button class="btn grow" data-go="tactics">Kadroya bak</button><button class="btn pri grow" data-act="autoxi">Öneriyi uygula</button></div>` + act;
   const pl = m.pid && Game.P(m.pid);
   const pn = sheet(`<div class="mailhd"><span class="mic">${ic(MAIL_IC[m.kind] || 'mail')}</span><div class="grow"><h2>${esc(m.title)}</h2><div class="mu sm">${esc(m.from)} · ${fmtD(m.date)}</div></div></div>
     <div class="mailbody">${m.body}</div>${pl ? `<button class="li card" style="margin-top:14px" data-pid="${pl.id}">${face(pl, 44)}<span class="grow"><b>${esc(pl.name)}</b><div class="mu xs">${POS_LONG[pl.pos]} · ${age(pl)} yaş · ${money(Game.marketValue(pl))}</div></span>${ovr(pl)}</button>` : ''}${act}`);

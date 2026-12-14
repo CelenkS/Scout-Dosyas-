@@ -1979,3 +1979,48 @@ select.cs-native{display:none!important}
 .rs-kv i{font-style:normal;font-size:12px;color:var(--mu)}
 .rs-ban{display:flex;align-items:center;gap:12px;margin-bottom:12px;border-color:rgba(244,197,66,.4)}
 @media (max-width:700px){.rs-row{grid-template-columns:1fr;gap:8px}}
+/* maç içi değişiklik ekranı */
+.sb{display:flex;flex-direction:column;min-height:0;flex:1}
+.sb-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 22px 8px}
+.sb-hd h2{margin:0}
+.sb-body{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:20px;padding:6px 22px 12px;overflow:auto;min-height:0;flex:1}
+.sb-l{display:flex;flex-direction:column;gap:8px}
+.sb-pitch{position:relative;aspect-ratio:68/92;background:linear-gradient(180deg,#1F5A36,#174A2C);border-radius:14px;overflow:hidden}
+.sb-ln{position:absolute;inset:0;width:100%;height:100%}
+.sb-c{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;width:78px;padding:4px 2px;border-radius:10px;background:none;border:0;color:#fff;cursor:pointer}
+.sb-c:hover{background:rgba(0,0,0,.18)}
+.sb-c.out{background:rgba(229,72,77,.28);box-shadow:0 0 0 2px #E5484D}
+.sb-c.sw{background:rgba(244,197,66,.25);box-shadow:0 0 0 2px var(--gold)}
+.sb-f{position:relative;display:block}
+.sb-f em{position:absolute;right:-12px;top:-4px;font-style:normal;font-size:11px;font-weight:700;padding:1px 4px;border-radius:5px;background:#0E1822}
+.sb-f u{position:absolute;left:-4px;top:0;width:8px;height:11px;background:#F4C542;border-radius:1px}
+.sb-c b{font-size:12px;max-width:74px;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.sb-c small{font-size:10px;opacity:.75}
+.sb-pc{display:block;width:44px;height:3px;border-radius:2px;background:rgba(0,0,0,.35);overflow:hidden}.sb-pc i{display:block;height:100%}
+.sb-tip{text-align:center;margin:0}
+.sb-r0 h3{margin:0 0 8px}
+.sb-bl{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.sb-b{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--s2);border:1px solid transparent;text-align:left;color:inherit;cursor:pointer}
+.sb-b:hover{border-color:rgba(255,255,255,.14)}
+.sb-b.on{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 10%,var(--s2))}
+.sb-bm{display:flex;align-items:center;gap:6px;margin-top:3px}
+.sb-cond{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
+.sb-cmp{margin-top:14px;padding:14px;border-radius:14px;background:var(--s2)}
+.sb-ch{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.sb-ch>div{flex:1;display:flex;align-items:center;gap:10px;min-width:0}.sb-ch>div.r{justify-content:flex-end;text-align:right}
+.sb-ch>div>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sb-ch>div.r>span{align-items:flex-end}
+.sb-arw{opacity:.6}
+.sb-rs{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.sb-r{display:grid;grid-template-columns:28px 1fr 28px;align-items:center;gap:10px}
+.sb-r>b{text-align:center;font-variant-numeric:tabular-nums;opacity:.75}.sb-r>b.up{opacity:1;color:var(--win)}
+.sb-r small{display:block;text-align:center;font-size:11px;opacity:.75;margin-bottom:2px}
+.sb-rb{display:flex;flex-direction:column;gap:2px}
+.sb-rb i{display:block;height:4px;border-radius:2px;background:rgba(229,72,77,.8)}
+.sb-rb i.n{background:var(--win)}
+.sb-ft{display:flex;justify-content:flex-end;padding:10px 22px 16px;border-top:1px solid rgba(255,255,255,.06)}
+@media (max-width:760px){.sb-body{grid-template-columns:1fr;padding:6px 12px}.sb-hd,.sb-ft{padding-left:12px;padding-right:12px}.sb-pitch{max-width:360px;margin:0 auto;width:100%}.sb-c{width:64px}.sb-c b{font-size:11px;max-width:60px}.sb-ft .btn{flex:1}}
+.tx-na{font-style:normal;font-size:9px;font-weight:700;padding:0 4px;border-radius:4px;background:var(--loss);color:#fff;vertical-align:1px}
+.as-box{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--s2);border:1px solid color-mix(in srgb,var(--gold) 30%,transparent)}
+.as-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}.as-h svg{width:16px;height:16px}
+.as-l{margin:4px 0 10px;padding-left:18px;font-size:13px;line-height:1.6}

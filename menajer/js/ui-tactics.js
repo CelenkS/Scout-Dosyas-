@@ -138,7 +138,7 @@ function intensity(t) { return clamp((t.pressing * 18 + t.engagement * 12 + t.te
 function complexity(t) { let n = 0; for (const it of TI) { const v = t[it.k]; if (it.t ? !!v !== !!DEF[it.k] : v !== DEF[it.k]) n++; } return n; }
 
 // ---------- şekil önizlemesi (topla / topsuz) ----------
-function slotXY(f, s) { const [x, y] = E.slotBase(f, s); return [y / 68 * 100, 100 - (x / 92) * 100 + 2]; }
+function slotXY(f, s) { const [x, y] = E.slotBase(f, s); return [y / 68 * 100, 6 + (100 - (x / 92) * 100) * 0.85]; }
 function shapeXY(f, s, t, phase) {
   let [x, y] = slotXY(f, s); if (s === 'GK') return [x, y];
   if (phase === 'pos') { const w = [0.82, 1, 1.14][t.width]; x = 50 + (x - 50) * w; const push = (t.mentality - 2) * 3.2; y = y - push - (y < 60 ? 2 : 0); }
@@ -183,8 +183,8 @@ UI.screen('tactics', function () {
       <div class="tx-pitch ph-${ph}">${pitchSVG()}${slots.map((s, i) => { const p = xi[i]; const [x, y] = ph === 'base' ? slotXY(tac.formation, s) : shapeXY(tac.formation, s, tac, ph); const fit = p ? DB.posFit(p, E.SLOT_POS[s]) : 0;
         return `<button class="tx-slot ${sel === i ? 'sel' : ''} ${p ? '' : 'empty'}" style="left:${x}%;top:${y}%" data-act="slot" data-i="${i}" draggable="true" data-dnd="xi:${i}">
           <span class="tx-chip">${p ? face(p, 30) : '<span class="tx-plus">+</span>'}<span class="tx-fit" style="background:${fit >= 0.95 ? 'var(--win)' : fit >= 0.8 ? '#A6D66B' : fit >= 0.6 ? 'var(--warn)' : 'var(--loss)'}"></span></span>
-          <span class="tx-nm">${p ? esc(Game.shortN(p.name)) : 'Boş'}</span><span class="tx-rl">${esc(roles[i].n)}</span>${p ? `<span class="tx-st">${UI.starsH(stars[i])}</span>` : ''}</button>`; }).join('')}</div>
-      <p class="mu xs tx-hint">Oyuncuları sahada ya da tabloda sürükleyip bırakarak yer değiştirebilirsin. Oyuncuya tıklayınca rol ve bireysel talimatlar açılır.</p></div>`;
+          <span class="tx-nm">${p ? esc(Game.shortN(p.name)) : 'Boş'}${p && !Game.avail(p) ? ` <i class="tx-na">${p.ban ? 'Cezalı' : 'Sakat'}</i>` : ''}</span><span class="tx-rl">${esc(roles[i].n)}</span>${p ? `<span class="tx-st">${UI.starsH(stars[i])}</span>` : ''}</button>`; }).join('')}</div>
+      <p class="mu xs tx-hint">Oyuncuları sahada ya da tabloda sürükleyip bırakarak yer değiştirebilirsin. Oyuncuya tıklayınca rol ve bireysel talimatlar açılır.</p>${UI.assistBox()}</div>`;
     const row = (p, i, kind) => {
       const isXI = kind === 'xi'; const s = isXI ? slots[i] : null; const code = s ? E.SLOT_POS[s] : null; const fit = p && code ? DB.posFit(p, code) : 1;
       const rs = isXI && p ? stars[i] : 0; const fa = p && p.st && p.st.apps ? (p.st.rsum / p.st.apps) : 0;
@@ -369,4 +369,14 @@ UI.matchTac = function (x, m, side, done) {
   };
   draw();
 };
+// yardımcının kadro önerisi: kadroyu kendisi değiştirmez, öneri sunar
+UI.assistBox = function () {
+  const { esc, ic } = UI;
+  const a = Game.assistXI(); if (!a.ch.length && !a.bad.length) return '';
+  const lines = a.ch.slice(0, 6).map(c => `<li>${c.out ? `<b>${esc(Game.shortN(c.out.name))}</b>${!Game.avail(c.out) ? ` <span class="tag inj">${c.out.ban ? 'Cezalı' : 'Sakat'}</span>` : ''}` : 'Boş mevki'} yerine <b>${esc(Game.shortN(c.in.name))}</b></li>`).join('');
+  return `<div class="as-box"><div class="as-h">${ic('chat')}<b>Yardımcının önerisi</b></div>
+    ${a.bad.length ? `<p class="sm">${a.bad.map(p => esc(Game.shortN(p.name))).join(', ')} ${a.bad.length > 1 ? 'şu an hazır değil' : 'şu an hazır değil'}. ${a.bad.some(p => p.ban) ? 'Cezalı oyuncu maçta oynayamaz, maç günü yerine yedeklerden biri girer. ' : ''}${a.bad.some(p => p.inj) ? 'Sakat oynatırsan kondisyonu düşük başlar.' : ''}</p>` : ''}
+    ${lines ? `<ul class="as-l">${lines}</ul>` : ''}<div class="row" style="gap:8px"><button class="btn sm pri" data-act="autoxi">Öneriyi uygula</button></div></div>`;
+};
+
 })();

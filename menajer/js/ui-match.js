@@ -778,19 +778,49 @@ function paint3d(alpha) {
 function textOn(hex) { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150 ? '#0B1520' : '#fff'; }
 // ---------------- değişiklik ----------------
 function subsSheet(preOut) {
-  const x = M(), m = x.m, t = m.teams[x.side]; let out = preOut || null;
+  const x = M(), m = x.m, t = m.teams[x.side], o = m.teams[1 - x.side]; let out = preOut || null, pick = null, swapA = null;
+  const AN = {}; for (const g in DB.ATTR) for (const [k, n] of DB.ATTR[g]) AN[k] = n;
+  const keyA = code => code === 'GK' ? ['ref', 'oo', 'aer', 'cmd', 'kic'] : /CB/.test(code) ? ['tck', 'mar', 'pos', 'hea', 'str'] : /B$/.test(code) ? ['pac', 'tck', 'cro', 'sta', 'pos'] : /DM/.test(code) ? ['tck', 'pos', 'pas', 'dec', 'sta'] : /CM|^M/.test(code) ? ['pas', 'vis', 'tec', 'sta', 'dec'] : /AM/.test(code) ? ['pas', 'vis', 'tec', 'dri', 'otb'] : /W|LM|RM/.test(code) ? ['dri', 'pac', 'cro', 'acc', 'tec'] : ['fin', 'otb', 'cmp', 'pac', 'hea'];
+  const sxy = s => { const [a, b] = E.slotBase(t.tactic.formation, s); return [6 + b / 68 * 88, 7 + (100 - (a / 92) * 100) * 0.84]; };
+  const roleOf = p => { const i = t.on.indexOf(p); const sl = t.tactic.slots[i] || {}; return sl.role || E.DEFAULT_ROLE[E.slotGroup(p.slot)]; };
+  const ab = P => P ? UI.toStars(UI.rt(P)) : 0;
   const draw = () => {
     const on = t.on.filter(p => !p.out), bench = t.bench.filter(p => !p.subbed && !p.out);
-    const pn = UI.sheet(`<div class="row"><h2 class="grow">Oyuncu değişikliği</h2><span class="pill">${t.subsLeft} hak</span></div><p class="mu sm">Önce çıkacak oyuncuyu, sonra girecek oyuncuyu seç. Giren oyuncu çıkanın mevkisinde oynar.</p>
-      <div class="grid2"><div><h3 style="margin-bottom:6px">Sahada</h3><div class="card flat list">${on.map(p => `<button class="li" data-o="${p.id}" style="${out === p.id ? 'background:rgba(244,197,66,.12)' : ''}"><span class="posb pos-${UI.posGrp(E.SLOT_POS[p.slot])}">${UI.POS_TR[E.SLOT_POS[p.slot]]}</span><span class="grow ell sm">${esc(p.sn)}${p.inj ? ' <span class="tag inj">Sakat</span>' : ''}${p.yc ? ' 🟨' : ''}</span><span style="width:54px">${bar(p.cond, UI.condCol(p.cond))}</span></button>`).join('')}</div></div>
-      <div><h3 style="margin-bottom:6px">Yedekler</h3><div class="card flat list">${bench.map(p => { const fit = out ? (p.posFitFn ? p.posFitFn(E.SLOT_POS[on.find(q => q.id === out).slot]) : 1) : null; return `<button class="li" data-i="${p.id}" ${!out || t.subsLeft <= 0 ? 'disabled style="opacity:.55"' : ''}>${posB(p.pos)}<span class="grow ell sm">${esc(p.sn)}</span>${fit != null ? `<span class="xs" style="color:${fit >= 0.9 ? 'var(--win)' : fit >= 0.7 ? 'var(--warn)' : 'var(--loss)'}">%${Math.round(fit * 100)}</span>` : ''}</button>`; }).join('')}</div></div></div>
-      <button class="btn wide" style="margin-top:12px" data-x="close">Kapat</button>`);
-    pn.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { out = +b.dataset.o; draw(); });
-    pn.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { if (!out) return; if (m.substitute(x.side, out, +b.dataset.i)) { out = null; drawPane(true); drawCtl(); } draw(); });
+    const oP = out ? on.find(p => p.id === out) : null; const oCode = oP ? E.SLOT_POS[oP.slot] : null; const oRole = oP ? roleOf(oP) : null; const oF = oP && Game.P(oP.id);
+    const rn = oP ? ((E.ROLES[E.slotGroup(oP.slot)] || []).find(r => r.id === oRole) || {}).n : '';
+    const fitSt = p => { const P = Game.P(p.id); return P && oP ? Game.roleStars(P, oRole, oCode) : ab(P); };
+    const bl = bench.map(p => [p, fitSt(p)]).sort((a, c) => oP ? c[1] - a[1] : 0);
+    if (oP && pick == null && bl.length) pick = bl[0][0].id;
+    const chip = p => { const [cx, cy] = sxy(p.slot); const P = Game.P(p.id); const r = liveRating(p, t, o); const c = Math.round(p.cond); const code = E.SLOT_POS[p.slot];
+      return `<button class="sb-c${out === p.id ? ' out' : ''}${swapA === p.id ? ' sw' : ''}" data-o="${p.id}" style="left:${cx}%;top:${cy}%"><span class="sb-f">${P ? UI.face(P, 40) : ''}<em class="${rateCls(r)}">${r.toFixed(1)}</em>${p.yc ? '<u></u>' : ''}</span><b class="ell">${esc(p.sn)}</b><span class="sb-pc"><i style="width:${c}%;background:${UI.condCol(c)}"></i></span><small>${UI.POS_TR[code] || ''}</small></button>`; };
+    const bcard = ([p, st]) => { const P = Game.P(p.id); return `<button class="sb-b${pick === p.id && oP ? ' on' : ''}" data-i="${p.id}" ${!oP ? 'data-pre="1"' : ''}>${P ? UI.face(P, 44) : ''}<span class="grow" style="min-width:0"><span class="row" style="gap:6px">${posB(p.pos)}<b class="ell">${esc(p.sn)}</b></span>
+      <span class="sb-bm"><span class="mu xs">${oP ? 'Bu rolde' : 'Yetenek'}</span>${UI.starsH(st)}</span></span><span class="sb-cond"><b>%${Math.round(p.cond)}</b><span class="mu xs">kondisyon</span></span></button>`; };
+    let cmp = '';
+    if (oP && pick) { const n = bench.find(p => p.id === pick); const nF = n && Game.P(n.id);
+      if (n && oF && nF) { const ks = keyA(oCode);
+        const row = k => { const a = oF.a[k] || 0, b2 = nF.a[k] || 0; return `<div class="sb-r"><b class="${a > b2 ? 'up' : ''}">${a}</b><div><small>${esc(AN[k] || k)}</small><span class="sb-rb"><i style="width:${a / 20 * 100}%"></i><i class="n" style="width:${b2 / 20 * 100}%"></i></span></div><b class="${b2 > a ? 'up' : ''}">${b2}</b></div>`; };
+        cmp = `<div class="sb-cmp"><div class="sb-ch"><div>${UI.face(oF, 48)}<span><b class="ell">${esc(oP.sn)}</b><span class="mu xs">Çıkan · %${Math.round(oP.cond)} · ${liveRating(oP, t, o).toFixed(1)}</span>${UI.starsH(Game.roleStars(oF, oRole, oCode))}</span></div><span class="sb-arw">${ic('swap')}</span><div class="r"><span><b class="ell">${esc(n.sn)}</b><span class="mu xs">Giren · %${Math.round(n.cond)}</span>${UI.starsH(fitSt(n))}</span>${UI.face(nF, 48)}</div></div>
+          <div class="sb-rs">${ks.map(row).join('')}</div>
+          <button class="btn club wide" data-go="1" ${t.subsLeft <= 0 ? 'disabled' : ''}>${ic('swap')} ${esc(n.sn)} oyuna girsin</button></div>`; } }
+    const pn = UI.sheet(`<div class="sb"><div class="sb-hd"><div><h2>Oyuncu değişikliği</h2><div class="mu sm">${m.minute()}. dakika · ${esc(m.scoreTxt())}</div></div><span class="pill">${t.subsLeft} hak</span></div>
+      <div class="sb-body"><div class="sb-l"><div class="sb-pitch">${pitchLinesV()}${on.map(chip).join('')}</div>
+        <p class="mu xs sb-tip">${swapA ? 'Yer değiştireceği oyuncuya dokun.' : oP ? `<b>${esc(oP.sn)}</b> çıkacak (${esc(UI.POS_TR[oCode] || '')}${rn ? ' · ' + esc(rn) : ''}). Sağdan yerine gireni seç.` : 'Çıkacak oyuncuya dokun. İki oyuncunun yerini değiştirmek için oyuncuyu seçip <b>Yer değiştir</b>’e bas.'}</p>
+        ${oP ? `<div class="row" style="gap:8px;justify-content:center"><button class="btn sm" data-sw="1">${ic('swap')} ${swapA ? 'Vazgeç' : 'Yer değiştir'}</button><button class="btn sm" data-ins="1">Talimat ver</button></div>` : ''}</div>
+      <div class="sb-r0"><h3>${oP ? `${esc(UI.POS_TR[oCode] || '')} için yedekler` : 'Yedekler'}</h3><div class="sb-bl">${bl.map(bcard).join('') || '<div class="empty sm">Yedek kalmadı.</div>'}</div>${cmp}</div></div>
+      <div class="sb-ft"><button class="btn pri" data-x="close">Maça dön</button></div></div>`);
+    pn.classList.add('wide');
+    pn.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const id = +b.dataset.o;
+      if (swapA && swapA !== id) { m.swapPos(x.side, swapA, id); swapA = null; out = null; pick = null; drawPane(true); return draw(); }
+      out = out === id ? null : id; pick = null; swapA = null; draw(); });
+    pn.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { if (!oP) { UI.toast('Önce sahadan çıkacak oyuncuyu seç.'); return; } pick = +b.dataset.i; draw(); });
+    const go = pn.querySelector('[data-go]'); if (go) go.onclick = () => { if (m.substitute(x.side, out, pick)) { UI.toast('Değişiklik yapıldı.'); out = null; pick = null; drawPane(true); drawCtl(); } draw(); };
+    const sw = pn.querySelector('[data-sw]'); if (sw) sw.onclick = () => { swapA = swapA ? null : out; draw(); };
+    const ib = pn.querySelector('[data-ins]'); if (ib) ib.onclick = () => { const id = out; UI.closeSheet(); insSheet(id, true); x.resumeIns = x.resumeOnClose; };
     pn.querySelector('[data-x=close]').onclick = () => { UI.closeSheet(); if (x.phase === 'live' && x.resumeOnClose) { x.playing = true; drawCtl(); loop(); } };
   };
   x.resumeOnClose = x.playing || !!preOut; x.playing = false; drawCtl(); draw();
 }
+function pitchLinesV() { return `<svg class="sb-ln" viewBox="0 0 68 105" preserveAspectRatio="none"><g fill="none" stroke="rgba(255,255,255,.22)" stroke-width=".35"><rect x="1" y="1" width="66" height="103"/><line x1="1" y1="52.5" x2="67" y2="52.5"/><circle cx="34" cy="52.5" r="9.15"/><rect x="13.85" y="1" width="40.3" height="16.5"/><rect x="13.85" y="87.5" width="40.3" height="16.5"/><rect x="24.85" y="1" width="18.3" height="5.5"/><rect x="24.85" y="98.5" width="18.3" height="5.5"/></g></svg>`; }
 // ---------------- maç içi oyuncu talimatları ----------------
 function insSheet(pid, keepPaused) {
   const x = M(), m = x.m, t = m.teams[x.side]; const i = t.on.findIndex(p => p.id === pid); const p = t.on[i]; if (!p) return;

@@ -104,20 +104,27 @@ Game.pickXI = function (sq, form, opts) {
   return res;
 };
 Game.myXI = function () {
+  // kadroyu teknik direktör belirler: sakat/cezalı oyuncular kendiliğinden çıkarılmaz (yardımcı yalnızca önerir).
+  // Sadece kulüpten ayrılan, olmayan ya da iki kez yazılmış oyuncunun yeri doldurulur.
   const S = Game.S, sq = Game.squad(S.club), form = S.tactic.formation;
-  let xi = (S.lineup || []).map(id => Game.P(id));
-  if (xi.length !== 11 || xi.some(p => !p || p.club !== S.club || !Game.avail(p))) {
-    const auto = Game.pickXI(sq, form);
-    xi = auto.map((p, i) => (xi[i] && xi[i].club === S.club && Game.avail(xi[i]) && !auto.slice(0, i).includes(xi[i])) ? xi[i] : p);
-    // tekrarları ayıkla
-    const seen = new Set(); xi = xi.map((p, i) => { if (!p || seen.has(p.id)) { const alt = sq.filter(q => !seen.has(q.id) && Game.avail(q) && !xi.includes(q)).sort((a, b) => b.ca * DB.posFit(b, E.SLOT_POS[E.FORMATIONS[form][i]]) - a.ca * DB.posFit(a, E.SLOT_POS[E.FORMATIONS[form][i]]))[0]; if (alt) { seen.add(alt.id); return alt; } return p; } seen.add(p.id); return p; });
-    S.lineup = xi.map(p => p && p.id);
-  }
+  let xi = (S.lineup || []).map(id => id && Game.P(id)); const seen = new Set();
+  const keep = Array.from({ length: 11 }, (_, i) => { const p = xi[i]; if (!p || p.club !== S.club || seen.has(p.id)) return null; seen.add(p.id); return p; });
+  if (xi.length !== 11 || keep.some(p => !p)) {
+    const fill = Game.pickXI(sq.filter(p => !seen.has(p.id)), form);
+    xi = keep.map((p, i) => p || fill[i] || null); S.lineup = xi.map(p => p && p.id);
+  } else xi = keep;
   return xi;
+};
+// yardımcının önerisi: en uygun 11 ve mevcut kadroyla farkları
+Game.assistXI = function () {
+  const S = Game.S, form = S.tactic.formation, cur = Game.myXI(), sug = Game.pickXI(Game.squad(S.club), form);
+  const ch = []; cur.forEach((p, i) => { const q = sug[i]; if (q && (!p || p.id !== q.id) && !cur.includes(q) || (p && !Game.avail(p) && q && p.id !== q.id)) ch.push({ i, out: p, in: q }); });
+  const bad = cur.filter(p => p && !Game.avail(p));
+  return { sug, ch, bad };
 };
 Game.myBench = function () {
   const S = Game.S, xi = Game.myXI(), ids = new Set(xi.map(p => p && p.id));
-  let b = (S.bench || []).map(id => Game.P(id)).filter(p => p && p.club === S.club && Game.avail(p) && !ids.has(p.id));
+  let b = (S.bench || []).map(id => Game.P(id)).filter(p => p && p.club === S.club && !p.ban && !ids.has(p.id));
   if (b.length < 9) { const rest = Game.squad(S.club).filter(p => !ids.has(p.id) && Game.avail(p) && !b.includes(p)).sort((a, c) => c.ca - a.ca); const hasGK = b.some(p => p.pos === 'GK'); if (!hasGK) { const gk = rest.find(p => p.pos === 'GK'); if (gk) b.push(gk); } for (const p of rest) { if (b.length >= 9) break; if (!b.includes(p)) b.push(p); } }
   b = b.slice(0, 9); S.bench = b.map(p => p.id); return b;
 };
@@ -237,8 +244,11 @@ Game.buildMatch = function (fx, opts) {
   const mkSide = (cid) => {
     const c = Game.C(cid);
     if (cid === S.club) {
-      const xi = Game.myXI(), bench = Game.myBench(); const fam = Game.familiarity();
-      return { club: cid, name: c.name, short: c.name, color: c.color, ai: false, tactic: JSON.parse(JSON.stringify(S.tactic)), players: xi.map(mkEnginePlayer), bench: bench.map(mkEnginePlayer),
+      let xi = Game.myXI().slice(), bench = Game.myBench().slice(); const fam = Game.familiarity();
+      // cezalı oyuncu oynayamaz: yalnızca bu maç için yedeklerden en uygunu girer (kadron değişmez)
+      xi = xi.map((p, i) => { if (p && !p.ban) return p; const code = E.SLOT_POS[E.FORMATIONS[S.tactic.formation][i]]; const pool = bench.filter(q => !q.ban && !q.inj).sort((a, c) => c.ca * DB.posFit(c, code) - a.ca * DB.posFit(a, code)); const r = pool[0]; if (r) { bench.splice(bench.indexOf(r), 1); if (p) Game.mail('Yardımcı antrenör', `${p.name} cezalı`, `${p.name} cezası nedeniyle oynayamıyor. Bu maç için yerine ${r.name} oynayacak.`, 'staff'); } return r || p; });
+      const mkU = p => { const e = mkEnginePlayer(p); if (p.inj) { e.inj = false; e.playInj = p.inj; e.cond = Math.min(e.cond, 68); } return e; };
+      return { club: cid, name: c.name, short: c.name, color: c.color, ai: false, tactic: JSON.parse(JSON.stringify(S.tactic)), players: xi.map(mkU), bench: bench.map(mkU),
         familiarity: fam.overall, famPoss: fam.poss, famPress: fam.press, spFam: (fam.sp - 0.5) * 2.2, spTrain: (fam.sp - 0.5) * 0.12, prep: S.prepFor === (userHome ? fx.a : fx.h) ? (S.prepAmt || 0.02) : 0 };
     }
     const t = Game.aiTeam(cid, true); const tac = Game.aiTactic(cid, userHome ? fx.h : fx.a, t.form, cid === fx.h);
@@ -340,6 +350,9 @@ Game.advanceDay = function () {
   S.jobOffers = (S.jobOffers || []).filter(o => o.until >= S.date);
   Game.transferDaily && Game.transferDaily();
   if (S.club) { Game.offerCheck(); Game.pressCheck(); }
+  // maç günü: yardımcı kadro önerisini gönderir (kadroya dokunmaz)
+  if (S.club && Game.todayUserMatch()) { try { const a = Game.assistXI(); if (a.ch.length || a.bad.length) { const li = a.ch.slice(0, 8).map(c => `<li>${c.out ? c.out.name + (Game.avail(c.out) ? '' : c.out.ban ? ' (cezalı)' : ' (sakat)') : 'Boş mevki'} → ${c.in.name}</li>`).join('');
+    Game.mail('Yardımcı antrenör', 'Maç kadrosu için önerim', `Hocam, bugünkü maç için kadroya bir göz attım.${a.bad.length ? ' ' + a.bad.map(p => p.name).join(', ') + ' şu an hazır değil.' : ''} Önerdiğim değişiklikler:<ul>${li}</ul>Karar sizin; kadroyu ben değiştirmedim.`, 'staff', { xiSug: 1 }); } } catch (e) {} }
   return {};
 };
 Game.inWindow = function () { const md = Game.S.date.slice(5); return (md >= '07-01' && md <= '09-01') || (md >= '01-01' && md <= '02-01'); };

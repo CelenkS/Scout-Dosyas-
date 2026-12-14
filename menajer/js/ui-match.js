@@ -28,17 +28,17 @@ function drawPre() {
   let body = '';
   if (x.preTab === 'opp') {
     const oc = Game.C(oppId());
-    body = `<div class="grid2"><div class="card"><div class="row" style="margin-bottom:8px">${crest(oc.id, 36)}<div class="grow"><h3>${esc(oc.name)}</h3><div class="mu sm">Teknik direktör: ${esc(rep.coach)}</div></div></div>
+    body = `<div class="grid2"><div class="card"><div class="row" style="margin-bottom:8px"><button class="xlk-b" data-m="club" data-id="${oc.id}">${crest(oc.id, 36)}</button><div class="grow"><h3><button class="xlk-b xlk" data-m="club" data-id="${oc.id}">${esc(oc.name)}</button></h3><div class="mu sm">Teknik direktör: ${esc(rep.coach)}</div></div></div>
       <div class="row wrap" style="gap:6px;margin-bottom:8px"><span class="pill gold">${rep.style.n}</span><span class="pill">Muhtemel diziliş ${rep.form}</span>${form(rep.res)}</div>
       <p class="tx2 sm" style="margin:0 0 8px">${esc(rep.style.d)}</p><p class="sm" style="margin:0;padding:10px 12px;border-radius:10px;background:var(--s2)"><b>Yardımcı antrenör:</b> ${esc(rep.tip)}</p>
       ${rep.inj.length ? `<p class="mu xs" style="margin-bottom:0">Eksikleri: ${esc(rep.inj.join(', '))}</p>` : ''}</div>
-      <div class="card"><h3 style="margin-bottom:8px">Dikkat edilmesi gerekenler</h3>${rep.key.map(p => `<div class="row" style="padding:6px 0">${face(p, 34)}<span class="grow"><b class="sm">${esc(p.name)}</b><div class="mu xs">${UI.POS_LONG[p.pos]} · ${Game.age(p)} yaş</div></span>${ovr(p)}</div>`).join('')}
+      <div class="card"><h3 style="margin-bottom:8px">Dikkat edilmesi gerekenler</h3>${rep.key.map(p => `<div class="row" style="padding:6px 0"><button class="xlk-b" data-m="prof" data-id="${p.id}">${face(p, 34)}</button><span class="grow"><button class="xlk-b xlk sm" style="font-weight:700" data-m="prof" data-id="${p.id}">${esc(p.name)}</button><div class="mu xs">${UI.POS_LONG[p.pos]} · ${Game.age(p)} yaş</div></span>${ovr(p)}</div>`).join('')}
       <h3 style="margin:14px 0 4px">Yardımcının notları</h3>${Game.asstAdvice().slice(0, 3).map(a => `<div class="adv"><i class="mood" style="margin-top:6px;background:${a.k === 'warn' ? 'var(--warn)' : a.k === 'good' ? 'var(--win)' : 'var(--info)'}"></i><span class="tx2">${esc(a.t)}</span></div>`).join('')}
       <div class="mu xs" style="margin-top:8px">Bizim taktik: ${S.tactic.formation} · ${['Çok defansif', 'Defansif', 'Dengeli', 'Hücum', 'Çok hücum'][S.tactic.mentality]} · Uyum %${Math.round(Game.familiarity().overall * 100)}</div></div></div>`;
   } else if (x.preTab === 'xi') {
     const slots = E.FORMATIONS[S.tactic.formation];
-    body = `${missing ? `<div class="card" style="border-color:var(--loss)">İlk 11'de ${missing} eksik mevki var.</div>` : ''}<div class="grid2"><div class="card flat list">${xi.map((p, i) => p ? `<div class="li"><span class="posb pos-${UI.posGrp(E.SLOT_POS[slots[i]])}">${UI.POS_TR[E.SLOT_POS[slots[i]]]}</span>${face(p, 32)}<span class="grow ell">${esc(p.name)}</span><span class="num xs" style="color:${UI.condCol(p.cond)}">%${Math.round(p.cond)}</span><i class="mood" style="background:${UI.moodCol(p.morale)}"></i>${ovr(p)}</div>` : '').join('')}</div>
-      <div><div class="card flat list">${bench.map(p => `<div class="li">${posB(p.pos)}<span class="grow ell sm">${esc(p.name)}</span><span class="num xs" style="color:${UI.condCol(p.cond)}">%${Math.round(p.cond)}</span>${ovr(p)}</div>`).join('')}</div>
+    body = `${missing ? `<div class="card" style="border-color:var(--loss)">İlk 11'de ${missing} eksik mevki var.</div>` : ''}<div class="grid2"><div class="card flat list">${xi.map((p, i) => p ? `<div class="li"><span class="posb pos-${UI.posGrp(E.SLOT_POS[slots[i]])}">${UI.POS_TR[E.SLOT_POS[slots[i]]]}</span>${face(p, 32)}<span class="grow ell"><button class="xlk-b xlk" data-m="prof" data-id="${p.id}">${esc(p.name)}</button></span><span class="num xs" style="color:${UI.condCol(p.cond)}">%${Math.round(p.cond)}</span><i class="mood" style="background:${UI.moodCol(p.morale)}"></i>${ovr(p)}</div>` : '').join('')}</div>
+      <div><div class="card flat list">${bench.map(p => `<div class="li">${posB(p.pos)}<span class="grow ell sm"><button class="xlk-b xlk" data-m="prof" data-id="${p.id}">${esc(p.name)}</button></span><span class="num xs" style="color:${UI.condCol(p.cond)}">%${Math.round(p.cond)}</span>${ovr(p)}</div>`).join('')}</div>
       <button class="btn wide" style="margin-top:10px" data-m="edit">${ic('tactic')} Taktik ve kadroyu düzenle</button></div></div>`;
   } else {
     body = `<div class="card pr-launch"><div class="row" style="gap:16px;align-items:flex-start"><span class="pr-mic big">${ic('chat')}</span><div class="grow"><h3 style="margin:0 0 4px">${press.derby ? 'Derbi öncesi basın toplantısı' : 'Maç öncesi basın toplantısı'}</h3><p class="mu sm" style="margin:0 0 10px">${press.qs.length} gazeteci soru sormak için bekliyor. Cevapların oyuncuların, yönetimin ve taraftarın sana bakışını etkiler.</p>
@@ -63,6 +63,8 @@ function bindM(root) {
 }
 const MA = {
   leave() { if (M().phase === 'pre') { UI.match = null; UI.render(); } },
+  prof(d) { const x = UI.match; UI.match = null; UI._resumeMatch = x; x.preTabKeep = x.preTab; UI.go('player', { id: +d.id }); UI.toast('Profile baktıktan sonra alttaki "Maça dön" düğmesine dokun.', 4000); },
+  club(d) { const x = UI.match; UI.match = null; UI._resumeMatch = x; x.preTabKeep = x.preTab; UI.go('clubView', { id: +d.id }); UI.toast('İnceledikten sonra alttaki "Maça dön" düğmesine dokun.', 4000); },
   edit() { UI.match.resume = true; const x = UI.match; UI.match = null; UI._resumeMatch = x; UI.go('tactics'); UI.toast('Düzenlemeyi bitirince alttaki "Maça git" düğmesine dokun.', 4500); },
   pressgo() { const pr = Game.S.pendingPress; UI.pressRoom(pr, () => { M().preTab = 'opp'; drawPre(); }); },
   skippress() { Game.S.pendingPress = null; Game.S.board.conf = clamp(Game.S.board.conf - 1, 0, 100); M().preTab = 'opp'; drawPre(); },
@@ -175,11 +177,12 @@ function drawLive() {
     ${fx.leg === 2 ? `<div class="mu xs" style="text-align:center;margin-top:4px" id="magg"></div>` : ''}
     <div class="ptch"><canvas id="mcv"></canvas><div id="mflash"></div><div id="mset" class="setp"></div><div id="mtick" class="tick" aria-live="polite"></div></div>
     <div class="mctl" id="mctl"></div>
+    <div class="mxi" id="mxi"></div>
     <div class="side"><div class="tabs" style="margin-top:10px">${[['comm', 'Anlatım'], ['stats', 'İstatistik'], ['pl', 'Oyuncular']].map(([k, n]) => `<button class="${x.tab === k ? 'on' : ''}" data-mt="${k}">${n}</button>`).join('')}</div>
     <div id="mpane"></div></div></div>`;
   app().querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { x.tab = b.dataset.mt; app().querySelectorAll('[data-mt]').forEach(y => y.classList.toggle('on', y === b)); x.shown = 0; drawPane(true); });
   x.cv = document.getElementById('mcv'); sizeCanvas(); window.onresize = sizeCanvas;
-  drawCtl(); drawPane(true); paint(1);
+  drawCtl(); drawPane(true); drawXi(true); paint(1);
 }
 function sizeCanvas() { const x = M(); if (!x || !x.cv) return; const r = x.cv.getBoundingClientRect(); const d = window.devicePixelRatio || 1; x.cv.width = Math.round(r.width * d); x.cv.height = Math.round(r.height * d); paint(1); }
 function drawCtl() {
@@ -208,7 +211,7 @@ function snap() { const x = M(); const pr = x.prev = x.prev || {}; for (const t 
 const FXT = { drib: ['Çalım!', '#7FE3AE'], beat: ['Geçti', '#7FE3AE'], tackle: ['Top kaptı', '#9ACFFF'], int: ['Araya girdi', '#9ACFFF'], foul: ['Faul', '#FFB866'], save: ['Kurtarış', '#9ACFFF'], block: ['Blok', '#9ACFFF'], miss: ['Auta', '#FF8A82'], duel: ['', ''] };
 function onEvent(ev) {
   const x = M(); if (!x) return;
-  if (ev.type === 'fx') { if (x.speed < 3 && FXT[ev.k] && FXT[ev.k][0]) { (x.fxs = x.fxs || []).push({ k: ev.k, pid: ev.pid, t0: performance.now() }); if (x.fxs.length > 6) x.fxs.shift(); } return; }
+  if (ev.type === 'fx') { if ((x.speed < 3 || ((ev.k === "save" || ev.k === "drib") && x.speed < 20)) && FXT[ev.k] && FXT[ev.k][0]) { (x.fxs = x.fxs || []).push({ k: ev.k, pid: ev.pid, t0: performance.now() }); if (x.fxs.length > 6) x.fxs.shift(); } return; }
   if (ev.type !== 'say' && x.att && x.m) { const m = x.m, hg = m.teams[0].st.goals, ag = m.teams[1].st.goals, mn = m.minute(), mood = x.att.mood;
     if (ev.type === 'goal') m.say(Game.crowdLine(ev.side === 0 ? 'homeGoal' : (hg < ag && mood < 0.2 ? 'awayGoalBoo' : 'awayGoal'), x), 'crowd');
     else if (mn >= 70 && !x.cBoo && hg < ag && mood < 0.15) { x.cBoo = 1; m.say(Game.crowdLine('boo70', x), 'crowd'); }
@@ -219,8 +222,22 @@ function onEvent(ev) {
   if (ev.type === 'pen' && x.speed < 3) { flash('Penaltı!', '', ev.side === x.side); x.hold = 1.2; }
 }
 function flash(t, s, good, red) { const el = document.getElementById('mflash'); if (!el) return; el.innerHTML = `<div class="flash" style="${good ? '' : red ? 'border-color:var(--loss);color:#FF8A82' : 'border-color:var(--tx2);color:var(--tx)'}">${t}${s ? `<div style="font:600 16px var(--fb);letter-spacing:0;margin-top:4px;color:var(--tx)">${s}</div>` : ''}</div>`; clearTimeout(flash.t); flash.t = setTimeout(() => el.innerHTML = '', 1900); }
+// saha altı: kendi kadromuz canlı puan, kondisyon ve olaylarla; dokununca değişiklik
+function drawXi(force) {
+  const x = M(); if (!x || !x.m) return; const el = document.getElementById('mxi'); if (!el) return;
+  const now = performance.now(); if (!force && now - (x.xiT || 0) < 1200) return; x.xiT = now;
+  const m = x.m, t = m.teams[x.side], o = m.teams[1 - x.side];
+  const on = t.on.filter(p => !p.out); const bench = (t.bench || []).filter(p => !p.subbed && !p.out);
+  const card = p => { const r = liveRating(p, t, o); const c = Math.round(p.cond); const code = E.SLOT_POS[p.slot] || p.pos;
+    return `<button class="mxp" data-xo="${p.id}" title="Değiştirmek için dokun"><span class="posb pos-${UI.posGrp(code)}">${UI.POS_TR[code] || p.slot}</span><span class="mxn"><b class="ell">${esc(p.sn)}</b><span class="mxc"><i style="width:${c}%;background:${UI.condCol(c)}"></i></span></span><span class="mxe">${p.yc ? '<i class="yc"></i>' : ''}${p.s.goals ? '⚽'.repeat(Math.min(3, p.s.goals)) : ''}${p.inj ? '<i class="inj">+</i>' : ''}</span><span class="rate ${rateCls(r)}">${r.toFixed(1)}</span></button>`; };
+  el.innerHTML = `<div class="mxh"><b>Kadron</b><span class="mu xs">${t.subsLeft} değişiklik hakkı · oyuncuya dokun: değiştir</span><span class="grow"></span><button class="btn sm" data-m="subs">${ic('swap')} Değişiklik</button><button class="btn sm pri" data-m="tac">${ic('tactic')} Taktik ve talimatlar</button></div>
+    <div class="mxg">${on.map(card).join('')}</div>${bench.length ? `<div class="mxb"><span class="mu xs">Yedekler</span>${bench.map(p => `<span class="mxbp">${UI.POS_TR[p.pos] || ''} <b>${esc(p.sn)}</b></span>`).join('')}</div>` : ''}`;
+  el.querySelectorAll('[data-xo]').forEach(b => b.onclick = () => { const wasP = x.playing; subsSheet(+b.dataset.xo); });
+  bindM(el);
+}
 function updHud() {
   const x = M(), m = x.m; const sc = document.getElementById('msc'); if (!sc) return;
+  drawXi();
   sc.innerHTML = `${m.teams[0].st.goals}<i></i>${m.teams[1].st.goals}`;
   document.getElementById('mclk').textContent = m.minute() + "'";
   const tk = document.getElementById('mtick'), cm = m.commentary;
@@ -785,7 +802,7 @@ const oldRender = UI.render;
 UI.render = function () {
   if (UI._resumeMatch && !UI.match) {
     oldRender();
-    const btn = document.querySelector('.btn-go'); if (btn) { btn.textContent = 'Maça dön'; btn.onclick = e => { e.stopPropagation(); const r = UI._resumeMatch; UI._resumeMatch = null; UI.match = r; r.preTab = 'xi'; drawPre(); }; }
+    document.querySelectorAll('.btn-go, .dgo').forEach(b0 => { const btn = b0.cloneNode(false); btn.removeAttribute('data-act'); b0.replaceWith(btn); btn.textContent = 'Maça dön'; btn.classList.add('match'); btn.onclick = e => { e.stopPropagation(); e.preventDefault(); const r = UI._resumeMatch; if (!r) return; UI._resumeMatch = null; UI.match = r; r.preTab = r.preTabKeep || 'xi'; r.preTabKeep = null; drawPre(); }; });
     return;
   }
   return oldRender();

@@ -30,6 +30,7 @@
 <script src="js/transfer.js"></script>
 <script src="js/staff.js"></script>
 <script src="js/training.js"></script>
+<script src="js/indtrain.js"></script>
 <script src="js/press.js"></script>
 <script src="js/stadium.js"></script>
 <script src="js/ui.js"></script>
@@ -43,6 +44,7 @@
 <script src="js/ui-start.js"></script>
 <script src="js/ui-press.js"></script>
 <script src="js/ui-deal.js"></script>
+<script src="js/ui-compare.js"></script>
 <script>
 Game.loadWorld().then(() => UI.renderStart()).catch(e => { document.getElementById('app').innerHTML = '<div class="empty">Veri yüklenemedi: ' + e.message + '</div>'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});

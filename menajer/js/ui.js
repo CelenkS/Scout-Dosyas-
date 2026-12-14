@@ -153,8 +153,8 @@ UI.render = function () {
   const nx = Game.nextUserMatch(); const today = Game.todayUserMatch();
   // masaüstü: bölümler ve alt sekmeler
   const SECT = [['home', 'Merkez', [['home', 'Genel bakış'], ['inbox', 'Mesajlar'], ['calendar', 'Takvim'], ['news', 'Haberler']]], ['squad', 'Kadro', [['squad', 'Oyuncular'], ['youth', 'Altyapı']]], ['tactics', 'Taktik', [['tactics', 'Taktik ve diziliş']]],
-    ['training', 'Antrenman', [['training', 'Antrenman'], ['youth', 'Altyapı']]], ['comps', 'Rekabet', [['comps', 'Lig ve kupalar'], ['calendar', 'Fikstür']]], ['transfers', 'Transfer', [['transfers', 'Transfer merkezi']]], ['club', 'Kulüp', [['club', 'Kulüp'], ['staff', 'Teknik ekip'], ['jobs', 'Kariyer']]]];
-  const sect = SECT.find(x => x[0] === (cur === 'staff' || cur === 'jobs' ? 'club' : cur)) || SECT.find(x => x[2].some(y => y[0] === UI.view)) || SECT[0];
+    ['training', 'Antrenman', [['training', 'Antrenman'], ['youth', 'Altyapı']]], ['comps', 'Rekabet', [['comps', 'Lig ve kupalar'], ['calendar', 'Fikstür']]], ['transfers', 'Transfer', [['transfers', 'Transfer merkezi']]], ['staff', 'Ekip', [['staff', 'Teknik ekip']]], ['club', 'Kulüp', [['club', 'Kulüp'], ['jobs', 'Kariyer']]]];
+  const sect = SECT.find(x => x[0] === (UI.view === 'staff' ? 'staff' : cur === 'jobs' ? 'club' : cur)) || SECT.find(x => x[2].some(y => y[0] === UI.view)) || SECT[0];
   const daysTo = nx ? Math.round((new Date(nx.d) - new Date(S.date)) / 864e5) : null;
   const dtop = `<header class="dtop"><div class="dtop-in">
       <div class="dnav-arw"><button class="ibtn" data-act="back" aria-label="Geri">${ic('back')}</button></div>

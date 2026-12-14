@@ -418,7 +418,7 @@ Game.develop = function (p, youth) {
   for (let i = 0; i < n; i++) {
     let k;
     const tx = p.tx ? Object.keys(p.tx).filter(x => keys.includes(x)) : [];
-    if (steps > 0 && focus.length && rnd() < 0.45) k = focus[Math.floor(rnd() * focus.length)];
+    if (steps > 0 && focus.length && rnd() < (Game.indShare ? Game.indShare(p) : 0.45)) k = focus[Math.floor(rnd() * focus.length)];
     else if (steps > 0 && tx.length && rnd() < 0.4) k = pickW(tx, x => p.tx[x]);
     else k = pickW(keys, x => (prof2[x] || 0.25) + (steps < 0 && ['pac', 'acc', 'sta', 'agi'].includes(x) ? 1.2 * (1 - Math.min(0.5, ((p.tx || {})[x] || 0) / 80)) : 0));
     p.a[k] = clamp(p.a[k] + (steps > 0 ? (rnd() < 0.5 ? 1 : 0) : -(rnd() < 0.5 ? 1 : 0)), 1, 20);

@@ -1,6 +1,6 @@
 // Antrenman ekranı: haftalık takvim, seans seçimi, hazır programlar, bireysel antrenman, gelişim raporu
 (function () {
-const { esc, crest, face, posB, ovr, ptl, bar, shortD, clamp } = UI;
+const { esc, crest, face, posB, ovr, ptl, bar, shortD, clamp } = UI; const ic = UI.ic;
 const CIC = {
   fiz: 'M13 2 4 14h7l-1 8 9-12h-7z',
   tek: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5l3.8 2.8-1.4 4.4H9.6l-1.4-4.4z',
@@ -99,13 +99,89 @@ function libView() {
   return h;
 }
 
-function indView() {
-  const S = Game.S, tr = Game.trainInit();
-  const sq = Game.squad(S.club).sort((a, b) => Game.age(a) - Game.age(b));
-  return `<p class="mu sm">Her oyuncuya bir gelişim odağı ver. Genç ve hırslı oyuncular çok daha hızlı gelişir. Son haftalardaki takım antrenmanında en çok çalışılan özellikler de gösterilir.</p><div class="card flat list">${sq.map(p => { const ind = tr.ind[p.id] || {}; const f = Game.IND_FOCUS.find(x => x.k === (ind.f || 'none'));
-    const top = p.tx ? Object.keys(p.tx).sort((a, b) => p.tx[b] - p.tx[a]).slice(0, 3).map(k => DB.LABEL[k] || k) : [];
-    return `<button class="li" data-go="player" data-args='{"id":${p.id}}'>${posB(p.pos)}${face(p, 32)}<span class="grow"><span class="ell" style="display:block">${esc(p.name)}</span><span class="mu xs">${Game.age(p)} yaş · Pot. ${ptl(p)}${ind.pos ? ' · Mevki: ' + UI.POS_LONG[ind.pos] : ''}${top.length ? ' · Çalışılan: ' + top.join(', ') : ''}</span></span><span class="pill ${f.k !== 'none' ? 'gold' : ''}">${f.n}</span>${ovr(p)}</button>`; }).join('')}</div>`;
+// ---------------- bireysel antrenman ----------------
+const IGRP = [['Kaleciler', p => p.pos === 'GK'], ['Savunma', p => /CB|LB|RB/.test(p.pos)], ['Orta saha', p => /DM|CM|AM|LM|RM/.test(p.pos)], ['Hücum', p => /LW|RW|ST/.test(p.pos)]];
+// yardımcının gözünden uygunluk: zayıf yardımcı yanlış değerlendirir (oyuncu/odak başına sabit sapma)
+function seenSuit(p, fk) {
+  const tru = Game.indSuit(p, fk); if (!fk || fk === 'none') return tru;
+  const hit = Game.asstHit('ind'); const k = Game.IND_FOCUS.findIndex(f => f.k === fk);
+  const h = Math.sin((p.id % 9973) * 12.9898 + k * 78.233) * 43758.5453; const n = (h - Math.floor(h)) * 2 - 1;
+  const rel = clamp(tru.rel + n * (1 - hit) * 0.55, 0, 1);
+  return rel >= 0.9 ? { rel, t: 'Çok uygun', c: 'var(--win)' } : rel >= 0.75 ? { rel, t: 'Uygun', c: '#A6D66B' } : rel >= 0.58 ? { rel, t: 'Az verimli', c: 'var(--warn)' } : { rel, t: 'Verimsiz', c: 'var(--loss)' };
 }
+UI.indSeen = seenSuit;
+const fName = k => (Game.IND_FOCUS.find(f => f.k === (k || 'none')) || Game.IND_FOCUS[0]).n;
+const iName = k => Game.IND_INT[k || 'norm'].n;
+function trend(p) { const v = (p.devLog || []).filter(x => x.d >= Game.addDays(Game.S.date, -90)).reduce((s, x) => s + x.v, 0); return `<b class="num xs" style="color:${v > 0 ? 'var(--win)' : v < 0 ? 'var(--loss)' : 'var(--mu)'}">${v > 0 ? '+' : ''}${v}</b>`; }
+function asstPanel() {
+  const S = Game.S, t = Game.trainInit(), dg = t.deleg || {}; const st = (S.staff || {}).asst;
+  const [vt, vc, vd] = Game.asstVerdict('ind'); const [tvt, tvc] = Game.asstVerdict('team');
+  const sw = (k, on, n, d) => `<button class="it-sw ${on ? 'on' : ''}" data-act="deleg" data-k="${k}" role="switch" aria-checked="${on}"><i></i><span><b>${n}</b><span class="mu xs">${d}</span></span></button>`;
+  const who = st ? `<div class="it-who">${UI.sav ? `<span class="face sf gen" style="--s:54px">${UI.sav(st)}</span>` : ''}<div><b>${esc(st.name)}</b><div class="mu xs">Yardımcı antrenör · ${st.age} yaş</div>
+      <div class="it-at">${[['tac', 'Taktik bilgi'], ['yng', 'Gençlerle çalışma'], ['jud', 'Yetenek tespiti']].map(([k, n]) => `<span><i>${n}</i><b class="${UI.vcls(st.a[k])}">${st.a[k]}</b></span>`).join('')}</div></div></div>`
+    : `<div class="it-who"><div><b>Yardımcı antrenörün yok</b><div class="mu xs" style="margin:4px 0 10px">Devredersen işleri deneyimsiz bir ekip üyesi yapar ve çoğu kararı isabetsiz olur.</div><button class="btn sm pri" data-act="staffFind" data-role="asst">${ic('plus')} Yardımcı antrenör bul</button></div></div>`;
+  let plan = '';
+  if (dg.team && t.planBy === 'asst') { const pl = Game.TR_PLANS.find(x => x.k === t.plan); plan = `<div class="it-note"><span class="mu xs">Bu haftanın takım programı</span><b>${esc(pl ? pl.n : '')}</b><span class="tx2 sm">“${esc(t.planWhy || '')}”</span></div>`; }
+  return `<div class="card it-top">${who}
+    <div class="it-q"><span class="mu xs">Bireysel plan isabeti</span><b style="color:${vc}">${vt}</b><span class="mu xs">${vd}</span><span class="mu xs" style="margin-top:6px">Takım programı: <b style="color:${tvc}">${tvt}</b></span></div>
+    <div class="it-sws">${sw('ind', !!dg.ind, 'Bireysel programları yardımcı yönetsin', 'Her oyuncuya odak ve yoğunluk seçer, ayda bir günceller. Kilitlediğin oyunculara dokunmaz.')}${sw('team', !!dg.team, 'Haftalık takım programını yardımcı hazırlasın', 'Fikstür, form ve uyuma göre her pazartesi program seçer.')}${plan}</div></div>`;
+}
+function indView() {
+  const S = Game.S, t = Game.trainInit(), dg = t.deleg || {};
+  const sq = Game.squad(S.club);
+  const [sg, fl] = UI.seg('indF', [['all', 'Tümü'], ['yng', '21 yaş ve altı'], ['bad', 'Verimsiz plan'], ['none', 'Programsız'], ['me', 'Senin yönettiğin']], 'all');
+  const L = sq.filter(p => { const ind = t.ind[p.id] || {}; const su = seenSuit(p, ind.f);
+    return fl === 'yng' ? Game.age(p) <= 21 : fl === 'bad' ? ind.f && ind.f !== 'none' && su.rel < 0.58 : fl === 'none' ? !ind.f || ind.f === 'none' : fl === 'me' ? ind.lock || (!dg.ind && ind.f && ind.f !== 'none') : true; });
+  const withP = sq.filter(p => (t.ind[p.id] || {}).f && t.ind[p.id].f !== 'none').length;
+  const good = sq.filter(p => { const f = (t.ind[p.id] || {}).f; return f && f !== 'none' && seenSuit(p, f).rel >= 0.75; }).length;
+  const hi = sq.filter(p => (t.ind[p.id] || {}).i === 'high').length;
+  const up = sq.filter(p => (p.devLog || []).some(x => x.d >= Game.addDays(S.date, -30) && x.v > 0)).length;
+  let h = asstPanel();
+  h += `<div class="kpis it-k"><div class="kpi"><div class="l">Programı olan</div><div class="v">${withP}<span class="mu sm">/${sq.length}</span></div></div><div class="kpi"><div class="l">Uygun odak</div><div class="v">${good}</div><div class="mu xs">yardımcının değerlendirmesine göre</div></div><div class="kpi"><div class="l">Yoğun programda</div><div class="v">${hi}</div><div class="mu xs">kondisyon düşer, risk artar</div></div><div class="kpi"><div class="l">Son ayda gelişen</div><div class="v">${up}</div></div></div>`;
+  h += `<div class="it-bar">${sg}<span class="grow"></span>${!dg.ind ? `<button class="btn sm" data-act="indAuto">${ic('chat')} Yardımcıya bir kez önerdir</button>` : ''}</div>`;
+  for (const [gn, fn] of IGRP) {
+    const ls = L.filter(fn).sort((a, b) => Game.age(a) - Game.age(b)); if (!ls.length) continue;
+    h += `<div class="sec"><h2>${gn}</h2></div><div class="card flat it-list">${ls.map(p => { const ind = t.ind[p.id] || {}; const su = seenSuit(p, ind.f); const mine = ind.lock || !dg.ind;
+      return `<div class="it-row"><button class="it-pl" data-pid="${p.id}">${posB(p.pos)}${face(p, 34)}<span class="grow" style="min-width:0"><b class="ell">${esc(p.name)}</b><span class="mu xs">${Game.age(p)} yaş${ind.pos ? ' · Mevki: ' + UI.POS_LONG[ind.pos] : ''}</span></span></button>
+        <span class="it-ab">${ovr(p)}</span>
+        <button class="it-f" data-act="indSheet" data-id="${p.id}"><i style="background:${ind.f && ind.f !== 'none' ? su.c : 'var(--line2)'}"></i><span><b class="ell">${esc(fName(ind.f))}</b><span class="xs" style="color:${ind.f && ind.f !== 'none' ? su.c : 'var(--mu)'}">${ind.f && ind.f !== 'none' ? su.t : 'Odak seçilmedi'}</span></span></button>
+        <span class="it-int">${['low', 'norm', 'high'].map(k => `<button class="${(ind.i || 'norm') === k ? 'on ' + k : ''}" data-act="indSet" data-id="${p.id}" data-i="${k}" title="${esc(Game.IND_INT[k].d)}">${Game.IND_INT[k].n}</button>`).join('')}</span>
+        <span class="it-by">${dg.ind ? `<button class="it-lk ${ind.lock ? 'on' : ''}" data-act="indLock" data-id="${p.id}" title="${ind.lock ? 'Sen yönetiyorsun. Yardımcıya bırakmak için dokun.' : 'Yardımcı yönetiyor. Kilitlemek için dokun.'}">${ind.lock ? 'Sen' : 'Yardımcı'}</button>` : `<span class="mu xs">${ind.f && ind.f !== 'none' ? 'Sen' : ''}</span>`}</span>
+        <span class="it-tr" title="Son 3 ayda güç değişimi">${trend(p)}</span></div>`; }).join('')}</div>`;
+  }
+  if (!L.length) h += '<div class="empty">Bu filtreye uyan oyuncu yok.</div>';
+  return h;
+}
+// oyuncu programı penceresi
+function indSheet(pid) {
+  const S = Game.S, t = Game.trainInit(), dg = t.deleg || {}; const p = Game.P(pid); const ind = Game.indOf(p);
+  UI.st.indRec = UI.st.indRec || {}; const rk = UI.st.indRec[pid + S.date] || (UI.st.indRec[pid + S.date] = (() => { const id = Game.indIdeal(p); const hit = Game.asstHit('ind'); const rnk = Game.indRank(p); return Math.random() < hit ? id : { f: (rnk[1 + Math.floor(Math.random() * Math.min(4, rnk.length - 1))] || rnk[0]).f.k, i: ['low', 'norm', 'high'][Math.floor(Math.random() * 3)], why: 'Bu oyuncu için bunu uygun görüyorum.' }; })());
+  const st = (S.staff || {}).asst;
+  const foci = Game.indFoci(p); const groups = [...new Set(foci.map(f => Game.IND_GRP[f.k] || 'Genel'))];
+  const html = `<div class="it-sh"><div class="row" style="gap:12px;align-items:center">${face(p, 52)}<div class="grow"><h2 style="margin:0">${esc(p.name)}</h2><div class="mu sm">${UI.POS_LONG[p.pos]} · ${Game.age(p)} yaş · Profesyonellik ${p.ps ? p.ps.prof : '–'}</div></div>${ovr(p)}</div>
+    <div class="it-rec"><span class="mu xs">${st ? esc(st.name) + ' öneriyor' : 'Ekibin önerisi'}</span><b>${esc(fName(rk.f))} · ${iName(rk.i)} yoğunluk</b><span class="tx2 sm">“${esc(rk.why)}”</span><button class="btn sm" data-act="indSet" data-id="${pid}" data-f="${rk.f}" data-i="${rk.i}">Öneriyi uygula</button></div>
+    <h3>Yoğunluk</h3><div class="it-ints">${['low', 'norm', 'high'].map(k => `<button class="${(ind.i || 'norm') === k ? 'on ' + k : ''}" data-act="indSet" data-id="${pid}" data-i="${k}"><b>${Game.IND_INT[k].n}</b><span class="mu xs">${Game.IND_INT[k].d}</span></button>`).join('')}</div>
+    <h3>Odak</h3><p class="mu xs" style="margin:0 0 8px">Uygunluk, ${st ? 'yardımcının' : 'ekibin'} değerlendirmesidir; zayıf bir yardımcı yanılabilir. Verimli odak gelişimi hızlandırır, verimsiz odak zaman kaybettirir.</p>
+    ${groups.map(g => `<div class="it-g"><span class="mu xs">${g}</span><div class="it-fs">${foci.filter(f => (Game.IND_GRP[f.k] || 'Genel') === g).map(f => { const su = seenSuit(p, f.k); return `<button class="it-fo ${(ind.f || 'none') === f.k ? 'on' : ''}" data-act="indSet" data-id="${pid}" data-f="${f.k}"><span class="row" style="gap:6px"><b class="grow">${esc(f.n)}</b>${f.k !== 'none' ? `<span class="xs" style="color:${su.c}">${su.t}</span>` : ''}</span><span class="it-av">${f.a.map(k => `<span>${esc(DB.LABEL[k] || k)} <b class="${UI.vcls(p.a[k] || 0)}">${p.a[k] || '–'}</b></span>`).join('') || '<span class="mu">Takım antrenmanına göre dengeli gelişim</span>'}</span></button>`; }).join('')}</div></div>`).join('')}
+    ${p.pos !== 'GK' ? `<h3>Yeni mevki öğret</h3><p class="mu xs" style="margin:0 0 8px">Aylar sürer. Uyum sağlama özelliği yüksek oyuncular daha hızlı öğrenir.</p><div class="chips">${['', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LM', 'RM', 'LW', 'RW', 'ST'].filter(x => x !== p.pos).map(x => `<button class="chip ${(ind.pos || '') === x ? 'on' : ''}" data-act="indSet" data-id="${pid}" data-pos="${x || '-'}">${x ? UI.POS_LONG[x] : 'Yok'}${x && p.fit[x] ? ` <span class="mu">%${Math.round(p.fit[x] * 100)}</span>` : ''}</button>`).join('')}</div>` : ''}
+    <div class="row" style="gap:8px;margin-top:16px">${dg.ind ? `<button class="btn grow" data-act="indLock" data-id="${pid}" data-v="0">Yardımcıya bırak</button>` : ''}<button class="btn pri grow" id="itOk">Tamam</button></div></div>`;
+  const pn = UI.sheet(html); UI.bind(pn); const ok = pn.querySelector('#itOk'); if (ok) ok.onclick = () => UI.closeSheet();
+}
+UI.indSheet = indSheet;
+UI.act('indSheet', d => indSheet(+d.id));
+UI.act('indSet', d => { const t = Game.trainInit(); const p = Game.P(+d.id); const ind = Game.indOf(p);
+  if (d.f) ind.f = d.f; if (d.i) ind.i = d.i; if (d.pos) ind.pos = d.pos === '-' ? null : d.pos;
+  ind.by = 'me'; if ((t.deleg || {}).ind) ind.lock = true;
+  const open = document.querySelector('.it-sh'); if (open) indSheet(+d.id); UI.render(); });
+UI.act('indLock', d => { const p = Game.P(+d.id); const ind = Game.indOf(p); const to = d.v != null ? d.v === '1' : !ind.lock; ind.lock = to;
+  if (!to) { ind.d = null; Game.asstAssignInd(false); UI.toast('Yardımcı bu oyuncunun programını belirledi.'); if (document.querySelector('.it-sh')) UI.closeSheet(); }
+  UI.render(); });
+UI.act('deleg', d => { const t = Game.trainInit(); const on = !((t.deleg || {})[d.k]); Game.setDeleg(d.k, on);
+  UI.toast(on ? (d.k === 'ind' ? 'Bireysel programları artık yardımcın yönetiyor.' : 'Haftalık programı artık yardımcın hazırlıyor.') : 'Kontrol sende.'); UI.render(); });
+UI.act('indAuto', () => { const S = Game.S, t = Game.trainInit(); let n = 0;
+  for (const p of Game.squad(S.club)) { const ind = Game.indOf(p); const keep = ind.f && ind.f !== 'none'; if (keep) continue; const r = Game.indIdeal(p); const hit = Game.asstHit('ind'); const rnk = Game.indRank(p);
+    ind.f = Math.random() < hit ? r.f : (rnk[1 + Math.floor(Math.random() * Math.min(4, rnk.length - 1))] || rnk[0]).f.k; ind.i = Math.random() < hit ? r.i : 'norm'; ind.by = 'asst'; n++; }
+  UI.toast(n ? `Yardımcı ${n} programsız oyuncuya plan hazırladı.` : 'Tüm oyuncuların zaten programı var.'); UI.render(); });
 function devView() {
   const S = Game.S;
   const sq = Game.squad(S.club).filter(p => p.devLog && p.devLog.length).map(p => [p, p.devLog.slice(-3).reduce((s, x) => s + x.v, 0)]).sort((a, b) => b[1] - a[1]);

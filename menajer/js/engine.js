@@ -378,7 +378,8 @@ MP.targets = function (rs) {
         // savunma oyuncuları geri tutma: hücumda bile topun arkasında kal
         if (/CB/.test(p.slot)) x = Math.min(x, qx - 6, 58 + push);
         // ofsayt sınırı
-        const runner = pr.run && this.t < (p.runUntil || 0);
+        if (this.t < (p.goUntil || 0)) { x = p.goX; y = p.goY; }
+        const runner = (pr.run && this.t < (p.runUntil || 0)) || this.t < (p.goUntil || 0);
         if (x > oppLine - 0.6 && !runner) x = oppLine - 0.6 - (p.num % 3) * 0.4;
         if (runner) x = Math.min(oppLine + 9, 100);
         x = clamp(x, 6, 101);
@@ -625,6 +626,10 @@ MP.decide = function (p) {
     if (tac.passing === 2) { if (d > 28) w *= 1.6; if (rx - ax > 15) w *= 1.2; if (d < 14) w *= 0.7; }
     if (type === 'l') w *= pr.long * 0.44;
     if (through) w *= 0.2 * clamp((105 - oppLine) / 38, 0.6, 1.8) * pr.through * (this.eff(p, 'vis') / 13) * (r.prm.run ? 1.3 : 1) * (tac.passing === 0 ? 0.8 : 1);
+    if (this.t < (r.goUntil || 0) && r.goFrom === p && rx > ax + 2) w *= 2.0 * [1.25, 1, 0.8][tac.passing];
+    // son bölgede kısa paslarla ceza sahasına girme (tiki-taka); yanlamasına boş paslar azalır
+    if (tac.passing === 0 && rx > 78 && Math.abs(ry - CY) < 20 && d < 20) w *= 1.5;
+    if (!isGK && press > 4 && ax > 35 && ax < 75 && Math.abs(rx - ax) < 4 && d > 10) w *= 0.7;
     if (tac.focus !== 'mixed') { const ch = ry < 22 ? 'left' : ry > 46 ? 'right' : 'center'; if (ch === tac.focus) w *= 1.6; }
     if (rx < ax - 5) w *= (tac.tempo === 2 ? 0.7 : 1) * (ax > 70 ? 0.85 : 1);
     if (free) { if (rx > ax + 8) w *= prog; else if (rx < ax + 2) w /= prog; }
@@ -647,14 +652,15 @@ MP.decide = function (p) {
     cands.push({ k: 'pass', r, rx, ry, ps: thr ? Math.min(0.97, ps + 0.05) : ps, type: thr ? 's' : type, through, w, thr });
   }
   // ---- maç ritmi: çok şut atan takımın karşısında rakip kapanır, hiç şut bulamayan takım daha istekli olur
-  const expSh = 2 + 13 * Math.min(this.t, 5400) / 5400; const shRatio = (team.st.shots + 2) / expSh;
-  const rhythm = clamp(Math.pow(shRatio, -0.9), 0.3, 2.4);
+  const expSh = 2 + 10 * Math.min(this.t, 5400) / 5400; const shRatio = (team.st.shots + 2) / expSh;
+  const rhythm = clamp(Math.pow(shRatio, -1.4), 0.22, 2.4);
   // ---- şut
   const goalD = hyp(L - ax, ay - CY);
   if (thr) { /* taç: yalnızca pas */ } else if (goalD < 34 && !isGK) {
     const xg = xgOf(ax, ay) * (press < 1.6 ? 0.6 : press < 3 ? 0.85 : 1);
-    let w = Math.pow(xg, 1.25) * 0.7 * pr.shoot;
-    if (goalD > 18) w *= (this.eff(p, 'lon') / 12) * (tac.approach === 'shootSight' ? 2.2 : tac.approach === 'workBox' ? 0.3 : 1);
+    let w = Math.pow(xg, 1.25) * 0.48 * pr.shoot;
+    if (goalD > 18) { const lonF = Math.pow(this.eff(p, 'lon') / 12, 1.5); w *= lonF * (tac.approach === 'shootSight' ? 2.2 : tac.approach === 'workBox' ? 0.3 : 1);
+      if (goalD < 31 && press > 2 && Math.abs(ay - CY) < 16) w += 0.014 * lonF * pr.shoot * (tac.approach === 'shootSight' ? 2.6 : tac.approach === 'workBox' ? 0.12 : 0.55) * [0.6, 1, 1.5][tac.shotFilter ?? 1]; }
     if (tac.approach === 'workBox' && xg < 0.07) w *= 0.4;
     if ((tac.shotFilter ?? 1) === 0 && xg < 0.06) w *= 0.4;
     w *= [0.75, 0.85, 1, 1.12, 1.25][tac.mentality] * rhythm;
@@ -666,7 +672,7 @@ MP.decide = function (p) {
   if (!thr && wide > 12 && ax > (earlyOk ? 57 : 70) && !isGK) {
     const nBox = this.active(side).filter(q => { if (q === p) return false; const [qx, qy] = this.tp(side, q.x, q.y); return qx > 86 && Math.abs(qy - CY) < 19; }).length;
     if (nBox > 0) {
-      let w = 0.24 * Math.pow(nBox, 0.75) * [0.15, 1, 1.75][tac.crossFreq] * pr.cross * (this.eff(p, 'cro') / 13);
+      let w = 0.16 * Math.pow(nBox, 0.75) * [0.15, 1, 1.75][tac.crossFreq] * pr.cross * (this.eff(p, 'cro') / 13);
       if (tac.crossStyle === 'early' && ax < 86) w *= 1.8;
       if (ax > 92) w *= 1.4;
       if (pr.inside > 0.4) w *= 0.35;
@@ -690,7 +696,7 @@ MP.decide = function (p) {
       if (free) w *= 1.3 * prog;
       cands.push({ k: 'carry', cx, cy, w });
     } else {
-      let w = 0.026 * pr.dribble * drF * (ax > 60 ? 1.25 : ax > 40 ? 0.7 : 0.3) * (cutting ? 1.5 : 1) * (cone < 4.5 ? 1 : 0.7);
+      let w = 0.019 * pr.dribble * drF * (ax > 60 ? 0.95 : ax > 40 ? 0.7 : 0.3) * (cutting ? 1.5 : 1) * (cone < 4.5 ? 1 : 0.7);
       if (/CB|GK/.test(p.slot)) w *= 0.2;
       const cx = Math.min(ax + 7 * (cutting ? 0.5 : 1), 102), cy = clamp(ay + (cutting ? dirY * 6 : (this.rng() - 0.5) * 6), 2, 66);
       cands.push({ k: 'takeon', cx, cy, w });
@@ -794,6 +800,11 @@ MP.doPass = function (p, c, ax, ay, opps) {
   this.ball.flight = { side, from: p, to, rcv: c.r, x0: this.ball.x, y0: this.ball.y, x1: endX, y1: endY, t: 0, dur, kind: 'pass', type: c.type, outcome, through: c.through, loft: lofted, h: c.thr ? 1.8 + D * 0.04 : lofted ? clamp(D * 0.11, 2.2, 11) : 0, thr: !!c.thr };
   if (c.through) { c.r.runUntil = this.t + dur + 1.5; }
   if (ok) { team.st.passC++; p.s.passC++; }
+  // ver-kaç: kısa pastan sonra pası veren boşluğa koşar (kısa pas ve yüksek tempo bunu artırır)
+  if (ok && c.type === 's' && ax > 42 && ax < 90 && p.slot !== 'GK' && !/CB/.test(p.slot || '')) {
+    const tac = team.tactic; const g = 0.22 * [1.7, 1, 0.6][tac.passing] * [0.8, 1, 1.35][tac.tempo] * ((this.eff(p, 'otb') + this.eff(p, 'wor')) / 26) * (c.rx > ax - 2 ? 1 : 0.5);
+    if (this.rng() < g) { const gx = Math.min(ax + 11 + this.rng() * 5, 97), gy = ay + (CY - ay) * 0.35 + (this.rng() - 0.5) * 6; p.goUntil = this.t + dur + 2.4; p.goX = gx; p.goY = gy; p.goFrom = c.r; }
+  }
 };
 MP.longBall = function (p, tx, ty, kind) {
   const side = p.side; const [x1, y1] = this.fp(side, tx, ty);
@@ -919,16 +930,18 @@ MP.doShot = function (p, ax, ay, header, ctx) {
   if (roll < goalP) { const gy = CY + (this.rng() < 0.5 ? -1 : 1) * (1.4 + this.rng() * 2.0); const [x1, y1] = G(gy, 1.4); const miss = gy + (gy > CY ? -2.4 : 2.4);
     return fly(x1, y1, header ? 1.0 : longR ? 1.6 : 0.8, () => this.goal(p, xg, header, longR, ctx), 0, gkLine(miss)); }
   if (roll < goalP + onP * (1 - goalP)) {
-    const gy = CY + (this.rng() - 0.5) * 5; const [x1, y1] = gk ? [gk.x + (this.fp(side, L, gy)[0] - gk.x) * 0.5, gy] : G(gy);
+    const gy = CY + (this.rng() < 0.5 ? -1 : 1) * (this.rng() < 0.55 ? 1.2 + this.rng() * 2.1 : this.rng() * 1.2); const [x1, y1] = gk ? [gk.x + (this.fp(side, L, gy)[0] - gk.x) * 0.5, gy] : G(gy);
     const [gx2, gy2] = gkLine(gy);
     return fly(gx2, gy2, header ? 0.9 : 0.7, () => {
       p.s.sot++; team.st.sot++; if (gk) { gk.s.saves++; opp.st.saves++; }
-      const hard = xg > 0.25; this.fx('save', gk || p);
-      this.say((hard ? 'Büyük fırsat! ' : '') + sfx.gen(p.sn) + ' ' + desc + 'unda ' + (gk ? gk.sn : 'kaleci') + (hard ? ' harika bir kurtarış yaptı!' : ' topu kontrol etti.'), hard ? 'big' : 'att', side);
-      this.emit({ type:'save', side, pid: p.id, xg });
-      const rr = this.rng();
-      if (rr < 0.3) return this.ballOutTo(side, gy2 < CY ? 10 : 58, true);
-      if (rr < 0.5 && !longR) return this.loose(this.fp(side, 97, CY)[0], this.ball.y, 5);
+      const hard = xg > 0.22 || Math.abs(gy - CY) > 2.2; this.fx('save', gk || p); if (gk) gk.diveT = this.t - 0.2;
+      const gn = gk ? gk.sn : 'Kaleci'; const hs = gk ? (this.eff(gk, 'han') + this.eff(gk, 'ref')) / 2 : 8;
+      const rr = this.rng(); const corner = rr < (hard ? 0.42 : 0.18), parry = !corner && rr < (hard ? 0.62 : 0.3) + (12 - hs) * 0.02;
+      const SV = corner ? ['uzandı ve topu kornere çeldi!', 'parmak uçlarıyla direğin dibinden çıkardı!', 'müthiş uçtu, top kornerde!'] : parry ? ['topu önüne çeldi, dönen top tehlikeli!', 'yumrukla uzaklaştırdı!', 'ayağıyla çıkardı!'] : hard ? ['harika bir refleksle topu kucakladı!', 'iki hamlede topu kontrol etti!', 'yerinden fırlayıp topu aldı!'] : ['rahat kontrol etti.', 'topu kucakladı.', 'yerinde karşıladı.'];
+      this.say((hard && xg > 0.3 ? 'Büyük fırsat! ' : '') + sfx.gen(p.sn) + ' ' + desc + 'u çerçevede... ' + gn + ' ' + SV[Math.floor(this.rng() * SV.length)], hard ? 'big' : 'att', side);
+      this.emit({ type:'save', side, pid: p.id, xg, hard });
+      if (corner) return this.ballOutTo(side, gy2 < CY ? 10 : 58, true);
+      if (parry) return this.loose(this.fp(side, 95 + this.rng() * 4, CY)[0], this.ball.y + (this.rng() - 0.5) * 10, 5);
       if (gk) { return this.giveBall(gk, 2.2); }
     }, 0, [gx2, gy2]);
   }

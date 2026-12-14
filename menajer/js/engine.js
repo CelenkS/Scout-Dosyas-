@@ -67,40 +67,51 @@ const ROLES = {
         { id:'sk', n:'Libero kaleci', d:'Savunma arkasını süpürür, oyun kurulumuna katılır.', p:{ sweep:1, risky:1.3 } } ],
   CB: [ { id:'cb', n:'Stoper', d:'Önce savunma, topu güvenli oynar.', p:{} },
         { id:'bpd', n:'Oyun kurucu stoper', d:'Uzun ve dikine paslarla oyunu ileri taşır.', p:{ long:1.7, risky:1.5, through:1.4, dribble:1.2 } },
+        { id:'ncb', n:'Sade stoper', d:'Riske girmez; tehlikede topu uzaklaştırır, hava toplarına odaklanır.', p:{ risky:0.6, long:1.4, dribble:0.5, aerial:1.15 } },
+        { id:'wcb', n:'Kanat stoperi', d:'Üçlü savunmada kanada açılır, uygun anda topla ileri taşır ve bindirir.', p:{ fwd:8, dribble:1.3, overlap:0.5, cross:0.8 } },
         { id:'stp', n:'Agresif stoper', d:'Hattan çıkıp rakibe erken basar.', p:{ press:1.7, step:5 } } ],
   FB: [ { id:'fbd', n:'Bek (savunma)', d:'Geride kalır, nadiren hücuma çıkar.', p:{ fwd:2, cross:0.7, stay:0.7 } },
         { id:'fbs', n:'Bek (destek)', d:'Dengeli; uygun anda hücuma katılır.', p:{ fwd:13, cross:1 } },
         { id:'fba', n:'Bek (hücum)', d:'Sürekli bindirme yapar, orta açar.', p:{ fwd:24, cross:1.35, overlap:1, wide:0.7 } },
         { id:'wb',  n:'Kanat bek', d:'Kanadın tamamını kullanır, ileride orta açar.', p:{ fwd:30, cross:1.6, overlap:1, wide:1, dribble:1.25 } },
+        { id:'cwb', n:'Tam kanat bek', d:'Hücumda kanat oyuncusu gibi oynar: çalım, orta ve içeri pas. Savunmada boşluk bırakır.', p:{ fwd:32, cross:1.45, dribble:1.45, overlap:1, wide:0.85, through:1.2 } },
         { id:'ifb', n:'İçeri kat eden bek', d:'Hücumda orta sahaya girer, merkezde pas istasyonu olur. Orta açmaz.', p:{ fwd:10, inside:0.66, cross:0.12, risky:1.15, hold:1.1 } } ],
   DM: [ { id:'anc', n:'Ön libero', d:'Savunmanın önünde sabit durur, boşlukları kapatır.', p:{ fwd:-4, stay:1, press:0.8 } },
         { id:'dlp', n:'Derin oyun kurucu', d:'Stoperlerin arasına düşer, uzun ve dikine paslarla oyunu yönetir.', p:{ drop:7, long:1.6, through:1.7, risky:1.45 } },
         { id:'bwm', n:'Top kazanan', d:'Sürekli basar, sert müdahale eder.', p:{ press:1.8, tackle:1.35 } },
+        { id:'reg', n:'Regista', d:'Derinden oyunu yönetir; riskli, dikine ve uzun paslarla hücumu başlatır.', p:{ drop:4, through:1.9, risky:1.6, long:1.5, roam:3 } },
+        { id:'sv',  n:'İkinci volan', d:'Savunma önünden ceza sahasına geç koşular yapar, uzaktan şut dener.', p:{ fwd:18, shoot:1.4, run:1, press:1.1 } },
         { id:'hb',  n:'Yarı libero', d:'Topla oynarken stoperlerin arasına girip üçlü savunma kurar.', p:{ drop:14, split:1, risky:1.2 } } ],
   CM: [ { id:'cm',  n:'Merkez orta saha', d:'Her iki yönde dengeli çalışır.', p:{ fwd:6 } },
         { id:'b2b', n:'Box-to-box', d:'İki ceza sahası arasında koşar, şut ve pres yapar.', p:{ fwd:17, shoot:1.35, press:1.25 } },
         { id:'pm',  n:'Oyun kurucu', d:'Yaratıcı pasların merkezi, ara pas arar.', p:{ through:1.7, risky:1.35, hold:1.1 } },
+        { id:'car', n:'Carrilero', d:'Yan koridorda mekik dokur, kanadı kapatır, basit pasla oyunu bağlar.', p:{ stay:0.35, press:1.2, inside:-0.25, risky:0.8, fwd:4 } },
+        { id:'rpm', n:'Gezgin oyun kurucu', d:'Sahanın her yerinde topu ister, taşır ve yaratıcı pas arar. Yorucu bir rol.', p:{ roam:6, through:1.5, fwd:12, dribble:1.25, risky:1.2 } },
         { id:'mez', n:'Mezzala', d:'Yarı alana kayar, ceza sahasına koşu yapar, çalım dener.', p:{ fwd:15, inside:-0.35, dribble:1.35, shoot:1.25 } } ],
   AM: [ { id:'am',  n:'On numara', d:'Son pası arar, ara paslarla forvetleri besler.', p:{ through:1.85, risky:1.45, shoot:1.2 } },
         { id:'ss',  n:'Gölge forvet', d:'Forvetin arkasından ceza sahasına sızar, golcüdür.', p:{ fwd:13, shoot:1.65, run:1 } },
+        { id:'tq',  n:'Trequartista', d:'Savunma yapmaz; boşlukta dolaşır, çalım ve kilit pasla fark yaratır.', p:{ roam:9, dribble:1.5, through:1.6, risky:1.4, press:0.5, shoot:1.2 } },
+        { id:'apm', n:'Ofansif oyun kurucu', d:'Rakip savunmanın önünde topu tutar, oyunu yavaşlatıp kilit pası arar.', p:{ through:1.8, hold:1.3, risky:1.3, dribble:1.05 } },
         { id:'enc', n:'Serbest oyun kurucu', d:'Pozisyon tutmaz, topu bulduğu yere gider.', p:{ roam:7, through:1.6, dribble:1.3 } } ],
   WM: [ { id:'wm',  n:'Kanat orta saha', d:'Kanatta kalır, orta açar ve geri döner.', p:{ cross:1.3, fwd:7, wide:0.55 } },
         { id:'iw',  n:'İçe kat eden kanat', d:'Ters ayağıyla içeri girip şut veya pas arar.', p:{ cutIn:0.8, inside:0.25, shoot:1.45, cross:0.45, dribble:1.3 } },
         { id:'dw',  n:'Savunan kanat', d:'Beki korur, kanatta basar.', p:{ fwd:0, press:1.35, stay:0.5, cross:0.9 } } ],
   W:  [ { id:'w',   n:'Kanat', d:'Çizgiye iner, bol orta açar.', p:{ cross:1.75, wide:0.9, dribble:1.3, fwd:6, cutIn:0.08 } },
         { id:'if',  n:'İçe kat eden forvet', d:'İçeri kat edip kaleye yönelir; şut ve gol arar.', p:{ cutIn:0.88, inside:0.3, shoot:1.75, dribble:1.45, cross:0.3, fwd:10 } },
+        { id:'raum', n:'Boşluk avcısı', d:'Topla az oynar; savunmanın kör noktasına koşup gol arar.', p:{ run:1, shoot:1.6, press:0.65, inside:0.22, cutIn:0.4, dribble:0.85, cross:0.6, fwd:8 } },
         { id:'wp',  n:'Kanat oyun kurucu', d:'Kanattan içeri gelip kilit pası arar.', p:{ through:1.55, risky:1.3, inside:0.35, cross:0.85, cutIn:0.5 } } ],
   ST: [ { id:'p',   n:'Golcü', d:'Ceza sahasında yaşar, savunma arkasına koşar.', p:{ shoot:1.5, fwd:6, hold:0.6, press:0.7, run:1 } },
         { id:'tm',  n:'Hedef forvet', d:'Uzun topları ve ortaları indirir, sırtı dönük oynar.', p:{ aerial:2.3, hold:1.45, dribble:0.6 } },
         { id:'f9',  n:'Sahte 9', d:'Orta sahaya düşer, stoperleri dışarı çeker, kanatlara alan açar.', p:{ drop:15, through:1.6, risky:1.3, shoot:0.9 } },
         { id:'cf',  n:'Komple forvet', d:'Her şeyi yapar: şut, pas, top tutma.', p:{ shoot:1.2, dribble:1.15, through:1.15, aerial:1.2 } },
+        { id:'df',  n:'Savunan forvet', d:'Rakip orta sahaya baskı yapar, sırtı dönük top tutar ve arkadaşlarını oyuna sokar.', p:{ press:1.75, hold:1.3, tackle:1.2, shoot:0.85, drop:5 } },
         { id:'pf',  n:'Pres forveti', d:'Önde durmadan basar, savunmayı hata yapmaya zorlar.', p:{ press:1.95 } } ],
 };
 const DEFAULT_ROLE = { GK:'gk', CB:'cb', FB:'fbs', DM:'anc', CM:'cm', AM:'am', WM:'wm', W:'if', ST:'cf' };
 function roleOf(slot, id) { const g = slotGroup(slot); const list = ROLES[g]; return list.find(r => r.id === id) || list.find(r => r.id === DEFAULT_ROLE[g]) || list[0]; }
 
 // bireysel talimatlar
-const INS_SCALE = { cross:[0.3,1,2.3], shoot:[0.45,1,1.9], dribble:[0.4,1,1.9], risky:[0.6,1,1.7], press:[0.55,1,1.65] };
+const INS_SCALE = { cross:[0.3,1,2.3], shoot:[0.45,1,1.9], dribble:[0.4,1,1.9], risky:[0.6,1,1.7], press:[0.55,1,1.65], long:[0.5,1,1.7], through:[0.5,1,1.75], hold:[0.65,1,1.55], tackle:[0.8,1,1.3] };
 function buildParams(slot, roleId, ins) {
   const r = roleOf(slot, roleId);
   const p = Object.assign({ cross:1, shoot:1, dribble:1, risky:1, through:1, long:1, hold:1, press:1, fwd:0, drop:0, inside:0, wide:0, cutIn:0, overlap:0, aerial:1, stay:0, roam:0, tackle:1, run:0, step:0, split:0, sweep:0 }, r.p);
@@ -114,6 +125,9 @@ function buildParams(slot, roleId, ins) {
   if (ins.overlap) { p.overlap = 1; p.fwd = Math.max(p.fwd, 24); p.wide = Math.max(p.wide, 0.7); }
   if (ins.fwd) p.fwd += ins.fwd * 11;
   if (ins.tackleHard) p.tackle *= 1.35;
+  if (ins.roam) p.roam = Math.max(p.roam, 6);
+  if (ins.run) p.run = 1;
+  if (ins.stayBack) { p.fwd = Math.min(p.fwd, 0); p.stay = Math.max(p.stay, 0.6); }
   return p;
 }
 
@@ -609,7 +623,7 @@ MP.decide = function (p) {
     let w = through ? Math.pow(ps, aExp) * Math.exp(v * 5) : Math.pow(ps, aExp) * Math.exp(v * 7 * dirness + 0.016 * dirness * clamp(rx - ax, -15, 25));
     if (tac.passing === 0) { if (d < 16) w *= 1.45; else if (d > 28) w *= 0.5; }
     if (tac.passing === 2) { if (d > 28) w *= 1.6; if (rx - ax > 15) w *= 1.2; if (d < 14) w *= 0.7; }
-    if (type === 'l') w *= pr.long * 0.55;
+    if (type === 'l') w *= pr.long * 0.44;
     if (through) w *= 0.2 * clamp((105 - oppLine) / 38, 0.6, 1.8) * pr.through * (this.eff(p, 'vis') / 13) * (r.prm.run ? 1.3 : 1) * (tac.passing === 0 ? 0.8 : 1);
     if (tac.focus !== 'mixed') { const ch = ry < 22 ? 'left' : ry > 46 ? 'right' : 'center'; if (ch === tac.focus) w *= 1.6; }
     if (rx < ax - 5) w *= (tac.tempo === 2 ? 0.7 : 1) * (ax > 70 ? 0.85 : 1);
@@ -665,16 +679,18 @@ MP.decide = function (p) {
     let dirY = 0;
     if (pr.cutIn && wide > 10) dirY = (CY - ay) > 0 ? 1 : -1;
     const cutting = pr.cutIn > 0.5 && wide > 9 && ax > 55;
+    // çalımcı profili: top sürme, çeviklik, yaratıcılık ve hız; yüksek olan oyuncu gerçekten adam eksiltmeye çalışır, düşük olan topu çabuk verir
+    const drR = (this.eff(p, 'dri') * 1.25 + this.eff(p, 'agi') + this.eff(p, 'fla') * 0.6 + this.eff(p, 'acc') * 0.55) / 3.4;
+    const drF = Math.pow(clamp(drR / 12, 0.4, 1.7), 3);
     if (cone > 7) {
       const len = clamp(cone - 4, 4, free ? 16 : 12);
       const cx = Math.min(ax + len * (cutting ? 0.6 : 1), 102), cy = clamp(ay + (cutting ? dirY * len * 0.7 : (CY - ay) * 0.12), 2, 66);
-      let w = 0.55 * (0.5 + this.eff(p, 'dri') / 20) * Math.exp((threat(cx, cy) - curT) * 7) * Math.sqrt(pr.dribble) * (cutting ? 1.5 : 1);
+      let w = 0.5 * Math.sqrt(drF) * Math.exp((threat(cx, cy) - curT) * 7) * Math.sqrt(pr.dribble) * (cutting ? 1.5 : 1);
       if (/CB/.test(p.slot)) w *= free ? 0.9 : pr.dribble > 1 ? 0.8 : 0.4;
       if (free) w *= 1.3 * prog;
       cands.push({ k: 'carry', cx, cy, w });
-    } else if (cone < 4.5) {
-      const take = (this.eff(p, 'dri') + this.eff(p, 'agi') + this.eff(p, 'fla') * 0.5) / 2.5;
-      let w = 0.02 * pr.dribble * (take / 12) * (ax > 60 ? 1.2 : 0.5) * (cutting ? 1.5 : 1);
+    } else {
+      let w = 0.026 * pr.dribble * drF * (ax > 60 ? 1.25 : ax > 40 ? 0.7 : 0.3) * (cutting ? 1.5 : 1) * (cone < 4.5 ? 1 : 0.7);
       if (/CB|GK/.test(p.slot)) w *= 0.2;
       const cx = Math.min(ax + 7 * (cutting ? 0.5 : 1), 102), cy = clamp(ay + (cutting ? dirY * 6 : (this.rng() - 0.5) * 6), 2, 66);
       cands.push({ k: 'takeon', cx, cy, w });
@@ -701,7 +717,7 @@ MP.passProb = function (p, r, ax, ay, rx, ry, type, opps, press) {
   const tmp = this.teams[p.side].tactic.tempo; if (tmp === 2) ps -= 0.035; else if (tmp === 0) ps += 0.015;
   let keep = 1;
   for (const o of opps) {
-    const [dl, c] = segDist(o.x, o.y, ax, ay, rx, ry); if (c < 0.05 || c > 1.05) continue;
+    const [dl, c] = segDist(o.x, o.y, ax, ay, rx, ry); if (c < (type === 'l' ? 0.75 : 0.05) || c > 1.05) continue;
     const reach = 1.0 + (type === 'l' ? 0.3 : 0.8) + this.eff(o.o, 'ant') / 20 * 1.0;
     if (dl < reach) keep *= 1 - (reach - dl) / reach * (0.55 + this.eff(o.o, 'ant') / 20 * 0.25) * (type === 'l' ? 0.6 : 1);
   }
@@ -733,7 +749,14 @@ MP.execute = function (p, c, ax, ay, opps) {
   }
   if (c.k === 'clear') {
     p.s.clr++;
-    const [tx, ty] = [clamp(ax + 35 + this.rng() * 25, 40, 100), clamp(ay + (this.rng() - 0.5) * 40, 4, 64)];
+    // uzaklaştırma: rastgele değil, ileride boşta kalan arkadaşa (hedef forvet, kanat) yönelir; pas ve soğukkanlılık isabeti belirler
+    let tx, ty; { const opps2 = this.active(1 - side).map(o => this.tp(side, o.x, o.y)); let best = null, bs = -1e9;
+      for (const r of this.active(side)) { if (r === p || r.slot === 'GK') continue; const [rx, ry] = this.tp(side, r.x, r.y); if (rx < ax + 18) continue;
+        const near = Math.min(...opps2.map(([ox, oy]) => hyp(ox - rx, oy - ry))); const sc = near * 1.4 + this.aerial(r) * 0.35 + (rx - ax) * 0.05 - Math.abs(hyp(rx - ax, ry - ay) - 42) * 0.08; if (sc > bs) { bs = sc; best = [rx, ry]; } }
+      const acc = clamp((this.eff(p, 'pas') + this.eff(p, 'cmp') + this.eff(p, 'tec')) / 45, 0.25, 1.1), sp = (1.15 - acc) * 22;
+      if (best) { tx = best[0] + (this.rng() - 0.5) * sp; ty = best[1] + (this.rng() - 0.5) * sp; }
+      else { tx = ax + 35 + this.rng() * 20; ty = ay < CY ? 8 + this.rng() * 10 : 50 + this.rng() * 10; } // kimse yoksa taç çizgisine yakın güvenli bölge
+      tx = clamp(tx, 40, 100); ty = clamp(ty, 3, 65); }
     if (this.rng() < 0.22) { const [ox, oy] = this.fp(side, clamp(tx * 0.8, 20, 95), ay < CY ? -2 : 70); p.kickT = this.t; this.ball.owner = null; this.lastTouch = p; this.ball.flight = { kind:'fn', side, from:p, x0:p.x, y0:p.y, x1:ox, y1:oy, t:0, dur: Math.max(0.8, hyp(ox - p.x, oy - p.y) / 22), zp: 5, fn: () => this.setRestart({ type:'throw', side: 1 - side, at:[clamp(105 - tx * 0.8, 5, 100), ty < CY ? 0 : 68] }, 1.5) }; return; }
     this.longBall(p, tx, ty, 'clear');
   }
@@ -750,12 +773,14 @@ MP.doPass = function (p, c, ax, ay, opps) {
   if (!c.through) { const r = c.r, vx = r.vx || 0, vy = r.vy || 0, vl = hyp(vx, vy); if (vl > 0.8) { const lead = Math.min(3, vl * 0.5); endX += vx / vl * lead; endY += vy / vl * lead; } }
   if (!ok) {
     let best = null, bd = 99, bc = 0.5;
-    for (const o of opps) { const [dl, cc] = segDist(o.x, o.y, ax, ay, c.rx, c.ry); if (cc < 0 || cc > 1.1) continue; const sc = dl - this.eff(o.o, 'ant') / 20; if (sc < bd) { bd = sc; best = o; bc = cc; } }
+    // havadan uzun topu yoldaki oyuncu kesemez: yalnızca topun düştüğü bölgedeki savunmacı araya girer
+    const air = c.type === 'l' || (c.type === 't' && hyp(c.rx - ax, c.ry - ay) > 30);
+    for (const o of opps) { const [dl, cc] = segDist(o.x, o.y, ax, ay, c.rx, c.ry); if (cc < (air ? 0.78 : 0) || cc > 1.1) continue; const sc = dl - this.eff(o.o, 'ant') / 20; if (sc < bd) { bd = sc; best = o; bc = cc; } }
     if (best && bd < 3.5) { to = best.o; outcome = 'int'; const k2 = clamp(bc, 0.2, 1); [endX, endY] = this.fp(side, ax + (c.rx - ax) * k2, ay + (c.ry - ay) * k2); }
-    else if (c.type === 'l' || c.type === 't') { outcome = this.rng() < 0.4 ? 'out' : 'loose'; }
+    else if (c.type === 'l' || c.type === 't') { outcome = this.rng() < 0.12 + (1 - this.eff(p, 'pas') / 20) * 0.12 ? 'out' : 'loose'; }
     else outcome = 'loose';
     if (c.through && outcome !== 'int') { const tr = this.teams[1 - side].tactic.offsideTrap ? 0.42 : 0.2; if (this.rng() < tr * (1.3 - this.eff(c.r, 'otb') / 20 * 0.7)) outcome = 'offside'; }
-    if (outcome === 'loose') { const an = this.rng() * 6.283, mg = 3 + this.rng() * 5; endX = clamp(endX + Math.cos(an) * mg, 1, 104); endY = clamp(endY + Math.sin(an) * mg, 1, 67); }
+    if (outcome === 'loose') { const an = this.rng() * 6.283, mg = (c.type === 'l' || c.type === 't' ? 1.5 : 2.5) + this.rng() * (2 + (1.15 - this.eff(p, 'pas') / 20) * 4); endX = clamp(endX + Math.cos(an) * mg, 1, 104); endY = clamp(endY + Math.sin(an) * mg, 1, 67); }
     if (outcome === 'out') { endY = endY < CY ? -1.5 : 69.5; endX = clamp(endX + (endX - p.x) * 0.15, 0.5, 104.5); }
   }
   endX = clamp(endX, -1, 106); endY = clamp(endY, -2, 70);

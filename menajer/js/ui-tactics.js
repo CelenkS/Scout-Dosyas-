@@ -16,6 +16,8 @@ const RKEY = {
   am: ['vis', 'pas', 'tec', 'fir', 'lon', 'cmp'], ss: ['otb', 'fin', 'acc', 'cmp', 'ant', 'dri'], enc: ['vis', 'fla', 'tec', 'pas', 'dri', 'fir'],
   wm: ['cro', 'sta', 'pas', 'pac', 'tck', 'otb'], iw: ['dri', 'pas', 'tec', 'vis', 'acc', 'fla'], dw: ['sta', 'tck', 'cro', 'pos', 'pac', 'mar'],
   w: ['cro', 'dri', 'pac', 'acc', 'tec', 'otb'], if: ['dri', 'fin', 'acc', 'otb', 'tec', 'cmp'], wp: ['pas', 'vis', 'dri', 'tec', 'fla', 'fir'],
+  ncb: ['hea', 'mar', 'tck', 'pos', 'jmp', 'bra'], wcb: ['tck', 'pos', 'pac', 'dri', 'pas', 'sta'], cwb: ['cro', 'dri', 'sta', 'pac', 'tec', 'otb'], reg: ['pas', 'vis', 'tec', 'cmp', 'fla', 'dec'], sv: ['otb', 'sta', 'fin', 'lon', 'tck', 'acc'],
+  car: ['sta', 'pas', 'tck', 'pos', 'dec', 'tea'], rpm: ['pas', 'vis', 'dri', 'sta', 'tec', 'fir'], tq: ['fla', 'dri', 'vis', 'tec', 'pas', 'fin'], apm: ['vis', 'pas', 'cmp', 'tec', 'fir', 'dec'], raum: ['otb', 'ant', 'fin', 'cmp', 'acc', 'cnc'], df: ['wor', 'sta', 'str', 'pas', 'tea', 'fir'],
   p: ['fin', 'otb', 'cmp', 'ant', 'acc', 'fir'], tm: ['hea', 'jmp', 'str', 'fin', 'bal', 'fir'], f9: ['pas', 'vis', 'tec', 'fir', 'dri', 'dec'], cf: ['fin', 'fir', 'hea', 'pas', 'str', 'otb'], pf: ['sta', 'agg', 'acc', 'fin', 'ant', 'bra']
 };
 function roleScore(p, rid) { const k = RKEY[rid]; if (!p || !k) return 10; let s = 0, w = 0; k.forEach((a, i) => { const ww = i < 2 ? 1.6 : 1; s += (p.a[a] || 8) * ww; w += ww; }); return s / w; }

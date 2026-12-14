@@ -195,7 +195,7 @@ function lkIndex() {
   return LK;
 }
 const LK_RE = /[A-ZÇĞİÖŞÜÁÀÂÄÃÅÉÈÊËÍÎÏÓÒÔÕØÚÙÛÑÝŽŠČĆĐ][\p{L}'’.-]*(?:\s+(?:de|da|van|der|von|dos|del|di|le|la|al|bin|el)?\s*[A-ZÇĞİÖŞÜÁÀÂÄÃÅÉÈÊËÍÎÏÓÒÔÕØÚÙÛÑÝŽŠČĆĐ][\p{L}'’.-]*){0,4}/gu;
-const LK_SKIP = 'button,a,input,textarea,select,option,label,h1,svg,[data-act],[data-pid],[data-cid],[data-go],[data-root],[data-tab],.nolk,.xlk,.pf-top,.ph,header,nav,.top,.topbar';
+const LK_SKIP = 'button,a,input,textarea,select,option,label,h1,svg,[data-act],[data-pid],[data-cid],[data-go],[data-root],[data-tab],.nolk,.xlk,.pf-top,.pi-top,.dl-pl,.ph,header,nav,.top,.topbar';
 UI.linkify = function (root) {
   if (!Game.S || !Game.W || UI.match || !root) return;
   const ix = lkIndex(), tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];

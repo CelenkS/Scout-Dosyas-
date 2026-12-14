@@ -1670,3 +1670,19 @@ select.cs-native{display:none!important}
 .est{display:inline-flex;align-items:center;gap:2px;opacity:.6;color:var(--mu)}
 .rc-job>svg,.rc-job .ic{width:18px;height:18px;flex:none;color:var(--info,#5AA9F0)}
 .rc-job{max-width:420px}
+/* taktik: oyuncu paneli */
+.pi-top{display:flex;align-items:center;gap:14px}
+.pi-kp{display:flex;flex-wrap:wrap;gap:14px;margin-top:6px;font-size:12.5px;color:var(--mu);align-items:center}.pi-kp span{display:inline-flex;align-items:center;gap:5px}.pi-kp b{color:var(--tx)}
+.pi-role-now{margin:-4px 0 10px}
+.pi-roles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pi-role{display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border-radius:12px;background:var(--s1);border:1px solid var(--line)}
+.pi-role b{display:block;font-size:14px}.pi-role small{display:block;color:var(--mu);font-size:12px;line-height:1.35;margin-top:2px}
+.pi-role.on{border-color:var(--gold);background:rgba(244,197,66,.08)}.pi-role:hover{border-color:var(--line2)}
+.pi-rs{flex:none}
+.pi-grp{margin-bottom:12px}.pi-grp h4{margin:0 0 6px;font-size:12.5px;color:var(--mu);font-weight:600}
+.pi-q{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.pi-q b{font-size:14px;display:block}.pi-q small{display:block;color:var(--mu);font-size:11.5px}
+.pi-seg{display:inline-flex;background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:2px;flex:none}
+.pi-seg button{padding:5px 10px;font-size:12.5px;border-radius:8px;color:var(--tx2);white-space:nowrap}.pi-seg button.on{background:var(--gold);color:var(--goldInk);font-weight:700}
+.pi-alt{gap:8px}
+@media(max-width:700px){.pi-roles{grid-template-columns:1fr}.pi-q{flex-wrap:wrap}.pi-top .btn{display:none}}

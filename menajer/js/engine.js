@@ -239,6 +239,7 @@ MP.kickoff = function (side) {
 };
 MP.giveBall = function (p, hold) {
   const prev = this.poss;
+  if (this.ball.owner && this.ball.owner !== p) this.ball.owner.throwIn = false;
   this.ball.owner = p; this.ball.flight = null; this.ball.vx = 0; this.ball.vy = 0; this.ball.z = 0; p.hurry = false; p.duel = null;
   if (hyp(this.ball.x - p.x, this.ball.y - p.y) > 2.5) { this.ball.x = p.x; this.ball.y = p.y; }
   if (prev !== p.side) { this.onTurnover(p.side); }
@@ -465,7 +466,8 @@ MP.moveAll = function (dt, slow) {
     let fx = o.fx, fy = o.fy; if (fx == null) { fx = this.dir(o.side); fy = 0; }
     const sp = hyp(o.vx || 0, o.vy || 0);
     const touch = sp > 1.2 ? 0.45 + 0.9 * ((this.t * 1.3 + o.num * 0.13) % 1) * Math.min(1, sp / 6) : 0.4;
-    this.ball.x = o.x + fx * touch; this.ball.y = o.y + fy * touch; this.ball.z = 0;
+    if (o.throwIn) { this.ball.x = o.x; this.ball.y = o.y; this.ball.z = 2.25; } // taç: top başın üstünde
+    else { this.ball.x = o.x + fx * touch; this.ball.y = o.y + fy * touch; this.ball.z = 0; }
   }
 };
 MP.fatigue = function (dt) {
@@ -623,6 +625,10 @@ MP.decide = function (p) {
     // aynı oyuncuya hemen geri pas (verkaç dışında) ve kendi ceza sahası önünde yatay pas: kötü karar
     if (p.lastPassFrom === r && this.t - (p.lastPassT || 0) < 4 && rx < ax + 6) w *= 0.35;
     if (ax < 28 && rx < 30 && Math.abs(ry - ay) > 18) w *= 0.3;
+    // geri pas: baskı yokken gereksiz geri oynama azaltılır; vizyon ve karar özelliği yüksek oyuncu ileriyi daha çok arar
+    if (rx < ax - 3 && !isGK) { const back = press < 1.6 ? 0.6 : press < 3 ? 0.36 : 0.22; const iq = (this.eff(p, 'vis') + this.eff(p, 'dec')) / 26; w *= back / clamp(iq, 0.75, 1.35) * (ax > 75 ? 1.15 : 1); }
+    // ceza sahası çevresinde: şut pozisyonundaki oyuncu topu geri çevirmek yerine daha iyi konumdaki arkadaşını arar
+    if (hyp(L - ax, ay - CY) < 20 && !isGK && xgOf(rx, ry) < xgOf(ax, ay) * 0.8 && rx < ax) w *= 0.45;
     if (thr) { if (through) continue; w *= ps; }
     cands.push({ k: 'pass', r, rx, ry, ps: thr ? Math.min(0.97, ps + 0.05) : ps, type: thr ? 's' : type, through, w, thr });
   }
@@ -780,7 +786,7 @@ MP.flightStep = function (dt) {
   const ground = f.kind === 'pass' ? !f.loft : !(f.kind === 'cross' || f.kind === 'long' || f.kind === 'clear');
   // yerden: sürtünmeyle yavaşlar (başta hızlı, sonda ~%40 hızla varır); havadan: neredeyse sabit yatay hız
   const e = ground ? k * (1.45 - 0.45 * k) : k * (1.12 - 0.12 * k);
-  this.ball.x = f.x0 + (f.x1 - f.x0) * e; this.ball.y = f.y0 + (f.y1 - f.y0) * e; this.ball.z = ground ? 0 : Math.sin(k * Math.PI) * (f.h || (f.kind === 'cross' ? 4.5 : 7));
+  this.ball.x = f.x0 + (f.x1 - f.x0) * e; this.ball.y = f.y0 + (f.y1 - f.y0) * e; this.ball.z = ground ? 0 : Math.sin(k * Math.PI) * (f.h || (f.kind === 'cross' ? 4.5 : 7)) + (f.thr ? (1 - k) * 2.25 : 0);
   if (f.to && !f.to.out && f.outcome !== 'loose' && f.outcome !== 'out') { f.to.tx = f.x1; f.to.ty = f.y1; f.to.hurry = true; }
   if (k < 1) return; if (f.to) f.to.hurry = false;
   if (f.kind === 'pass') {
@@ -1040,10 +1046,20 @@ MP.waitStep = function (dt) {
   if (r.type === 'kick' && this.wait > 2.5) return;
   // duran topa göre takım şekli: korner ve kanat frikiği dışında normal dizilişe göre yerleşilir
   if (!r.placed) this.targets(true);
-  const [sx, sy] = r.spot; const d = hyp(sx - b.x, sy - b.y);
+  const [sx, sy] = r.spot;
+  if (r.type === 'throw') { // taçta yakın oyuncular pas için gelir, rakip onları markajlar
+    const inY = sy < CY ? 1 : -1, d0 = this.dir(r.side);
+    const near = this.active(r.side).filter(p => p.slot !== 'GK' && p !== r.walker).sort((a, b) => hyp(a.x - sx, a.y - sy) - hyp(b.x - sx, b.y - sy)).slice(0, 3);
+    const offs = [[d0 * 7, 5], [-d0 * 4, 9], [d0 * 2, 15]];
+    near.forEach((p, i) => { p.tx = clamp(sx + offs[i][0], 2, L - 2); p.ty = sy + inY * offs[i][1]; });
+    const used = new Set();
+    near.slice(0, 2).forEach(q => { const o = this.active(1 - r.side).filter(o => o.slot !== 'GK' && !used.has(o)).sort((a, b) => hyp(a.x - q.tx, a.y - q.ty) - hyp(b.x - q.tx, b.y - q.ty))[0]; if (o) { used.add(o); o.tx = q.tx - d0 * 1.6; o.ty = q.ty + inY * 0.8; } });
+  } const d = hyp(sx - b.x, sy - b.y);
   if (d > 0.05) { const v = clamp(d / 1.2, 6, 16); const st = Math.min(d, v * dt); b.x += (sx - b.x) / d * st; b.y += (sy - b.y) / d * st; b.z = d > 6 ? Math.min(2.5, d / 10) : 0; } else b.z = 0;
   const w = r.walker;
-  if (w && !w.out) { const f = r.type === 'throw' ? 0 : -this.dir(r.side) * 0.9; w.tx = sx + f; w.ty = r.type === 'throw' ? (sy < CY ? -0.4 : 68.4) : sy; w.hurry = true; }
+  if (w && !w.out) { const f = r.type === 'throw' ? 0 : -this.dir(r.side) * 0.9; w.tx = sx + f; w.ty = r.type === 'throw' ? (sy < CY ? -0.4 : 68.4) : sy; w.hurry = true;
+    // taç: atıcı topu alıp başının üstüne kaldırır
+    if (r.type === 'throw' && hyp(w.x - sx, w.y - sy) < 2.2) { b.x = w.x; b.y = w.y; b.z = 2.25; } }
   // hazır değilse bekle: atıcı topun başında olmalı, kornerde ceza sahası dolmalı
   if (this.wait <= dt * 1.5 && this.t - r.t0 < r.max) {
     let ready = !w || w.out || hyp(w.x - w.tx, w.y - w.ty) < 1.2;
@@ -1076,7 +1092,9 @@ MP.doRestart = function () {
   if (r.type === 'throw') {
     const [x, y] = this.fp(s, r.at[0], r.at[1] === 0 ? 0.5 : 67.5);
     const taker = r.walker && !r.walker.out ? r.walker : this.active(s).filter(p => p.slot !== 'GK').sort((a, b) => hyp(a.x - x, a.y - y) - hyp(b.x - x, b.y - y))[0];
-    taker.x = x; taker.y = y; taker.vx = taker.vy = 0; this.giveBall(taker, 0.4); taker.throwIn = true; return;
+    taker.x = x; taker.y = y; taker.vx = taker.vy = 0; this.giveBall(taker, 0.55); taker.throwIn = true; this.ball.x = x; this.ball.y = y; this.ball.z = 2.25;
+    if (this.detail && this.rng() < 0.35) this.say(taker.sn + ' taç atışını kullanıyor.', 'sp', s);
+    return;
   }
   if (r.type === 'pen') return this.penalty(s);
   if (r.type === 'corner') return this.corner(s, r.at[1]);

@@ -180,7 +180,44 @@ UI.render = function () {
 // olay bağlama: data-go / data-root / data-act / data-pid / data-cid
 const ACTS = {};
 UI.act = (k, fn) => ACTS[k] = fn;
+// metin içindeki oyuncu ve kulüp adlarını tıklanabilir yap (mail, haber, tablo…)
+let LK = null;
+function lkIndex() {
+  const W = Game.W, n = Object.keys(W.players).length + Object.keys(W.clubs).length;
+  if (LK && LK.n === n && LK.w === W) return LK;
+  const m = new Map(), bad = new Set(), put = (k, v) => { if (bad.has(k)) return; const o = m.get(k); if (o && o !== v) { if (o[0] === 'c' && v[0] === 'p') return; if (v[0] === 'c' && o[0] === 'p') { m.set(k, v); return; } m.delete(k); bad.add(k); return; } m.set(k, v); };
+  const mine = Game.S && Game.S.club;
+  for (const c of Object.values(W.clubs)) if (c.name && c.name.length >= 3) put(c.name, 'c' + c.id);
+  for (const p of Object.values(W.players)) { if (!p.name || p.retired) continue; const multi = p.name.includes(' '); if (!multi && p.name.length < 5) continue; put(p.name, 'p' + p.id); }
+  // kendi oyuncularım çakışmada öncelikli
+  if (mine) for (const p of Game.squad(mine)) { bad.delete(p.name); m.set(p.name, 'p' + p.id); }
+  LK = { n, w: W, m, max: 5 };
+  return LK;
+}
+const LK_RE = /[A-ZÇĞİÖŞÜÁÀÂÄÃÅÉÈÊËÍÎÏÓÒÔÕØÚÙÛÑÝŽŠČĆĐ][\p{L}'’.-]*(?:\s+(?:de|da|van|der|von|dos|del|di|le|la|al|bin|el)?\s*[A-ZÇĞİÖŞÜÁÀÂÄÃÅÉÈÊËÍÎÏÓÒÔÕØÚÙÛÑÝŽŠČĆĐ][\p{L}'’.-]*){0,4}/gu;
+const LK_SKIP = 'button,a,input,textarea,select,option,label,h1,svg,[data-act],[data-pid],[data-cid],[data-go],[data-root],[data-tab],.nolk,.xlk,.pf-top,.ph,header,nav,.top,.topbar';
+UI.linkify = function (root) {
+  if (!Game.S || !Game.W || UI.match || !root) return;
+  const ix = lkIndex(), tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+  while (tw.nextNode()) { const t = tw.currentNode; if (t.nodeValue.length < 3 || !/[A-ZÇĞİÖŞÜ]/.test(t.nodeValue)) continue; const pe = t.parentElement; if (!pe || pe.closest(LK_SKIP)) continue; nodes.push(t); }
+  for (const t of nodes) {
+    const s = t.nodeValue; let out = null, last = 0; LK_RE.lastIndex = 0; let mm;
+    while ((mm = LK_RE.exec(s))) {
+      // en uzun eşleşen ön ek / son ek
+      const words = mm[0].replace(/['’](?:\p{L})*$/u, '').split(/\s+/); let hit = null, hs = 0, he = 0;
+      for (let i = 0; i < words.length && !hit; i++) for (let j = words.length; j > i; j--) { let k = words.slice(i, j).join(' ').replace(/[.,'’]+$/, ''); const v = ix.m.get(k); if (v) { hit = v; const pre = words.slice(0, i).join(' '); hs = mm.index + (pre ? s.slice(mm.index).indexOf(k, pre.length) : 0); he = hs + k.length; break; } }
+      if (!hit || hs < mm.index) continue;
+      if (!out) out = document.createDocumentFragment();
+      out.appendChild(document.createTextNode(s.slice(last, hs)));
+      const b = document.createElement('span'); b.className = 'xlk'; b.textContent = s.slice(hs, he); b.setAttribute('role', 'link'); b.tabIndex = 0;
+      if (hit[0] === 'p') b.dataset.pid = hit.slice(1); else b.dataset.cid = hit.slice(1);
+      out.appendChild(b); last = he;
+    }
+    if (out) { out.appendChild(document.createTextNode(s.slice(last))); t.parentNode.replaceChild(out, t); }
+  }
+};
 function bind(root) {
+  try { UI.linkify(root); } catch (e) { }
   root.querySelectorAll('[data-go]').forEach(b => b.onclick = e => { e.stopPropagation(); let a = {}; try { a = b.dataset.args ? JSON.parse(b.dataset.args) : {}; } catch (x) {} UI.go(b.dataset.go, a); });
   root.querySelectorAll('[data-root]').forEach(b => b.onclick = () => UI.root(b.dataset.root));
   root.querySelectorAll('[data-pid]').forEach(b => b.onclick = e => { e.stopPropagation(); closeSheet(); UI.go('player', { id: +b.dataset.pid }); });

@@ -1,7 +1,7 @@
 /* Menajer — ekip ekranı: teknik ekip, personel arama, gözlem görevleri, gözlem raporları */
 (function () {
 'use strict';
-const Game = window.Game, DB = window.DB, UI = window.UI;
+const Game = window.Game, DB = window.DB, UI = window.UI, E = window.Engine;
 const { esc, crest, face, posB, ovr, bar, money, ic, shortD } = UI;
 const R = () => Game.STAFF_ROLES;
 const SINGLE = ['asst', 'fit', 'sp', 'att', 'def', 'gk', 'yth', 'phy', 'ana'];
@@ -46,7 +46,7 @@ UI.screen('staff', function () {
     h += `<div class="sec"><h2>Yardımcının görüşleri</h2></div><div class="card flat list">${adv.map(a => `<div class="li"><i class="mood" style="background:${a.k === 'warn' ? 'var(--warn)' : a.k === 'good' ? 'var(--win)' : 'var(--info)'}"></i><span class="grow sm">${esc(a.t)}</span></div>`).join('')}</div>`;
   } else if (cur === 'scout') {
     h += `<p class="mu sm" style="margin:0 0 12px">Gözlemcilerini tek bir oyuncuyu izlemeye ya da bir ligi taramaya gönder. Tanımadığın oyuncuların özellikleri ve potansiyeli aralık olarak görünür; rapor geldikçe netleşir. Gözlemcinin <b class="tx2">yetenek tespiti</b> ne kadar iyiyse raporu o kadar isabetlidir.</p>`;
-    h += `<div class="card flat list">${S.staff.sct.map(s => { const j = S.scoutJobs.find(x => x.sid === s.id); const tgt = j ? (j.type === 'player' ? (Game.P(j.target) || {}).name : Game.L(j.target).name) : null;
+    h += `<div class="card flat list">${S.staff.sct.map(s => { const j = S.scoutJobs.find(x => x.sid === s.id); const tgt = j ? (j.type === 'player' ? (Game.P(j.target) || {}).name : Game.scoutTgtName(j.target)) : null;
       return `<div class="li">${avatar(s, 38)}<span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(s.name)}</b><span class="mu xs">${starsH(Game.staffStars(s))} · Bölge ${esc(Game.NAT_N[s.region] || s.region || '–')}</span>${j ? `<div class="xs" style="margin-top:3px"><span class="pill blue">${j.type === 'player' ? 'Oyuncu' : 'Lig taraması'}</span> ${esc(tgt)} · dönüş ${shortD(j.end)}${j.type === 'league' ? ` · ${j.found} rapor` : ''}</div>` : '<div class="xs" style="margin-top:3px;color:var(--win)">Görev bekliyor</div>'}</span>
         ${j ? `<button class="btn sm" data-act="scCancel" data-id="${j.id}">İptal</button>` : `<button class="btn sm pri" data-act="scAssign" data-id="${s.id}">Görev ver</button>`}</div>`; }).join('') || '<div class="empty">Gözlemcin yok. Personel bul sekmesinden gözlemci alabilirsin.</div>'}</div>`;
     const sl = (S.shortlist || []).map(Game.P).filter(Boolean);
@@ -88,16 +88,43 @@ UI.act('staffOpen', d => {
 UI.act('scCancel', d => { Game.cancelScout(+d.id); UI.render(); });
 UI.act('scoutP', d => { UI.toast(Game.scoutPlayer(+d.id), 4500); UI.render(); });
 UI.act('scAssign', d => {
-  const S = Game.S; const s = S.staff.sct.find(x => x.id === d.id); if (!s) return;
-  const lgs = Object.values(Game.W.leagues).sort((a, b) => (a.tier - b.tier) || ((Game.REGIONS[s.region] || []).includes(b.id) - (Game.REGIONS[s.region] || []).includes(a.id)));
-  const pn = UI.sheet(`<h2>${esc(s.name)} için görev</h2><p class="mu sm">Lig taraması dört hafta sürer ve gözlemci beğendiği oyuncular için rapor yazar. Bölge uzmanlığına uyan liglerde daha hızlı ve isabetlidir.</p>
-    <div class="field"><label>Lig</label><select class="inp" id="slg">${lgs.map(l => `<option value="${l.id}">${esc(l.name)}${(Game.REGIONS[s.region] || []).includes(l.id) ? ' ★' : ''}</option>`).join('')}</select></div>
-    <div class="field"><label>Mevki</label><select class="inp" id="spos"><option value="any">Tüm mevkiler</option><option value="GK">Kaleci</option><option value="D">Defans</option><option value="M">Orta saha</option><option value="A">Hücum</option></select></div>
-    <div class="field"><label>Aranan profil</label><select class="inp" id="smode"><option value="now">Hazır oyuncu: hemen katkı verecek</option><option value="pot">Gelecek vadeden genç</option></select></div>
-    <div class="field"><label>En fazla yaş</label><select class="inp" id="sage"><option value="">Fark etmez</option><option value="21">21</option><option value="24">24</option><option value="28">28</option><option value="31">31</option></select></div>
-    <button class="btn pri wide" id="sgo">Göreve gönder</button>
-    <p class="mu xs" style="margin-top:12px">Tek bir oyuncuyu izletmek için oyuncunun profilindeki göz düğmesini veya "Gözlemci gönder"i kullan.</p>`);
-  pn.querySelector('#sgo').onclick = () => { const r = Game.scoutLeague(s.id, pn.querySelector('#slg').value, { pos: pn.querySelector('#spos').value, mode: pn.querySelector('#smode').value, maxAge: +pn.querySelector('#sage').value || 0 }); UI.closeSheet(); UI.toast(r, 4500); UI.render(); };
+  const S = Game.S; const s = d.id ? S.staff.sct.find(x => x.id === d.id) : null;
+  const free = S.staff.sct.filter(x => !S.scoutJobs.some(j => j.sid === x.id));
+  if (!s) { // gözlemci seçtir
+    if (!free.length) { UI.toast(S.staff.sct.length ? 'Tüm gözlemcilerin görevde. Birinin görevi bitince yeni arama başlatabilirsin.' : 'Gözlemcin yok. Ekip ekranından gözlemci alabilirsin.', 4000); return; }
+    const pn = UI.sheet(`<h2>Hangi gözlemci gitsin?</h2><div class="card flat list" style="margin-top:10px">${free.map(x => `<button class="li" data-act="scAssign" data-id="${x.id}">${avatar(x, 34)}<span class="grow"><b>${esc(x.name)}</b><div class="mu xs">${starsH(Game.staffStars(x))} · Uzmanlık ${esc(Game.NAT_N[x.region] || x.region || '–')}</div></span></button>`).join('')}</div>`); UI.bind(pn); return;
+  }
+  const W = Game.W, home = Game.NAT_N[s.region];
+  const countries = [...new Set(Object.values(W.leagues).map(l => l.country))].sort((a, b) => a.localeCompare(b, 'tr'));
+  const lgs = Object.values(W.leagues).sort((a, b) => a.country.localeCompare(b.country, 'tr') || a.tier - b.tier);
+  const POS = [['any', 'Tüm mevkiler'], ['GK', 'Kaleci'], ['CB', 'Stoper'], ['RB', 'Sağ bek'], ['LB', 'Sol bek'], ['DM', 'Ön libero'], ['CM', 'Merkez orta saha'], ['AM', 'Ofansif orta saha'], ['RM', 'Sağ orta saha'], ['LM', 'Sol orta saha'], ['RW', 'Sağ kanat'], ['LW', 'Sol kanat'], ['ST', 'Santrfor'], ['D', 'Herhangi bir defans'], ['M', 'Herhangi bir orta saha'], ['A', 'Herhangi bir hücum']];
+  const f = UI.st.scF || (UI.st.scF = { tgt: home && countries.includes(home) ? 'N:' + home : 'Z:bat', pos: 'any', role: '', mode: 'now', maxAge: '', maxVal: '', foot: 'any' });
+  const pn = UI.sheet(`<h2>${esc(s.name)} için arama görevi</h2><p class="mu sm">Bir bölge ve aradığın profili seç. Gözlemci görev boyunca uyan oyuncuları raporlar, sonunda izlediği diğer adayları da listeye ekler. Uzmanlık bölgesinde (${esc(home || '–')}) daha isabetlidir.</p>
+    <div class="field"><label>Bölge</label><select class="inp" id="stg"><option value="W">Tüm dünya</option>
+      <optgroup label="Bölgeler">${Object.entries(Game.ZONES).map(([k, z]) => `<option value="Z:${k}">${z[0]}</option>`).join('')}</optgroup>
+      <optgroup label="Ülkeler">${countries.map(c => `<option value="N:${c}">${c}${c === home ? ' ★' : ''}</option>`).join('')}</optgroup>
+      <optgroup label="Tek lig">${lgs.map(l => `<option value="L:${l.id}">${esc(l.name)} (${esc(l.country)})</option>`).join('')}</optgroup></select><div class="mu xs" id="sdur" style="margin-top:4px"></div></div>
+    <div class="fgrid"><div class="field"><label>Mevki</label><select class="inp" id="spos">${POS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></div>
+    <div class="field"><label>Rol</label><select class="inp" id="srole"></select></div></div>
+    <div class="mu xs" id="sroled" style="margin:-4px 0 10px"></div>
+    <div class="fgrid"><div class="field"><label>Aranan profil</label><select class="inp" id="smode"><option value="now">Hazır oyuncu</option><option value="bal">Dengeli</option><option value="pot">Gelecek vadeden genç</option></select></div>
+    <div class="field"><label>Ayak</label><select class="inp" id="sfoot"><option value="any">Fark etmez</option><option value="R">Sağ ayaklı</option><option value="L">Sol ayaklı</option></select></div>
+    <div class="field"><label>En fazla yaş</label><select class="inp" id="sage"><option value="">Fark etmez</option>${[19, 21, 23, 25, 28, 31].map(v => `<option value="${v}">${v}</option>`).join('')}</select></div>
+    <div class="field"><label>En fazla piyasa değeri</label><select class="inp" id="sval"><option value="">Fark etmez</option>${[0.5, 1, 2, 5, 10, 20, 40].map(v => `<option value="${v}">€${v}M</option>`).join('')}</select></div></div>
+    <button class="btn pri wide" id="sgo" style="margin-top:6px">Göreve gönder</button>`);
+  const $ = id => pn.querySelector('#' + id);
+  const sy = () => ['stg', 'spos', 'srole', 'smode', 'sfoot', 'sage', 'sval'].forEach(k => UI.syncSelect && UI.syncSelect($(k)));
+  $('stg').value = f.tgt; $('spos').value = f.pos; $('smode').value = f.mode; $('sfoot').value = f.foot; $('sage').value = f.maxAge; $('sval').value = f.maxVal;
+  const roles = () => { const g = Game.ROLE_GRP[$('spos').value]; const list = g ? E.ROLES[g] : [];
+    $('srole').innerHTML = `<option value="">Fark etmez</option>` + list.map(r => `<option value="${r.id}">${esc(r.n)}</option>`).join(''); $('srole').disabled = !list.length;
+    if (list.some(r => r.id === f.role)) $('srole').value = f.role; desc(); sy(); };
+  const desc = () => { const g = Game.ROLE_GRP[$('spos').value]; const r = g && E.ROLES[g].find(x => x.id === $('srole').value); $('sroled').textContent = r ? r.d + (['if', 'iw'].includes(r.id) ? ' Gözlemci ters ayaklı oyunculara öncelik verir.' : '') : ''; };
+  const dur = () => { const pl = Game.scoutPlan($('stg').value); const n = Game.scoutTgtLeagues($('stg').value).length; $('sdur').textContent = `${n} lig · yaklaşık ${pl.days} gün · ${pl.max + Math.floor((s.q || 10) / 5)} ayrıntılı rapor`; };
+  $('spos').onchange = roles; $('srole').onchange = desc; $('stg').onchange = dur; roles(); dur(); setTimeout(sy, 0);
+  $('sgo').onclick = () => {
+    Object.assign(f, { tgt: $('stg').value, pos: $('spos').value, role: $('srole').value, mode: $('smode').value, maxAge: $('sage').value, maxVal: $('sval').value, foot: $('sfoot').value });
+    const r = Game.scoutLeague(s.id, f.tgt, { pos: f.pos, role: f.role || null, mode: f.mode, maxAge: +f.maxAge || 0, maxVal: +f.maxVal || 0, foot: f.foot });
+    UI.closeSheet(); UI.toast(r, 4500); UI.render(); };
 });
 UI.openReport = function (rid) {
   const S = Game.S; const r = S.reports.find(x => x.id === rid); if (!r) return; const p = Game.P(r.pid); if (!p) return;

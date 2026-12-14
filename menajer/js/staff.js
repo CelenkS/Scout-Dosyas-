@@ -249,36 +249,114 @@ Game.scoutPlayer = function (pid, sid) {
   return `${s.name} ${p.name} için yola çıktı. Rapor yaklaşık ${days} gün içinde gelir.`;
 };
 // lig/bölge taraması: süre boyunca kriterlere uyan oyunculardan rapor üretir
-Game.scoutLeague = function (sid, lg, f) {
+// ---------------- bölgesel / mevki / rol aramaları ----------------
+const ZONES = {
+  bat: ['Batı Avrupa', ['İngiltere', 'İskoçya', 'Fransa', 'Hollanda', 'Belçika']],
+  gun: ['Güney Avrupa', ['İspanya', 'İtalya', 'Portekiz', 'Yunanistan', 'Türkiye']],
+  ort: ['Orta Avrupa', ['Almanya', 'Avusturya', 'İsviçre', 'Çekya', 'Polonya']],
+  dog: ['Doğu Avrupa ve Balkanlar', ['Ukrayna', 'Rusya', 'Romanya', 'Sırbistan', 'Hırvatistan']],
+  isk: ['İskandinavya', ['Danimarka', 'Norveç', 'İsveç']],
+  sam: ['Güney Amerika', ['Brezilya', 'Arjantin', 'Kolombiya']],
+  nam: ['Kuzey Amerika', ['ABD', 'Meksika']],
+  asi: ['Asya ve Okyanusya', ['Japonya', 'Güney Kore', 'Avustralya', 'Suudi Arabistan']],
+};
+Game.ZONES = ZONES;
+// hedef: 'L:GB1' lig, 'N:Fransa' ülke, 'Z:sam' bölge, 'W' tüm dünya (eski kayıtlarda çıplak lig kodu)
+function tgtLeagues(t) {
+  const W = Game.W; if (!t) return [];
+  if (W.leagues[t]) return [t];
+  const [k, v] = t.split(':');
+  if (k === 'L') return W.leagues[v] ? [v] : [];
+  if (k === 'N') return Object.values(W.leagues).filter(l => l.country === v).map(l => l.id);
+  if (k === 'Z') { const z = ZONES[v]; return z ? Object.values(W.leagues).filter(l => z[1].includes(l.country)).map(l => l.id) : []; }
+  if (t === 'W') return Object.keys(W.leagues);
+  return [];
+}
+Game.scoutTgtLeagues = tgtLeagues;
+Game.scoutTgtName = function (t) {
+  const W = Game.W; if (W.leagues[t]) return W.leagues[t].name; const [k, v] = (t || '').split(':');
+  if (k === 'L') return (W.leagues[v] || {}).name || v; if (k === 'N') return v; if (k === 'Z') return (ZONES[v] || [v])[0]; return 'Tüm dünya';
+};
+const ROLE_GRP = { GK: 'GK', CB: 'CB', LB: 'FB', RB: 'FB', DM: 'DM', CM: 'CM', AM: 'AM', LM: 'WM', RM: 'WM', LW: 'W', RW: 'W', ST: 'ST' };
+Game.ROLE_GRP = ROLE_GRP;
+Game.roleName = rid => { for (const g in E.ROLES) { const r = E.ROLES[g].find(x => x.id === rid); if (r) return r.n; } return ''; };
+function scoutPlan(t) { const n = tgtLeagues(t).length; const days = t === 'W' ? 56 : n >= 4 ? 42 : n >= 2 ? 35 : 28; const max = t === 'W' ? 14 : n >= 4 ? 12 : n >= 2 ? 9 : 7; return { days, max }; }
+Game.scoutPlan = scoutPlan;
+Game.scoutLeague = function (sid, tgt, f) {
   const S = Game.S; const s = S.staff.sct.find(x => x.id === sid); if (!s) return 'Gözlemci bulunamadı.';
   if (S.scoutJobs.some(j => j.sid === sid)) return `${s.name} şu an başka bir görevde.`;
-  S.scoutJobs.push({ id: S.id++, sid, type: 'league', target: lg, f: f || {}, start: S.date, end: Game.addDays(S.date, 28 + Math.floor(rnd() * 8)), found: 0 });
-  return `${s.name} ${Game.L(lg).name} için görevlendirildi. Dört hafta boyunca beğendiği oyuncuları raporlayacak.`;
+  if (!tgtLeagues(tgt).length) return 'Geçerli bir bölge seç.';
+  const pl = scoutPlan(tgt); const max = pl.max + Math.floor((s.q || 10) / 5);
+  const j = { id: S.id++, sid, type: 'league', target: tgt, f: f || {}, start: S.date, end: Game.addDays(S.date, pl.days + Math.floor(rnd() * 5)), found: 0, max, next: Game.addDays(S.date, 2 + Math.floor(rnd() * 3)), pids: [] };
+  S.scoutJobs.push(j);
+  S.searches = S.searches || [];
+  S.searches.unshift({ id: j.id, sid, sn: s.name, target: tgt, f: j.f, start: S.date, end: j.end, done: false, pids: [], est: {} });
+  if (S.searches.length > 20) S.searches.length = 20;
+  return `${s.name} ${Game.scoutTgtName(tgt)} bölgesine gönderildi. ${pl.days} gün boyunca aradığın profile uyan oyuncuları raporlayacak.`;
 };
-Game.cancelScout = function (jid) { const S = Game.S; S.scoutJobs = S.scoutJobs.filter(j => j.id !== jid); };
+Game.cancelScout = function (jid) { const S = Game.S; S.scoutJobs = S.scoutJobs.filter(j => j.id !== jid); const se = (S.searches || []).find(x => x.id === jid); if (se && !se.done) { se.done = true; se.cut = true; } };
+function estOf(p, s, f) {
+  const ref = Game.refCA(); const seed = (p.id % 97) / 97 - 0.5, seed2 = (p.id % 89) / 89 - 0.5;
+  const eCA = p.ca + seed * (24 - s.a.jud) * 1.1, ePA = Math.max(eCA, p.pa + seed2 * (28 - s.a.jpo) * 1.4);
+  const o = [starOf(eCA, ref), starOf(ePA, ref)];
+  if (f && f.role && Game.roleStars) o.push(Game.roleStars(p, f.role, f.pos && f.pos.length === 2 && f.pos !== 'GK' ? f.pos : p.pos));
+  return o;
+}
 Game.scoutDaily = function () {
   const S = Game.S; if (!S.scoutJobs) return;
   for (const j of S.scoutJobs.slice()) {
     const s = S.staff.sct.find(x => x.id === j.sid); if (!s) { Game.cancelScout(j.id); continue; }
     if (j.type === 'player') { if (S.date >= j.end) { Game.cancelScout(j.id); const p = Game.P(j.target); if (p) makeReport(p, s, true); } continue; }
-    // lig taraması: her 4-6 günde bir oyuncu
-    if (dowSeed(S.date, s) && j.found < 6) {
-      const cand = leagueCandidates(j, s); if (cand.length) { const p = cand[Math.floor(rnd() * Math.min(cand.length, 6))]; makeReport(p, s, false); j.found++; S.known[p.id] = Math.max(S.known[p.id] || 0, 40); }
+    if (j.max == null) { j.max = 6; j.pids = j.pids || []; }
+    const se = (S.searches || []).find(x => x.id === j.id);
+    const step = Math.max(2, Math.round(((Date.parse(j.end) - Date.parse(j.start)) / 864e5 || 30) / (j.max + 1)));
+    if ((j.next ? S.date >= j.next : dowSeed(S.date, s)) && j.found < j.max) {
+      const cand = leagueCandidates(j, s);
+      if (cand.length) { const p = cand[Math.floor(rnd() * Math.min(cand.length, 3))]; const r = makeReport(p, s, false, j); j.found++; j.pids.push(p.id); S.known[p.id] = Math.max(S.known[p.id] || 0, 40);
+        if (se) { se.pids.push(p.id); se.est[p.id] = estOf(p, s, j.f); se.rep = (se.rep || 0) + 1; } }
+      j.next = Game.addDays(S.date, Math.max(2, step + Math.floor(rnd() * 3) - 1));
     }
-    if (S.date >= j.end) { Game.cancelScout(j.id); for (const cid of Game.L(j.target).clubs) for (const pid of Game.C(cid).players) S.known[pid] = Math.max(S.known[pid] || 0, 35 + s.a.jud); Game.mail(s.name, `${Game.L(j.target).name} gözlemi tamamlandı`, `${Game.L(j.target).name} gözlem görevimi tamamladım ve <b>${j.found} oyuncu</b> için rapor hazırladım. Ligdeki oyuncular hakkında artık çok daha fazla bilgiye sahibiz.`, 'scout'); }
+    if (S.date >= j.end) {
+      if (se) se.done = true; Game.cancelScout(j.id); const lgs = tgtLeagues(j.target);
+      for (const lid of lgs) for (const cid of Game.L(lid).clubs) for (const pid of Game.C(cid).players) S.known[pid] = Math.max(S.known[pid] || 0, (lgs.length > 3 ? 25 : 35) + s.a.jud);
+      // izlediği diğer uygun oyuncuları da listeye ekle (kısa notlarla)
+      const more = leagueCandidates(j, s).slice(0, 18);
+      if (se) { for (const p of more) if (!se.est[p.id]) { se.pids.push(p.id); se.est[p.id] = estOf(p, s, j.f); S.known[p.id] = Math.max(S.known[p.id] || 0, 45); } se.done = true; se.endD = S.date; }
+      const nm = Game.scoutTgtName(j.target), crit = Game.scoutCrit(j.f);
+      Game.mail(s.name, `${nm} gözlemi tamamlandı`, `${nm} görevimi tamamladım. Aradığın profil: <b>${crit}</b>. <b>${j.found} oyuncu</b> için ayrıntılı rapor yazdım, ${Math.max(0, (se ? se.pids.length : 0) - j.found)} oyuncuyu da kısa notlarla listeye ekledim. Hepsini Transfer › Gözlem raporları ekranında görebilirsin.`, 'scout', { search: j.id });
+    }
   }
 };
+Game.scoutCrit = function (f) {
+  f = f || {}; const PN = Object.assign({ any: 'Tüm mevkiler', GK: 'Kaleci', D: 'Defans', M: 'Orta saha', A: 'Hücum' }, { CB: 'Stoper', LB: 'Sol bek', RB: 'Sağ bek', DM: 'Ön libero', CM: 'Merkez orta saha', AM: 'Ofansif orta saha', LM: 'Sol orta saha', RM: 'Sağ orta saha', LW: 'Sol kanat', RW: 'Sağ kanat', ST: 'Santrfor' });
+  const a = [PN[f.pos || 'any'] || f.pos]; if (f.role) a.push(Game.roleName(f.role)); if (f.maxAge) a.push(f.maxAge + ' yaş altı'); if (f.maxVal) a.push('en fazla €' + f.maxVal + 'M');
+  if (f.foot === 'L') a.push('sol ayaklı'); else if (f.foot === 'R') a.push('sağ ayaklı'); a.push(f.mode === 'pot' ? 'gelecek vadeden' : f.mode === 'bal' ? 'dengeli' : 'hazır oyuncu');
+  return a.join(', ');
+};
 function dowSeed(d, s) { const n = +d.slice(8) + s.id.length; return n % 5 === 0; }
+function posOk(p, f) {
+  if (!f.pos || f.pos === 'any') return true;
+  if (f.pos.length === 1 || f.pos === 'GK') return UI_grp(p.pos) === f.pos || (f.pos === 'GK' && p.pos === 'GK');
+  return p.pos === f.pos || DB.posFit(p, f.pos) >= 0.88;
+}
 function leagueCandidates(j, s) {
   const S = Game.S; const ref = Game.refCA(); const f = j.f || {};
-  const seen = new Set(S.reports.map(r => r.pid));
-  const out = [];
-  for (const cid of Game.L(j.target).clubs) { if (cid === S.club) continue; for (const pid of Game.C(cid).players) { const p = Game.P(pid); if (!p || seen.has(pid)) continue; const age = Game.age(p);
-    if (f.pos && f.pos !== 'any' && UI_grp(p.pos) !== f.pos) continue; if (f.maxAge && age > f.maxAge) continue;
+  const seen = new Set(S.reports.map(r => r.pid)); (j.pids || []).forEach(id => seen.add(id));
+  const lgs = tgtLeagues(j.target); const regC = NAT_N[s.region]; const home = lgs.some(l => Game.L(l).country === regC);
+  const noise = home ? 0.7 : 1.15; const out = [];
+  for (const lid of lgs) for (const cid of Game.L(lid).clubs) { if (cid === S.club) continue; for (const pid of Game.C(cid).players) { const p = Game.P(pid); if (!p || seen.has(pid)) continue; const age = Game.age(p);
+    if (!posOk(p, f)) continue; if (f.maxAge && age > f.maxAge) continue; if (f.minAge && age < f.minAge) continue;
+    if (f.maxVal && Game.marketValue(p) > f.maxVal * 1e6 * 1.15) continue;
+    if (f.foot && f.foot !== 'any' && p.foot !== f.foot && p.foot !== 'B') continue;
     // gözlemci kendi algısıyla değerlendirir
-    const pe = p.ca + (rnd() - 0.5) * (22 - s.a.jud), po = p.pa + (rnd() - 0.5) * (26 - s.a.jpo);
-    const score = f.mode === 'pot' ? po - ref + (age < 22 ? 8 : 0) : pe - ref;
-    if (score > -8) out.push([p, score]); } }
+    const pe = p.ca + (rnd() - 0.5) * (22 - s.a.jud) * noise, po = p.pa + (rnd() - 0.5) * (26 - s.a.jpo) * noise;
+    let score = f.mode === 'pot' ? po - ref + (age < 22 ? 8 : 0) : f.mode === 'bal' ? (pe + po) / 2 - ref + (age < 24 ? 3 : 0) : pe - ref;
+    if (f.role && Game.roleScore) { const all = Object.values(p.a); const avg = all.reduce((t, v) => t + v, 0) / all.length; score += (Game.roleScore(p, f.role) - avg) * 2.2;
+      // içe kat eden roller ters ayağı sever
+      if (['if', 'iw'].includes(f.role)) { if ((f.pos === 'RW' || f.pos === 'RM') && p.foot === 'L') score += 4; if ((f.pos === 'LW' || f.pos === 'LM') && p.foot === 'R') score += 4; } }
+    // ulaşılamayacak yıldızlar listenin başını kaplamasın
+    if (!f.maxVal) { const mv = Game.marketValue(p), bud = Math.max(1e6, Game.myClub().budget); if (mv > Math.max(bud * 5, 12e6)) continue; if (mv > bud * 3) score -= Math.min(32, 6 + Math.log2(mv / (bud * 3)) * 8); }
+    if (score > -10) out.push([p, score]); } }
   return out.sort((a, b) => b[1] - a[1]).map(x => x[0]);
 }
 function UI_grp(pos) { return pos === 'GK' ? 'GK' : /CB|LB|RB/.test(pos) ? 'D' : /DM|CM|AM|LM|RM/.test(pos) ? 'M' : 'A'; }
@@ -290,7 +368,7 @@ const PROS = {
   ref: 'Refleksleri çok iyi', han: 'Topu güvenli tutuyor', oo: 'Birebirlerde başarılı', aer: 'Hava toplarına iyi çıkıyor', cmd: 'Ceza sahasına hükmediyor', kic: 'Oyun kurulumuna katkı veren ayaklar',
 };
 const CONS = { pac: 'Hız konusunda sınırlı', sta: 'Dayanıklılığı maç sonlarında düşüyor', str: 'Fiziksel olarak hafif', pas: 'Pas yüzdesi düşük', dec: 'Karar verme konusunda tutarsız', cmp: 'Baskı altında hata yapabiliyor', fir: 'İlk kontrolü zaman zaman kaçıyor', fin: 'Bitiricilikte istikrarsız', tck: 'Müdahalelerinde geç kalabiliyor', pos: 'Pozisyon hataları yapıyor', cnc: 'Konsantrasyon kayıpları yaşıyor', wor: 'Savunmaya katkısı sınırlı', hea: 'Hava toplarında zayıf', han: 'Topu ellerinden kaçırabiliyor', cmd: 'Ceza sahası hakimiyeti zayıf' };
-function makeReport(p, s, direct) {
+function makeReport(p, s, direct, job) {
   const S = Game.S; const ref = Game.refCA(); const age = Game.age(p);
   // gözlemcinin hatası: değerlendirme yeteneğine bağlı, oyuncu bazında sabit (aynı gözlemci aynı yanılgıyı yapar)
   const seed = (p.id % 97) / 97 - 0.5, seed2 = (p.id % 89) / 89 - 0.5;
@@ -309,10 +387,10 @@ function makeReport(p, s, direct) {
   const grade = score >= 4 ? 'A' : score >= 3.2 ? 'B' : score >= 2.5 ? 'C' : 'D';
   const rec = { A: 'Kesinlikle almalıyız', B: 'Alınmalı', C: 'Takip edilmeli', D: 'Önermiyorum' }[grade];
   const interest = Game.interest ? Game.interest(p, S.club) : 0.5;
-  const rep = { id: S.id++, pid: p.id, sid: s.id, sn: s.name, date: S.date, cur, pot, pros: pros.slice(0, 4), cons: cons.slice(0, 3), grade, rec, fit, ask, wage, interest, priceOk, club: p.club, conf: Math.round(40 + s.q * 3) };
-  S.reports = [rep].concat(S.reports.filter(r => r.pid !== p.id)).slice(0, 80);
+  const rep = { id: S.id++, pid: p.id, sid: s.id, sn: s.name, date: S.date, cur, pot, jid: job ? job.id : null, role: job && job.f.role ? job.f.role : null, rs: job && job.f.role && Game.roleStars ? Game.roleStars(p, job.f.role, job.f.pos && job.f.pos.length === 2 && job.f.pos !== 'GK' ? job.f.pos : p.pos) : null, pros: pros.slice(0, 4), cons: cons.slice(0, 3), grade, rec, fit, ask, wage, interest, priceOk, club: p.club, conf: Math.round(40 + s.q * 3) };
+  S.reports = [rep].concat(S.reports.filter(r => r.pid !== p.id)).slice(0, 220);
   S.known[p.id] = Math.max(S.known[p.id] || 0, 55 + Math.round(s.q * 2.2));
-  Game.mail(s.name, `Gözlem raporu: ${p.name}`, `${p.name} (${age}, ${p.pos}${p.club ? ', ' + Game.C(p.club).name : ''}) için raporum hazır. Değerlendirmem: <b>${rec}</b>. ${fit}.`, direct ? 'scout' : 'scoutL', { pid: p.id, rid: rep.id });
+  if (!job || grade <= 'B') Game.mail(s.name, `Gözlem raporu: ${p.name}`, `${p.name} (${age}, ${p.pos}${p.club ? ', ' + Game.C(p.club).name : ''}) için raporum hazır. Değerlendirmem: <b>${rec}</b>. ${fit}.`, direct ? 'scout' : 'scoutL', { pid: p.id, rid: rep.id });
   return rep;
 }
 Game.makeReport = makeReport;

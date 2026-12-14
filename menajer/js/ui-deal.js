@@ -74,6 +74,7 @@ function readerHtml(m) {
   if (o && o.out && o.stage === 'contract') act = `<button class="btn pri wide" data-act="nego" data-id="${o.id}">Oyuncuyla sözleşme görüşmesine başla</button>`;
   if (m.kind === 'jobOffer' && (S.jobOffers || []).some(x => x.id === m.job)) act = `<div class="row" style="gap:8px"><button class="btn grow" data-act="jobAns" data-id="${m.job}" data-y="0">Geri çevir</button><button class="btn pri grow" data-act="jobAns" data-id="${m.job}" data-y="1">Kabul et</button></div>`;
   if (m.rid && (S.reports || []).some(r => r.id === m.rid)) act = `<button class="btn pri wide" data-act="repOpen" data-id="${m.rid}">Raporu aç</button>` + act;
+  if (m.search && (S.searches || []).some(x => x.id === m.search)) act = `<button class="btn pri wide" data-act="repSearch" data-id="${m.search}">Bulunan oyuncuları gör</button>` + act;
   if (p && p.club && p.club !== S.club && S.club && !act && !panel && ['transfer', 'scout', 'scoutL', 'n'].includes(m.kind)) act = `<button class="btn wide" data-act="bid" data-id="${p.id}">${ic('coin')} Teklif yap</button>`;
   return `<article class="ibx-art">
     <header class="ibx-h">${senderMark(m, o)}<div class="grow" style="min-width:0"><span class="ibx-tag" style="--kc:${KCOL[m.kind] || 'var(--mu)'}">${KIND[m.kind] || 'Genel'}</span><h1>${esc(m.title)}</h1><div class="mu sm">${esc(m.from)} · ${fmtD(m.date, true)}</div></div></header>

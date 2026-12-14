@@ -5,7 +5,7 @@ const Game = window.Game, E = window.Engine, DB = window.DB, UI = window.UI;
 const { esc, crest, face, posB, ovr, bar, form, money, ic } = UI;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const app = () => document.getElementById('app');
-const SPEEDS = [[2.4, 'Yavaş'], [5, 'Normal'], [14, 'Hızlı'], [90, 'Turbo']];
+const SPEEDS = [[3.4, 'Yavaş'], [7.5, 'Normal'], [16, 'Hızlı'], [90, 'Turbo']];
 const spdGet = () => { try { const r = localStorage.getItem('menajer_speed'); const v = r == null ? 1 : +r; return v >= 0 && v <= 3 ? v : 1; } catch (e) { return 1; } };
 
 UI.openMatch = function (fx) {
@@ -194,7 +194,7 @@ function loop() {
   const now = performance.now(); let dt = Math.min(0.25, (now - (x.last || now)) / 1000); x.last = now;
   if (x.hold > 0) { x.hold -= dt; dt = 0; }
   // tehlikeli bölgede (kaleye yakın) yavaş ve normal hızda oyunu biraz daha ağırlaştır: pozisyonlar okunabilsin
-  const bx = x.m.ball ? x.m.ball.x : 52; const near = bx < 30 || bx > 75; const slow = x.speed <= 1 && near ? 0.6 : x.speed === 2 && near ? 0.8 : 1;
+  const bx = x.m.ball ? x.m.ball.x : 52; const near = bx < 30 || bx > 75; const mid = bx > 38 && bx < 67 && !x.m.ball.flight; const slow = x.speed <= 1 && near ? 0.62 : x.speed === 2 && near ? 0.8 : x.speed <= 2 && mid ? 1.35 : 1;
   x.acc += dt * SPEEDS[x.speed][0] * slow;
   let steps = 0;
   const ST = 0.1; while (x.acc >= ST && steps < 900 && x.phase === 'live' && !(x.hold > 0)) { snap(); x.m.step(ST); x.acc -= ST; steps++; if (x.m.state !== 'play') break; }

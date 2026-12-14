@@ -137,6 +137,7 @@ function shapeXY(f, s, t, phase) {
   return [clamp(x, 6, 94), clamp(y, 6, 92)];
 }
 function pitchSVG() { return `<svg class="tx-lines" viewBox="0 0 68 100" preserveAspectRatio="none" aria-hidden="true"><rect x="2" y="2" width="64" height="96"/><line x1="2" y1="50" x2="66" y2="50"/><circle cx="34" cy="50" r="7.2"/><rect x="14.5" y="2" width="39" height="14.5"/><rect x="24.6" y="2" width="18.8" height="5"/><rect x="14.5" y="83.5" width="39" height="14.5"/><rect x="24.6" y="93" width="18.8" height="5"/><path d="M27.5 16.5 A7.2 5.2 0 0 0 40.5 16.5"/><path d="M27.5 83.5 A7.2 5.2 0 0 1 40.5 83.5"/></svg>`; }
+UI.slotXY = slotXY; UI.pitchSVG = pitchSVG;
 
 // ---------- ekran ----------
 UI.screen('tactics', function () {

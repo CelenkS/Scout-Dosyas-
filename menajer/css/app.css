@@ -1909,9 +1909,45 @@ select.cs-native{display:none!important}
 @media (max-width:760px){.dv-r{grid-template-columns:36px minmax(0,1fr) auto auto;row-gap:8px}.dv-cs{grid-column:1/-1;order:9}.dv-r>.ovr,.dv-r>:last-child{display:none}}
 .at2 .an{display:flex;align-items:center;min-width:0}.at2 .an .adv{display:inline-block;flex:none;width:auto}
 .ag2c{display:flex;flex-direction:column;gap:12px;min-width:0}
-.pf-attrs{display:grid;grid-template-columns:300px minmax(0,1fr);gap:12px;align-items:start}
-.pf-posc{position:sticky;top:12px;min-width:0}
-.pf-posc .pm{grid-template-columns:1fr;gap:12px}.pf-posc .pm-p{max-width:185px;margin:0 auto}.pf-posc .pm-side{min-width:0}
-@media(max-width:1100px){.pf-attrs{grid-template-columns:1fr}.pf-posc{position:static}}
+.pf-attrs{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;align-items:start}
+.pf-side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.pf-posc{min-width:0}
+.pf-posc .pm{display:flex;flex-direction:column;gap:10px}.pf-posc .pm-p{width:150px;max-width:150px;height:auto;aspect-ratio:68/90;margin:0 auto;flex:none}.pf-posc .pm-side{width:100%}
+.pf-posc .pm-c{min-width:26px;padding:2px 3px 1px;border-radius:5px}.pf-posc .pm-c b{font-size:8.5px}.pf-posc .pm-c i{font-size:7.5px}
+.pf-posc .pm-hd{flex-wrap:wrap;gap:4px 6px}.pf-posc .pm-hd b{font-size:13px}.pf-posc .pm-fit{font-size:10.5px}
+.pf-posc .pm-list{gap:4px}.pf-posc .pm-r{padding:6px 8px}.pf-posc .pm-r b{font-size:12.5px}.pf-posc .pm-d{display:none}.pf-posc .pm-r:nth-child(n+5){display:none}
+.pf-posc .pm-r .stars{transform:scale(.8);transform-origin:right}
+.pf-rad svg{width:100%;max-height:230px}
+@media(max-width:1100px){.pf-attrs{grid-template-columns:1fr}.pf-side{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}}
 .sqt .rl-b{display:flex;flex-direction:column;gap:1px;max-width:150px}.sqt .rl-b b{font-size:12.5px;font-weight:600}.sqt .rl-b .stars{transform:scale(.85);transform-origin:left}
 .sqt tbody tr:nth-child(even) td{background:rgba(255,255,255,.012)}
+/* dünya seçimi */
+.wp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;max-width:1040px;margin:28px auto;padding:0 18px;position:relative;z-index:1}
+.wp-c{display:flex;flex-direction:column;gap:10px;text-align:left;padding:26px 24px 22px;border-radius:14px;background:var(--card,#161B26);border:1px solid rgba(255,255,255,.08);color:var(--tx);cursor:pointer;position:relative;overflow:hidden;transition:border-color .15s,transform .15s}
+.wp-c::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--wc)}
+.wp-real{--wc:#2FA86A}.wp-fic{--wc:#8B6CF0}
+.wp-c:hover,.wp-c:focus-visible{border-color:var(--wc);transform:translateY(-2px)}
+.wp-k{font:700 13px var(--fh);color:var(--wc);letter-spacing:.02em}
+.wp-c b{font:700 24px/1.15 var(--fh)}
+.wp-c p{margin:0;color:var(--mu);font-size:14px;line-height:1.5}
+.wp-c ul{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:6px;font-size:13.5px;color:var(--tx2)}
+.wp-c li{padding-left:16px;position:relative}.wp-c li::before{content:"";position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:2px;background:var(--wc)}
+.wp-go{margin-top:auto;padding-top:12px;display:flex;align-items:center;gap:6px;font-weight:600;color:var(--wc)}
+/* gol tekrarı */
+.rep-b{position:absolute;top:10px;left:10px;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;border-radius:8px;background:rgba(10,14,20,.82);font:700 13px var(--fh);letter-spacing:.04em;color:#fff;z-index:5}
+.rep-dot{width:8px;height:8px;border-radius:50%;background:#FF5A4E;animation:repb 1s infinite}
+@keyframes repb{50%{opacity:.25}}
+.rep-skip{margin-left:4px;padding:3px 9px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;font:600 12px var(--fb);cursor:pointer}
+@media(prefers-reduced-motion:reduce){.rep-dot{animation:none}}
+/* penaltı atışları */
+.pso{position:absolute;left:50%;top:10px;transform:translateX(-50%);min-width:min(440px,94%);padding:10px 14px 12px;border-radius:12px;background:rgba(10,14,20,.86);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:6;color:#fff}
+.pso-h{font:700 12px var(--fh);letter-spacing:.06em;color:var(--mu)}
+.pso-r{display:flex;align-items:center;gap:10px;width:100%;justify-content:center}
+.pso-t{display:flex;align-items:center;gap:6px;font-size:14px;min-width:0}.pso-t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px}
+.pso-s{font:700 24px var(--fh);min-width:56px;text-align:center}
+.pso-d{display:flex;gap:4px}.pso-d i{width:10px;height:10px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35)}
+.pso-d i.ok{background:var(--win);border-color:var(--win)}.pso-d i.no{background:var(--loss);border-color:var(--loss)}
+.pso-n{font-size:14px;min-height:20px}.pso-n .ok{color:var(--win)}.pso-n .no{color:var(--loss)}
+.pso .btn[hidden]{display:none}
+.wp-go svg{width:18px;height:18px;flex:none}
+.rep-w{position:absolute;inset:0;pointer-events:none;z-index:7}.rep-w .rep-b{pointer-events:auto}

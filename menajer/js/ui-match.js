@@ -252,16 +252,33 @@ function loop() {
   const x = M(); if (!x || !x.playing || x.phase !== 'live') return;
   const now = performance.now(); let dt = Math.min(0.25, (now - (x.last || now)) / 1000); x.last = now;
   if (x.hold > 0) { x.hold -= dt; dt = 0; }
+  if (!(x.hold > 0) && x.repBuf) { const rb = x.repBuf; x.repBuf = null; return startReplay(rb); }
   // tehlikeli bölgede (kaleye yakın) yavaş ve normal hızda oyunu biraz daha ağırlaştır: pozisyonlar okunabilsin
   const bx = x.m.ball ? x.m.ball.x : 52; const near = bx < 30 || bx > 75; const mid = bx > 38 && bx < 67 && !x.m.ball.flight; const slow = x.speed <= 1 && near ? 0.62 : x.speed === 2 && near ? 0.8 : x.speed <= 2 && mid ? 1.35 : 1;
   x.acc += dt * SPEEDS[x.speed][0] * slow;
   let steps = 0;
-  const ST = 0.1; while (x.acc >= ST && steps < 900 && x.phase === 'live' && !(x.hold > 0)) { snap(); x.m.step(ST); x.acc -= ST; steps++; if (x.m.state !== 'play') break; }
+  const ST = 0.1; while (x.acc >= ST && steps < 900 && x.phase === 'live' && !(x.hold > 0)) { snap(); x.m.step(ST); recFrame(x); x.acc -= ST; steps++; if (x.m.state !== 'play') break; }
   paint(clamp(x.acc / ST, 0, 1));
   updHud(); crowdTick(now);
   const st = x.m.state;
   if (st === 'ht' || st === 'etb' || st === 'ft') { x.playing = false; x.acc = 0; drawCtl(); return phaseBreak(st); }
   x.raf = requestAnimationFrame(() => { x.last = x.last || performance.now(); loop(); });
+}
+// ---------------- gol tekrarı ----------------
+function capFrame(m) { const ps = []; for (const t of m.teams) for (const p of t.on) ps.push([p, p.x, p.y, p.kickT, p.diveT, p.fallT, p.stunUntil, p.out]); const b = m.ball; return { t: m.t, ps, b: [b.x, b.y, b.z || 0], own: b.owner, fl: b.flight, poss: m.poss }; }
+function putFrame(m, f) { for (const [p, px, py, kt, dv, fa, su, out] of f.ps) { p.x = px; p.y = py; p.kickT = kt; p.diveT = dv; p.fallT = fa; p.stunUntil = su; p.out = out; } m.t = f.t; const b = m.ball; b.x = f.b[0]; b.y = f.b[1]; b.z = f.b[2]; b.owner = f.own; b.flight = f.fl; m.poss = f.poss; }
+function recFrame(x) { const r = x.rec = x.rec || []; r.push(capFrame(x.m)); if (r.length > 90) r.shift(); if (x.wantRep) { x.wantRep = false; x.repBuf = r.slice(-62); } }
+function startReplay(buf) {
+  const x = M(), m = x.m; const live = capFrame(m); x.phase = 'replay'; let i = 0, acc = 0, last = performance.now();
+  const host = document.querySelector('.ptch'); let el = null; if (host) { el = document.createElement('div'); el.className = 'rep-w'; host.appendChild(el); } if (el) el.innerHTML = `<div class="rep-b"><span class="rep-dot"></span>Tekrar<button class="rep-skip" id="repSkip">Geç</button></div>`;
+  const end = () => { if (x.phase !== 'replay') return; putFrame(m, live); x.prev = null; if (el) el.remove(); x.phase = 'live'; x.last = performance.now(); paint(1); if (x.playing) loop(); };
+  const sk = document.getElementById('repSkip'); if (sk) sk.onclick = end;
+  const step = () => { if (x.phase !== 'replay' || M() !== x) return; const now = performance.now(); acc += Math.min(0.1, (now - last) / 1000) * 6.5; last = now;
+    while (acc >= 1 && i < buf.length - 1) { acc -= 1; i++; }
+    if (i >= buf.length - 1) { setTimeout(end, 600); return; }
+    putFrame(m, buf[i]); const pv = buf[i - 1] || buf[i]; const pr = x.prev = {}; for (const [p, px, py] of pv.ps) pr[p.id] = [px, py]; pr.ball = pv.b.slice(); putFrame(m, buf[i]);
+    paint(clamp(acc, 0, 1)); requestAnimationFrame(step); };
+  putFrame(m, buf[0]); requestAnimationFrame(step);
 }
 function snap() { const x = M(); const pr = x.prev = x.prev || {}; for (const t of x.m.teams) for (const p of t.on) pr[p.id] = [p.x, p.y]; pr.ball = [x.m.ball.x, x.m.ball.y, x.m.ball.z || 0]; }
 const FXT = { drib: ['Çalım!', '#7FE3AE'], beat: ['Geçti', '#7FE3AE'], tackle: ['Top kaptı', '#9ACFFF'], int: ['Araya girdi', '#9ACFFF'], foul: ['Faul', '#FFB866'], save: ['Kurtarış', '#9ACFFF'], block: ['Blok', '#9ACFFF'], miss: ['Auta', '#FF8A82'], duel: ['', ''] };
@@ -273,7 +290,7 @@ function onEvent(ev) {
     else if (mn >= 70 && !x.cBoo && hg < ag && mood < 0.15) { x.cBoo = 1; m.say(Game.crowdLine('boo70', x), 'crowd'); crowdMood('boo'); if (!x.fast && x.speed < 3) Crowd.Snd.boo(); }
     else if (mn >= 60 && !x.cPr && hg <= ag && mood > -0.5) { x.cPr = 1; m.say(Game.crowdLine('pressure', x), 'crowd'); } }
   crowdEv(ev);
-  if (ev.type === 'goal') { const mine = ev.side === x.side; flash(mine ? 'GOL!' : 'Gol', `${esc(ev.sn || ev.name)}${ev.astName ? ` <span class="mu" style="font-size:15px">· asist ${esc(Game.shortN(ev.astName))}</span>` : ''}`, mine); if (x.speed < 3) x.hold = 1.8; }
+  if (ev.type === 'goal') { const mine = ev.side === x.side; flash(mine ? 'GOL!' : 'Gol', `${esc(ev.sn || ev.name)}${ev.astName ? ` <span class="mu" style="font-size:15px">· asist ${esc(Game.shortN(ev.astName))}</span>` : ''}`, mine); if (x.speed < 3) { x.hold = 1.8; if (!x.fast && x.rec && x.rec.length > 20) x.wantRep = true; } }
   if (ev.type === 'injury' && ev.side === x.side && x.phase === 'live' && !x.fast) { x.playing = false; drawCtl(); UI.toast(`${esc(ev.name)} sakatlandı! Değişiklik yapmalısın.`, 4500); setTimeout(() => subsSheet(ev.pid), 300); }
   if ((ev.type === 'sendoff' || (ev.type === 'card' && (ev.card === 'red' || ev.card === 'red2'))) && x.speed < 3) { flash('Kırmızı kart', esc(ev.name || ''), false, true); x.hold = 1.4; }
   if (ev.type === 'pen' && x.speed < 3) { flash('Penaltı!', '', ev.side === x.side); x.hold = 1.2; }
@@ -766,6 +783,38 @@ function phaseBreak(st) {
   finalScreen();
 }
 function pensShow(done) {
+  const x = M(), m = x.m, P = m.pens; const sc = [0, 0], marks = [[], []]; let i = 0;
+  const ptch = document.querySelector('.ptch'); if (!ptch || !x.cv) return pensSheet(done);
+  try { UI.closeSheet(); } catch (e) {}
+  const tk = document.getElementById('mtick'); if (tk) tk.style.display = 'none';
+  ptch.insertAdjacentHTML('beforeend', `<div class="pso" id="pso"><div class="pso-h">Penaltı atışları</div><div class="pso-r"><span class="pso-t">${crest(x.fx.h, 22)}<b>${esc(m.teams[0].short)}</b></span><span class="pso-d" id="pd0"></span><b class="pso-s" id="pss">0–0</b><span class="pso-d" id="pd1"></span><span class="pso-t r"><b>${esc(m.teams[1].short)}</b>${crest(x.fx.a, 22)}</span></div><div class="pso-n" id="psn"></div><button class="btn pri" id="psg" hidden>Devam</button></div>`);
+  const t0 = m.t; const all = m.teams.flatMap(t => t.on.filter(p => !p.out));
+  const gks = [m.gk(0), m.gk(1)];
+  const dots = s => { const a = marks[s]; const n = Math.max(5, a.length); return Array.from({ length: n }, (_, k) => `<i class="${a[k] == null ? '' : a[k] ? 'ok' : 'no'}"></i>`).join(''); };
+  const upd = (txt) => { document.getElementById('pss').textContent = sc[0] + '–' + sc[1]; document.getElementById('pd0').innerHTML = dots(0); document.getElementById('pd1').innerHTML = dots(1); if (txt != null) document.getElementById('psn').innerHTML = txt; };
+  // diziliş: oyuncular orta yuvarlakta, kaleci kalede
+  const lineUp = (kick, side) => { let k = 0; for (const p of all) { if (p === kick.p || p === gks[1 - side]) continue; if (p.slot === 'GK') { p.x = 84; p.y = p.side ? 46 : 22; continue; } p.x = 52.5 + (p.side ? 2.2 : -2.2) + ((k % 3) - 1) * 0.9; p.y = 24 + (k * 1.9) % 20; k++; p.kickT = -9; p.diveT = -9; p.fallT = -9; } };
+  const play = () => {
+    if (i >= P.seq.length) { upd(`<b>${esc(m.teams[P.winner].short)}</b> penaltılarla kazandı!`); const b = document.getElementById('psg'); b.hidden = false; b.onclick = () => { m.t = t0; done(); }; return; }
+    const k = P.seq[i++]; const tm = m.teams[k.side]; const p = tm.on.find(q => q.id === k.pid) || tm.on[0]; const gk = gks[1 - k.side]; const kick = { p };
+    lineUp(kick, k.side); upd(`${esc(k.sn)} topun başında`);
+    const b = m.ball; b.owner = null; b.flight = null; b.x = 94; b.y = 34; b.z = 0; gk.x = 104.6; gk.y = 34; gk.diveT = -9;
+    const side = Math.random() < 0.5 ? -1 : 1, gkSide = k.ok ? -side : (Math.random() < 0.6 ? side : -side), saved = !k.ok && gkSide === side;
+    const tgt = k.ok ? [105.6, 34 + side * (1.6 + Math.random() * 1.6), 0.4 + Math.random() * 1.6] : saved ? [104.4, 34 + side * 2.3, 0.6] : [106.5, 34 + side * (4.4 + Math.random() * 1.5), Math.random() < 0.5 ? 2.9 : 0.3];
+    const T0 = performance.now(); let kicked = false;
+    const fr = () => { if (M() !== x) return; const e = (performance.now() - T0) / 1000; m.t = t0 + 100 + i * 10 + e;
+      if (e < 1.6) { const u = Math.min(1, e / 1.4); p.x = 89 + u * 4.4; p.y = 31.2 + u * 2.6; }
+      else { if (!kicked) { kicked = true; p.kickT = m.t; gk.diveT = m.t + 0.05; } const f = Math.min(1, (e - 1.6) / 0.42);
+        b.x = 94 + (tgt[0] - 94) * f; b.y = 34 + (tgt[1] - 34) * f; b.z = tgt[2] * Math.sin(f * Math.PI * 0.5) * (saved ? 1 : 1);
+        gk.y = 34 + gkSide * Math.min(2.6, (e - 1.65) * 7); if (saved && f >= 1) { b.x = 101 - (e - 2.05) * 4; b.y = 34 + side * (3 + (e - 2.05) * 6); b.z = 0; }
+        if (e > 2.05 && !k.done) { k.done = true; if (k.ok) sc[k.side]++; marks[k.side].push(!!k.ok); upd(`${esc(k.sn)}: <b class="${k.ok ? 'ok' : 'no'}">${k.ok ? 'Gol' : saved ? 'Kaleci kurtardı' : 'Kaçırdı'}</b>`); try { crowdMood(k.ok === (k.side === x.side) ? 'cheer' : 'boo'); } catch (er) {} } }
+      x.prev = null; paint(1);
+      if (e < 3.4) requestAnimationFrame(fr); else play(); };
+    requestAnimationFrame(fr);
+  };
+  upd('Atışlar başlıyor'); setTimeout(play, 700);
+}
+function pensSheet(done) {
   const x = M(), m = x.m, p = m.pens; let i = 0;
   const pn = UI.sheet(`<h2>Penaltı atışları</h2><div class="board" style="margin:12px 0"><div class="tm">${crest(x.fx.h, 28)}<b class="ell">${esc(m.teams[0].short)}</b></div><div class="sc" id="pss">0<i></i>0</div><div class="tm r"><b class="ell">${esc(m.teams[1].short)}</b>${crest(x.fx.a, 28)}</div></div><div class="card flat list" id="psl"></div><button class="btn pri wide" style="margin-top:12px" id="psg" disabled>Devam</button>`, { lock: true });
   const sc = [0, 0];

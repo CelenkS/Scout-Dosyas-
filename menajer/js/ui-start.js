@@ -189,7 +189,7 @@ UI.renderStart = function () {
     </svg></div>
     <header class="sm-head"><div class="sm-mark"><span class="mk">M</span><span><small>2026/27 sezonu</small></span></div><div class="sm-hr"><button class="sm-lnk" data-act="credits">Veri ve lisanslar</button></div></header>
     <main class="sm-main"><div class="sm-left">
-      <div class="sm-hero"><h1>Menajer</h1><p>${keys.length ? `${keys.length} kariyer kayıtlı. Kaldığın yerden devam edebilir ya da yeni bir hikâye başlatabilirsin.` : 'Gerçek ülkeler, kurgusal kulüpler ve oyuncular: her kariyer yeni bir dünya. Alt liglerden kıta kupalarına; taktiğini kur, altyapından yıldız çıkar, yönetimi ikna et.'}</p></div>
+      <div class="sm-hero"><h1>Menajer</h1><p>${keys.length ? `${keys.length} kariyer kayıtlı. Kaldığın yerden devam edebilir ya da yeni bir hikâye başlatabilirsin.` : 'Gerçek kulüp ve oyuncularla ya da her kariyerde yeniden üretilen sanal bir dünyada başla. Alt liglerden kıta kupalarına; taktiğini kur, altyapından yıldız çıkar, yönetimi ikna et.'}</p></div>
       <div class="sm-tiles">
         ${lastCard}
         <button class="tl tl-new" data-act="newcareer"><span class="tl-ic">${ic('plus')}</span><b>Yeni kariyer</b><span class="tl-d">Karakterini oluştur, geçmişini ve yeteneklerini seç.</span></button>
@@ -242,8 +242,28 @@ function fitPool(p) { // havuz küçülürse fazlayı en yüksekten geri al
   let over = spent(p) - pool(p);
   while (over > 0) { const k = Game.MATTR.map(a => a.k).sort((a, b) => p.at[b] - p.at[a])[0]; p.at[k]--; over--; }
 }
-UI.act('newcareer', () => { NC.step = 0; NC.p = newProfile(); NC.mode = 'club'; document.getElementById('app').innerHTML = `<div class="boot"><div class="boot-mark">M</div><div class="boot-t">Yeni dünya oluşturuluyor…</div></div>`; setTimeout(async () => { await Game.newWorld(); draw(); }, 30); });
-UI.act('quick', () => { NC.p = newProfile(); NC.p.name = QNAMES[(Math.random() * QNAMES.length) | 0]; Object.assign(NC.p.at, PRESETS[4][1]); fitPool(NC.p); fillPool(NC.p, PRESETS[4][1]); NC.step = 4; NC.mode = 'club'; draw(); });
+// dünya seçimi: gerçek veri (sabit kulüp ve oyuncular) ya da her kariyerde yeni üretilen kurgusal dünya; kayıtlar kendi dünyasıyla açılır, ikisi karışmaz
+function worldPick(quick) {
+  NC.quick = !!quick;
+  app().innerHTML = `<div class="sm-wrap sm-page"><header class="sm-head"><button class="sm-back" data-act="home0">${ic('back')}<span>Ana menü</span></button><div class="sm-mark"><span class="mk">M</span><span><b>${quick ? 'Hızlı başlangıç' : 'Yeni kariyer'}</b><small>Hangi dünyada çalışacaksın?</small></span></div></header>
+    <div class="wp-grid">
+      <button class="wp-c wp-real" data-act="ncworld" data-v="real"><span class="wp-k">Gerçek dünya</span><b>Gerçek kulüpler, gerçek oyuncular</b><p>Bildiğin ligler, kulüpler ve kadrolar 2026/27 sezonu başındaki haliyle. Her kariyer aynı başlangıçtan açılır.</p><ul><li>38 lig, 670 kulüp</li><li>22.000+ gerçek oyuncu</li><li>Gerçek kadrolar ve stadyumlar</li></ul><span class="wp-go">Gerçek dünyayı seç ${ic('next')}</span></button>
+      <button class="wp-c wp-fic" data-act="ncworld" data-v="fic"><span class="wp-k">Sanal dünya</span><b>Gerçek ülkeler, kurgusal kulüpler</b><p>Kulüpler, oyuncular, derbiler ve kupalar her kariyer için baştan üretilir. Kimseyi tanımazsın, her şeyi gözlemcilerin keşfeder.</p><ul><li>Her kariyerde yeni dünya</li><li>Alt ligler ve kıta kupaları</li><li>Kurgusal oyuncular ve armalar</li></ul><span class="wp-go">Sanal dünyayı seç ${ic('next')}</span></button>
+    </div></div>`;
+  UI.bind(app());
+}
+UI.act('newcareer', () => worldPick(false));
+UI.act('quick', () => worldPick(true));
+UI.act('ncworld', d => {
+  const real = d.v === 'real'; const quick = NC.quick;
+  app().innerHTML = `<div class="boot"><div class="boot-mark">M</div><div class="boot-t">${real ? 'Gerçek dünya yükleniyor…' : 'Yeni dünya oluşturuluyor…'}</div></div>`;
+  setTimeout(async () => {
+    if (real) { Game.resetWorld(); await Game.loadWorld('real'); } else await Game.newWorld();
+    NC.p = newProfile(); NC.mode = 'club';
+    if (quick) { NC.p.name = QNAMES[(Math.random() * QNAMES.length) | 0]; Object.assign(NC.p.at, PRESETS[4][1]); fitPool(NC.p); fillPool(NC.p, PRESETS[4][1]); NC.step = 4; } else NC.step = 0;
+    draw();
+  }, 30);
+});
 
 function preview(p) {
   const rep = Game.startRep(p.past, p.lic); const ag = 2026 - p.born - (p.bm > 6 ? 1 : 0);

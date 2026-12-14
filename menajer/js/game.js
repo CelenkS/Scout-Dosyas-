@@ -40,11 +40,17 @@ const Game = { W: null, S: null, listeners: [] };
 Game.fmtDate = fmtDate; Game.money = money; Game.addDays = addDays; Game.STATUS = STATUS; Game.TRAIN_FOCUS = TRAIN_FOCUS; Game.IND_FOCUS = IND_FOCUS;
 
 // ---------------- dünya yükleme ----------------
-Game.loadWorld = async function () {
-  if (Game.W) return Game.W;
-  if (!Game.RAW) { const r = await fetch('data/db.json'); Game.RAW = JSON.stringify(await r.json()); }
-  Game.W = DB.build(JSON.parse(Game.RAW)); return Game.W;
+// seed verilirse kurgusal dünya üretilir; 'real' yalnızca eski (gerçek veri) kayıtlar içindir
+Game.loadWorld = async function (seed) {
+  if (seed === undefined) seed = Game.W ? Game.W.seed : (Number(localStorage.getItem('menajer_seed')) || 20260701);
+  if (Game.W && Game.W.seed === seed) return Game.W;
+  if (seed === 'real') {
+    if (!Game.RAW) { const r = await fetch('data/db.json'); Game.RAW = JSON.stringify(await r.json()); }
+    Game.W = DB.build(JSON.parse(Game.RAW)); Game.W.seed = 'real'; return Game.W;
+  }
+  Game.W = DB.build(WorldGen.gen(seed)); Game.W.seed = seed; return Game.W;
 };
+Game.newWorld = function () { const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0 || 7; localStorage.setItem('menajer_seed', seed); Game.W = null; Game.S = null; return Game.loadWorld(seed); };
 Game.P = id => Game.W.players[id];
 Game.C = id => Game.W.clubs[id];
 Game.L = id => Game.W.leagues[id];
@@ -54,7 +60,7 @@ Game.age = p => DB.ageAt(p.dob, new Date(Game.S ? Game.S.date + 'T12:00:00Z' : D
 // ---------------- kariyer ----------------
 Game.newCareer = function (profile, clubId) {
   const W = Game.W;
-  const S = Game.S = { ver: 2, attrV: 3, manager: profile.name, me: { name: profile.name, nat: profile.nat || 'Türkiye', born: profile.born || 1985, past: profile.past, lic: profile.lic, style: profile.style || 'balanced', rep: Game.startRep(profile.past, profile.lic), hist: [], at: Object.assign({}, profile.at || {}), av: Object.assign({}, profile.av || {}), dob: profile.dob || null },
+  const S = Game.S = { ver: 2, attrV: 3, seed: W.seed, manager: profile.name, me: { name: profile.name, nat: profile.nat || 'Türkiye', born: profile.born || 1985, past: profile.past, lic: profile.lic, style: profile.style || 'balanced', rep: Game.startRep(profile.past, profile.lic), hist: [], at: Object.assign({}, profile.at || {}), av: Object.assign({}, profile.av || {}), dob: profile.dob || null },
     club: null, unemployed: true, date: '2026-07-01', season: 2026, id: 1, inbox: [], news: [], fixtures: {}, transfers: [], offers: [], shortlist: [], hist: [], trophies: [], apps: [], jobOffers: [],
     tactic: E.DEFAULT_TACTIC(), lineup: null, bench: null, captain: null,
     fam: { form: {}, poss: 0.55, press: 0.55, sp: 0.45 }, train: { focus: 'bal', int: 1, ind: {} },
@@ -73,9 +79,9 @@ Game.expectation = function (cid) {
   const n = lg.clubs.length;
   if (rank === 1) return { k: 'title', n: 'Şampiyonluk', pos: 1 };
   if (rank <= 3) return { k: 'top3', n: 'İlk 3', pos: 3 };
-  if (rank <= Math.max(5, Math.round(n * 0.3))) return { k: 'europe', n: lg.tier === 2 ? 'Üst lige çıkma' : 'Avrupa kupaları', pos: lg.tier === 2 ? 3 : Math.max(5, Math.round(n * 0.3)) };
+  if (rank <= Math.max(5, Math.round(n * 0.3))) return { k: 'europe', n: lg.tier >= 2 ? 'Üst lige çıkma' : 'Avrupa kupaları', pos: lg.tier >= 2 ? 3 : Math.max(5, Math.round(n * 0.3)) };
   if (rank <= Math.round(n * 0.6)) return { k: 'mid', n: 'Orta sıralar', pos: Math.round(n * 0.6) };
-  return { k: 'stay', n: lg.tier === 2 ? 'Ligde kalmak' : 'Küme düşmemek', pos: n - (lg.tier === 2 ? 4 : 3) };
+  return { k: 'stay', n: lg.tier >= 2 ? 'Ligde kalmak' : 'Küme düşmemek', pos: n - (lg.tier >= 2 ? 4 : 3) };
 };
 
 // ---------------- kadro yardımcıları ----------------
@@ -202,8 +208,8 @@ Game.table = function (lid) {
 };
 Game.zones = function (lid) {
   const lg = Game.L(lid), n = lg.clubs.length;
-  if (lg.tier === 2) return [{ from: 1, to: 2, k: 'up', n: 'Üst lige çıkış' }, { from: 3, to: 3, k: 'up2', n: 'Üst lige çıkış (3.)' }, { from: n - 2, to: n, k: 'down', n: 'Küme düşme' }];
   const hasT2 = Object.values(Game.W.leagues).some(l => l.top === lid);
+  if (lg.tier >= 2) { const z = [{ from: 1, to: 2, k: 'up', n: 'Üst lige çıkış' }, { from: 3, to: 3, k: 'up2', n: 'Üst lige çıkış (3.)' }]; if (hasT2) z.push({ from: n - 2, to: n, k: 'down', n: 'Küme düşme' }); return z; }
   const z = [{ from: 1, to: 1, k: 'cl', n: 'Şampiyon' }];
   if (n >= 16) z.push({ from: 2, to: 4, k: 'eu', n: 'Avrupa kupaları' });
   if (hasT2) z.push({ from: n - 2, to: n, k: 'down', n: 'Küme düşme' });
@@ -363,7 +369,7 @@ Game.weekly = function () {
   for (const fm in f.form) if (fm !== form) f.form[fm] = clamp(f.form[fm] - 0.004, 0.3, 1);
   // maaşlar
   { const w = Game.squad(me.id).reduce((s, p) => s + p.wage, 0); me.wages = w; me.balance -= w; }
-  me.balance += Math.round(me.wages * 0.62 + me.rep * 4500 * (Game.L(me.lg).tier === 2 ? 0.4 : 1)); // TV, sponsor, ticari
+  me.balance += Math.round(me.wages * 0.62 + me.rep * 4500 * (Game.L(me.lg).tier === 2 ? 0.4 : Game.L(me.lg).tier >= 3 ? 0.15 : 1)); // TV, sponsor, ticari
   Game.updateMorale();
   // söz takibi
   S.tenure = S.tenure || {}; for (const p of Game.squad(S.club)) S.tenure[p.id] = (S.tenure[p.id] || 0) + 1 / 52;
@@ -546,7 +552,7 @@ Game.interest = function (p, buyer) {
   // oyuncunun kulübe gelme isteği 0..1
   const from = Game.C(p.club), to = Game.C(buyer); if (!from) return 0.9;
   const dr = (to.rep - from.rep) / 35; const amb = p.ps.amb / 20;
-  let v = 0.55 + dr * (0.4 + amb * 0.5) - (Game.L(to.lg).tier === 2 && Game.L(from.lg).tier === 1 ? 0.25 : 0);
+  let v = 0.55 + dr * (0.4 + amb * 0.5) - (Game.L(to.lg).tier > Game.L(from.lg).tier ? 0.25 * (Game.L(to.lg).tier - Game.L(from.lg).tier) : 0);
   if (p.wantAway) v += 0.2; if (Game.age(p) >= 31) v += 0.1;
   return clamp(v, 0.02, 0.98);
 };
@@ -654,7 +660,7 @@ Game.renewContract = function (pid, wage, years) {
 
 // ---------------- altyapı ----------------
 Game.genYouth = function (n, quality) {
-  const S = Game.S, c = Game.myClub(); const pool = DB.NAMES[{ TR1: 'TR', TR2: 'TR', GB1: 'GB', GB2: 'GB', ES1: 'ES', ES2: 'ES', IT1: 'IT', IT2: 'IT', L1: 'DE', L2: 'DE', FR1: 'FR', FR2: 'FR' }[c.lg] || 'TR'];
+  const S = Game.S, c = Game.myClub(); const hn = Game.W.fic && Game.homeNat(c.lg); const pool = hn ? WorldGen.poolOf(hn) : DB.NAMES[{ TR1: 'TR', TR2: 'TR', GB1: 'GB', GB2: 'GB', ES1: 'ES', ES2: 'ES', IT1: 'IT', IT2: 'IT', L1: 'DE', L2: 'DE', FR1: 'FR', FR2: 'FR' }[c.lg] || 'TR'];
   const out = [];
   for (let i = 0; i < n; i++) {
     const pos = ['GK', 'CB', 'CB', 'LB', 'RB', 'DM', 'CM', 'CM', 'AM', 'LW', 'RW', 'ST', 'ST'][Math.floor(rnd() * 13)];
@@ -703,12 +709,12 @@ Game.seasonEnd = function () {
   }
   for (const m of Object.values(W.mgr)) if (m.club && m.club !== 'me') { const c = Game.C(m.club); if (c && c.lastPos) m.rep = clamp(m.rep + (c.lastPos <= 3 ? 2 : c.lastPos > Game.L(c.lg).clubs.length - 3 ? -3 : 0), 5, 99); }
   // şampiyonlar haberleri
-  for (const lg of Object.values(W.leagues)) { const t = Game.table(lg.id); if (t[0] && lg.tier === 1 && ['TR1', 'GB1', 'ES1', 'IT1', 'L1', 'FR1'].includes(lg.id)) Game.news(`${Game.C(t[0].id).name} ${lg.name} şampiyonu!`, `${Game.C(t[0].id).name}, ${t[0].pts} puanla sezonu zirvede tamamladı.`); }
+  for (const lg of Object.values(W.leagues)) { const t = Game.table(lg.id); if (t[0] && lg.tier === 1 && ['TR1', 'GB1', 'ES1', 'IT1', 'L1', 'FR1'].includes(lg.id) || t[0] && S.club && Game.C(S.club).lg === lg.id) Game.news(`${Game.C(t[0].id).name} ${lg.name} şampiyonu!`, `${Game.C(t[0].id).name}, ${t[0].pts} puanla sezonu zirvede tamamladı.`); }
   // küme düşme / çıkma
   S.movers = [];
-  for (const lg2 of Object.values(W.leagues).filter(l => l.tier === 2)) {
-    const top = W.leagues[lg2.top]; const t1 = Game.table(top.id), t2 = Game.table(lg2.id);
-    const k = 3; const down = t1.slice(-k).map(x => x.id), up = t2.slice(0, k).map(x => x.id);
+  const mv = Object.values(W.leagues).filter(l => l.tier >= 2 && W.leagues[l.top]).map(lg2 => { const t1 = Game.table(lg2.top), t2 = Game.table(lg2.id); return { lg2, down: t1.slice(-3).map(x => x.id), up: t2.slice(0, 3).map(x => x.id) }; });
+  for (const { lg2, down, up } of mv) {
+    const top = W.leagues[lg2.top];
     down.forEach(id => { top.clubs = top.clubs.filter(x => x !== id); lg2.clubs.push(id); W.clubs[id].lg = lg2.id; });
     up.forEach(id => { lg2.clubs = lg2.clubs.filter(x => x !== id); top.clubs.push(id); W.clubs[id].lg = top.id; });
     S.movers.push({ lg: top.id, down, up });
@@ -775,13 +781,13 @@ Game.save = async function (slot) {
   const data = Game.serialize();
   await idbPut(slot, data);
   const meta = JSON.parse(localStorage.getItem('menajer_meta') || '{}');
-  meta[slot] = { club: Game.S.club ? Game.myClub().name : 'Boşta', cid: Game.S.club, date: Game.S.date, manager: Game.S.manager, ts: Date.now(), lg: Game.S.club ? Game.L(Game.myClub().lg).name : '', av: Game.S.me && Game.S.me.av, rep: Game.S.me && Game.S.me.rep, season: Game.S.season, started: (meta[slot] && meta[slot].started) || Date.now() };
+  meta[slot] = { club: Game.S.club ? Game.myClub().name : 'Boşta', cid: Game.S.club, col: Game.S.club ? Game.myClub().color : null, col2: Game.S.club ? Game.myClub().color2 : null, date: Game.S.date, manager: Game.S.manager, ts: Date.now(), lg: Game.S.club ? Game.L(Game.myClub().lg).name : '', av: Game.S.me && Game.S.me.av, rep: Game.S.me && Game.S.me.rep, season: Game.S.season, started: (meta[slot] && meta[slot].started) || Date.now() };
   localStorage.setItem('menajer_meta', JSON.stringify(meta));
 };
-Game.resetWorld = function () { Game.W = Game.RAW ? DB.build(JSON.parse(Game.RAW)) : null; Game.S = null; };
+Game.resetWorld = function () { Game.W = null; Game.S = null; };
 Game.load = async function (slot) {
-  Game.resetWorld(); await Game.loadWorld();
   const data = await idbGet(slot); if (!data) return false;
+  Game.resetWorld(); await Game.loadWorld(data.S.seed != null ? data.S.seed : 'real');
   const W = Game.W;
   const base = W.players; W.players = {};
   for (const p of data.players) { if (Array.isArray(p.a)) { const o = {}; DB.ALL.forEach((k, i) => o[k] = p.a[i]); p.a = o; } p.hist = p.hist || []; p.st = p.st || { apps: 0, goals: 0, ast: 0, mins: 0, rsum: 0, yc: 0, rc: 0, motm: 0 }; p.inj = p.inj || 0; p.ban = p.ban || 0;

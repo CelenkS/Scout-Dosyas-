@@ -1686,3 +1686,4 @@ select.cs-native{display:none!important}
 .pi-seg button{padding:5px 10px;font-size:12.5px;border-radius:8px;color:var(--tx2);white-space:nowrap}.pi-seg button.on{background:var(--gold);color:var(--goldInk);font-weight:700}
 .pi-alt{gap:8px}
 @media(max-width:700px){.pi-roles{grid-template-columns:1fr}.pi-q{flex-wrap:wrap}.pi-top .btn{display:none}}
+.mt-shg button.on{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 16%,var(--s2));box-shadow:inset 0 0 0 1px var(--gold)}

@@ -161,17 +161,19 @@ const fmtD = d => d ? Game.fmtDate(d) : '';
 const NATS = ['Türkiye', 'Almanya', 'Arjantin', 'Avusturya', 'Azerbaycan', 'Belçika', 'Bosna-Hersek', 'Brezilya', 'Bulgaristan', 'Danimarka', 'Fransa', 'Gürcistan', 'Hırvatistan', 'Hollanda', 'İngiltere', 'İrlanda', 'İskoçya', 'İspanya', 'İsveç', 'İsviçre', 'İtalya', 'Japonya', 'Kanada', 'Kolombiya', 'KKTC', 'Macaristan', 'Meksika', 'Norveç', 'Polonya', 'Portekiz', 'Romanya', 'Rusya', 'Sırbistan', 'Slovenya', 'Ukrayna', 'Uruguay', 'ABD', 'Yunanistan', 'Galler', 'Çekya'];
 const QNAMES = ['Kerem Aydın', 'Murat Ersoy', 'Emre Kaplan', 'Serkan Uçar', 'Onur Tekin', 'Barış Gündoğdu', 'Levent Saraç', 'Tolga Erdem'];
 const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-const clubCol = cid => { const c = cid && Game.C(cid); return c ? c.color : null; };
+const SVM = {}; // kayıt kartları: her kariyerin dünyası ayrı, renk ve arma kayıttan okunur
+const clubCol = cid => { const m = SVM[cid]; if (m) return m.col || null; const c = cid && Game.C(cid); return c ? c.color : null; };
+const mCrest = (m, s) => m.col ? `<span class="crest" style="--s:${s}px">${UI.shield({ id: 'm' + m.cid + s, color: m.col, color2: m.col2, name: m.club })}</span>` : (DB.crestUrl({ id: m.cid }) ? `<span class="crest" style="--s:${s}px"><img src="${DB.crestUrl({ id: m.cid })}" alt="" referrerpolicy="no-referrer"></span>` : '');
 
 // ---------------- ana menü ----------------
 UI.renderStart = function () {
   document.documentElement.style.setProperty('--club', '#2D6BE4');
   document.documentElement.style.setProperty('--kit1', '#2D6BE4'); document.documentElement.style.setProperty('--kit2', '#F2B33D');
-  const saves = Game.saves(); const keys = Object.keys(saves).sort((a, b) => saves[b].ts - saves[a].ts);
+  const saves = Game.saves(); for (const k in saves) if (saves[k].cid) SVM[saves[k].cid] = saves[k]; const keys = Object.keys(saves).sort((a, b) => saves[b].ts - saves[a].ts);
   const last = keys[0] && saves[keys[0]];
   const lastCard = last ? `<button class="tl tl-last" data-act="load" data-k="${keys[0]}" style="--cc:${clubCol(last.cid) || '#2D6BE4'}">
       <span class="tl-k">Kaldığın yerden devam et</span>
-      <span class="tl-lc">${last.cid ? UI.crest(last.cid, 84) : `<span class="tl-free">${ic('job')}</span>`}
+      <span class="tl-lc">${last.cid ? mCrest(last, 84) : `<span class="tl-free">${ic('job')}</span>`}
         <span><b class="tl-club">${esc(last.club)}</b><span class="tl-sub">${esc(last.lg || 'Kulüpsüz')}</span></span></span>
       <span class="tl-meta"><span><small>Oyun tarihi</small><b>${fmtD(last.date)}</b></span><span><small>Menajer</small><b>${esc(last.manager)}</b></span><span><small>Son kayıt</small><b>${ago(last.ts)}</b></span></span>
       <span class="tl-go">Devam et ${ic('next')}</span>
@@ -187,7 +189,7 @@ UI.renderStart = function () {
     </svg></div>
     <header class="sm-head"><div class="sm-mark"><span class="mk">M</span><span><small>2026/27 sezonu</small></span></div><div class="sm-hr"><button class="sm-lnk" data-act="credits">Veri ve lisanslar</button></div></header>
     <main class="sm-main"><div class="sm-left">
-      <div class="sm-hero"><h1>Menajer</h1><p>${keys.length ? `${keys.length} kariyer kayıtlı. Kaldığın yerden devam edebilir ya da yeni bir hikâye başlatabilirsin.` : 'Gerçek kulüpler ve kadrolarla 2026/27 sezonu. Taktiğini kur, soyunma odasını yönet, yönetimi ikna et.'}</p></div>
+      <div class="sm-hero"><h1>Menajer</h1><p>${keys.length ? `${keys.length} kariyer kayıtlı. Kaldığın yerden devam edebilir ya da yeni bir hikâye başlatabilirsin.` : 'Gerçek ülkeler, kurgusal kulüpler ve oyuncular: her kariyer yeni bir dünya. Alt liglerden kıta kupalarına; taktiğini kur, altyapından yıldız çıkar, yönetimi ikna et.'}</p></div>
       <div class="sm-tiles">
         ${lastCard}
         <button class="tl tl-new" data-act="newcareer"><span class="tl-ic">${ic('plus')}</span><b>Yeni kariyer</b><span class="tl-d">Karakterini oluştur, geçmişini ve yeteneklerini seç.</span></button>
@@ -204,11 +206,11 @@ UI.renderStart = function () {
 function saveCard(k, s) {
   return `<div class="svc" style="--cc:${clubCol(s.cid) || '#2D6BE4'}"><button class="svc-b" data-act="load" data-k="${k}">
     <span class="svc-av">${avatar(s.av, { shadow: false, club: clubCol(s.cid) })}</span>
-    <span class="grow"><b>${esc(s.manager)}</b><span class="svc-c">${s.cid ? UI.crest(s.cid, 20) : ''}${esc(s.club)}</span><span class="svc-m">${fmtD(s.date)} · ${ago(s.ts)}</span></span></button>
+    <span class="grow"><b>${esc(s.manager)}</b><span class="svc-c">${s.cid ? mCrest(s, 20) : ''}${esc(s.club)}</span><span class="svc-m">${fmtD(s.date)} · ${ago(s.ts)}</span></span></button>
     <button class="svc-x" data-act="delsave" data-k="${k}" aria-label="Kaydı sil">${ic('x')}</button></div>`;
 }
 UI.act('loadlist', function () {
-  const saves = Game.saves(); const keys = Object.keys(saves).sort((a, b) => saves[b].ts - saves[a].ts);
+  const saves = Game.saves(); for (const k in saves) if (saves[k].cid) SVM[saves[k].cid] = saves[k]; const keys = Object.keys(saves).sort((a, b) => saves[b].ts - saves[a].ts);
   app().innerHTML = `<div class="sm-wrap sm-page"><header class="sm-head"><button class="sm-back" data-act="home0">${ic('back')}<span>Ana menü</span></button><div class="sm-mark"><span class="mk">M</span><span><b>Kariyer yükle</b><small>${keys.length} kayıt</small></span></div></header>
     ${keys.length ? `<div class="sv-grid">${keys.map(k => saveCard(k, saves[k])).join('')}</div>` : `<div class="sv-empty"><b>Kayıtlı kariyer yok</b><p class="mu">Yeni bir kariyer başlattığında burada görünecek. Oyun her iki haftada bir otomatik kaydedilir.</p><button class="btn pri" data-act="newcareer">Yeni kariyer</button></div>`}
   </div>`;
@@ -217,8 +219,8 @@ UI.act('loadlist', function () {
 UI.act('home0', () => UI.renderStart());
 UI.act('credits', function () {
   UI.sheet(`<h2>Veri ve lisanslar</h2><div class="tx2 sm" style="line-height:1.65">
-    <p>Kulüp, oyuncu, piyasa değeri ve sözleşme verileri Transfermarkt kaynaklı açık veri setinden (transfermarkt-datasets, CC0) alınmıştır. Veri seti 6 Temmuz 2026 tarihinde güncellenmeyi bıraktığı için 2026 yaz transferlerinin bir kısmı eksik olabilir.</p>
-    <p>Oyuncu özellikleri, yetenek ve potansiyel değerleri bu verilerden (piyasa değeri, en yüksek değer, yaş, milli maç ve oynama süreleri) türetilir; gerçek değerlendirme değildir.</p>
+    <p>Oyundaki kulüpler, oyuncular, teknik direktörler, başkanlar ve stadyumlar kurgusaldır; her yeni kariyerde yeniden üretilir. Gerçek kişi ve kulüplerle olası benzerlikler tesadüfidir. Ülkeler ve şehirler gerçektir.</p>
+    <p>Lig güçleri ve uyruk dağılımları, Transfermarkt kaynaklı açık veri setindeki (transfermarkt-datasets, CC0) toplu istatistiklerden ayarlanmıştır. Eski sürümde başlatılmış kariyerler gerçek veriyle açılmaya devam eder.</p>
     <p>Yazı tipleri: Outfit, Barlow Semi Condensed ve Barlow Condensed (SIL Open Font License).</p></div>`);
 });
 
@@ -240,7 +242,7 @@ function fitPool(p) { // havuz küçülürse fazlayı en yüksekten geri al
   let over = spent(p) - pool(p);
   while (over > 0) { const k = Game.MATTR.map(a => a.k).sort((a, b) => p.at[b] - p.at[a])[0]; p.at[k]--; over--; }
 }
-UI.act('newcareer', () => { NC.step = 0; NC.p = newProfile(); NC.mode = 'club'; draw(); });
+UI.act('newcareer', () => { NC.step = 0; NC.p = newProfile(); NC.mode = 'club'; document.getElementById('app').innerHTML = `<div class="boot"><div class="boot-mark">M</div><div class="boot-t">Yeni dünya oluşturuluyor…</div></div>`; setTimeout(async () => { await Game.newWorld(); draw(); }, 30); });
 UI.act('quick', () => { NC.p = newProfile(); NC.p.name = QNAMES[(Math.random() * QNAMES.length) | 0]; Object.assign(NC.p.at, PRESETS[4][1]); fitPool(NC.p); fillPool(NC.p, PRESETS[4][1]); NC.step = 4; NC.mode = 'club'; draw(); });
 
 function preview(p) {

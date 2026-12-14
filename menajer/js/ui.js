@@ -44,11 +44,18 @@ UI.ic = ic;
 
 // ---------------- ortak bileşenler ----------------
 const initials = n => String(n).split(' ').filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+// arma deseni kulübe sabit: çapraz bant, dikey çizgiler, yarım, yatay bant, şerit, dörtlü, kenar
+const SHP = ['<path d="M-4 30 44 12v8L-4 38z" fill="C"/>', '<path d="M8 0h6v46H8zM20 0h6v46h-6zM32 0h6v46h-6z" fill="C"/>', '<rect x="20" width="20" height="46" fill="C"/>', '<rect y="14" width="40" height="12" fill="C"/>', '<path d="M0 30 20 18 40 30v8L20 26 0 38z" fill="C"/>', '<path d="M0 0h20v23H0zM20 23h20v23H20z" fill="C"/>', '<path d="M20 4 34 8.5v12.5c0 9.5-6 16-14 19.6C12 37 6 30.5 6 21V8.5z" fill="none" stroke="C" stroke-width="3"/>', '<rect x="16" width="8" height="46" fill="C"/>'];
+function shPat(c, c2) { let h = 0; const k = String(c.id) + (c.name || ''); for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0; return SHP[h % SHP.length].replace(/C"/g, c2 + '" opacity=".92"'); }
 function shield(c) {
   const c1 = c.color, c2 = c.color2 || '#fff', ink = lumOf(c1) > 150 ? '#0A1016' : '#fff'; const id = 'sh' + c.id;
-  return `<svg class="shield" viewBox="0 0 40 46"><defs><clipPath id="${id}"><path d="M20 1.5 37 7v14c0 11.5-7.3 19.3-17 23.5C10.3 40.3 3 32.5 3 21V7z"/></clipPath></defs><g clip-path="url(#${id})"><rect width="40" height="46" fill="${c1}"/><path d="M-4 30 44 12v8L-4 38z" fill="${c2}" opacity=".9"/></g><path d="M20 1.5 37 7v14c0 11.5-7.3 19.3-17 23.5C10.3 40.3 3 32.5 3 21V7z" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.4"/><text x="20" y="24" text-anchor="middle" dominant-baseline="middle" font-family="Barlow Semi Condensed,sans-serif" font-weight="800" font-size="${initials(c.name).length > 1 ? 13 : 16}" fill="${ink}" stroke="${c1}" stroke-width="2.4" paint-order="stroke">${esc(initials(c.name))}</text></svg>`;
+  return `<svg class="shield" viewBox="0 0 40 46"><defs><clipPath id="${id}"><path d="M20 1.5 37 7v14c0 11.5-7.3 19.3-17 23.5C10.3 40.3 3 32.5 3 21V7z"/></clipPath></defs><g clip-path="url(#${id})"><rect width="40" height="46" fill="${c1}"/>${shPat(c, c2)}</g><path d="M20 1.5 37 7v14c0 11.5-7.3 19.3-17 23.5C10.3 40.3 3 32.5 3 21V7z" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.4"/><text x="20" y="24" text-anchor="middle" dominant-baseline="middle" font-family="Barlow Semi Condensed,sans-serif" font-weight="800" font-size="${initials(c.name).length > 1 ? 13 : 16}" fill="${ink}" stroke="${c1}" stroke-width="2.4" paint-order="stroke">${esc(initials(c.name))}</text></svg>`;
 }
 UI.shield = shield;
+function metaCrest(m) {
+  if (m.col) return `<span class="crest" style="--s:40px">${shield({ id: 'm' + m.cid, color: m.col, color2: m.col2, name: m.club })}</span>`;
+  const url = DB.crestUrl({ id: m.cid }); return `<span class="crest" style="--s:40px">${url ? `<img src="${url}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span>`;
+}
 function crest(cid, s) {
   const c = Game.C(cid); if (!c) return `<span class="crest" style="--s:${s || 32}px"></span>`;
   const url = DB.crestUrl(c);
@@ -259,7 +266,7 @@ ACTS.menu = function () {
   bind(pn);
 };
 ACTS.save = async function () { closeSheet(); toast('Kaydediliyor…'); try { await Game.save(); toast('Oyun kaydedildi.'); } catch (e) { toast('Kayıt başarısız: ' + esc(e.message)); } };
-ACTS.quit = function () { closeSheet(); confirmBox('Ana menüye dön', 'Kaydedilmemiş ilerleme kaybolur. Önce kaydetmek ister misiniz?', 'Kaydet ve çık', async () => { await Game.save(); Game.resetWorld(); UI.stack = []; UI.renderStart(); }); };
+ACTS.quit = function () { closeSheet(); confirmBox('Ana menüye dön', 'Kaydedilmemiş ilerleme kaybolur. Önce kaydetmek ister misiniz?', 'Kaydet ve çık', async () => { await Game.save(); Game.resetWorld(); await Game.loadWorld(); UI.stack = []; UI.renderStart(); }); };
 
 // ---------------- devam ----------------
 const IMPORTANT = new Set(['offer', 'counter', 'transfer', 'jobOffer', 'board', 'cup', 'youth', 'med', 'staff', 'job', 'scout']);
@@ -339,9 +346,9 @@ UI.renderStart = function () {
   const saves = Game.saves(); const keys = Object.keys(saves).sort((a, b) => saves[b].ts - saves[a].ts);
   app().innerHTML = `<div class="start">
     <div class="sh"><svg class="sh-p" viewBox="0 0 400 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="shg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E6642" stop-opacity="0"/><stop offset=".55" stop-color="#1A5939" stop-opacity=".55"/><stop offset="1" stop-color="#174F33"/></linearGradient></defs><path d="M60 70 L340 70 L420 220 L-20 220 Z" fill="url(#shg)"/><g fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.2"><path d="M60 70 L340 70 L420 220 L-20 220 Z"/><path d="M200 70 L200 220"/><ellipse cx="200" cy="128" rx="58" ry="20"/><path d="M60 70 L36 115 L104 115 L118 70" opacity=".8"/><path d="M340 70 L364 115 L296 115 L282 70" opacity=".8"/></g><g fill="#F2B33D"><circle cx="146" cy="150" r="3"/><circle cx="232" cy="104" r="2.4"/><circle cx="268" cy="168" r="3.2"/><circle cx="96" cy="96" r="2.2"/></g><g fill="#EDF1F4"><circle cx="188" cy="112" r="2.4"/><circle cx="300" cy="96" r="2.2"/><circle cx="130" cy="186" r="3.4"/></g><circle cx="205" cy="140" r="2" fill="#fff"/></svg>
-      <div class="sh-t"><div class="sh-y">2026/27 sezonu</div><h1 class="sh-w">Menajer</h1><p>Gerçek kulüpler, gerçek kadrolar. Taktiğini kur, kadronu yönet, yönetimi ikna et.</p></div></div>
-    <div class="sh-f"><div><b>38</b><span>lig</span></div><div><b>670</b><span>kulüp</span></div><div><b>22.000+</b><span>oyuncu</span></div></div>
-    ${keys.length ? `<h2 style="margin:22px 0 10px">Kariyerine devam et</h2>${keys.map(k => { const s = saves[k]; return `<div class="row" style="margin-bottom:8px"><button class="slotc grow" data-act="load" data-k="${k}" style="margin:0">${s.cid ? crest(s.cid, 40) : `<span class="crest" style="--s:40px"><span class="cf" style="background:var(--s3)">–</span></span>`}<span class="grow"><b style="font:700 18px var(--fh)">${esc(s.club)}</b><div class="mu sm">${esc(s.manager)} · ${fmtD(s.date)}${s.lg ? ' · ' + esc(s.lg) : ''}</div></span>${ic('next')}</button><button class="ibtn" data-act="delsave" data-k="${k}" aria-label="Kaydı sil">${ic('x')}</button></div>`; }).join('')}` : ''}
+      <div class="sh-t"><div class="sh-y">2026/27 sezonu</div><h1 class="sh-w">Menajer</h1><p>Gerçek ülkeler, kurgusal kulüpler ve oyuncular. Her kariyer yeni bir dünya. Taktiğini kur, kadronu yönet, yönetimi ikna et.</p></div></div>
+    <div class="sh-f"><div><b>49</b><span>lig</span></div><div><b>860+</b><span>kulüp</span></div><div><b>25.000+</b><span>oyuncu</span></div></div>
+    ${keys.length ? `<h2 style="margin:22px 0 10px">Kariyerine devam et</h2>${keys.map(k => { const s = saves[k]; return `<div class="row" style="margin-bottom:8px"><button class="slotc grow" data-act="load" data-k="${k}" style="margin:0">${s.cid ? metaCrest(s) : `<span class="crest" style="--s:40px"><span class="cf" style="background:var(--s3)">–</span></span>`}<span class="grow"><b style="font:700 18px var(--fh)">${esc(s.club)}</b><div class="mu sm">${esc(s.manager)} · ${fmtD(s.date)}${s.lg ? ' · ' + esc(s.lg) : ''}</div></span>${ic('next')}</button><button class="ibtn" data-act="delsave" data-k="${k}" aria-label="Kaydı sil">${ic('x')}</button></div>`; }).join('')}` : ''}
     <button class="btn pri wide" style="margin-top:18px;height:52px;font-size:17px" data-act="newcareer">Yeni kariyer başlat</button>
     <p class="mu xs" style="margin-top:22px;line-height:1.6">Oyuncu ve kulüp verileri, piyasa değerleri ve sözleşmeler Transfermarkt açık veri setinden (CC0) alınmıştır; oyuncu özellikleri bu verilerden türetilir.</p>
   </div>`;
@@ -354,7 +361,7 @@ ACTS.load = async function (d) {
 };
 ACTS.delsave = d => confirmBox('Kaydı sil', 'Bu kariyer kalıcı olarak silinecek.', 'Sil', async () => { await Game.deleteSave(d.k); UI.renderStart(); }, true);
 const NC = { step: 0, p: { name: '', nat: 'Türkiye', born: 1988, past: 'pro', lic: 'a', style: 'balanced' }, mode: 'club', lg: 'TR1', club: null };
-ACTS.newcareer = () => { NC.step = 0; NC.club = null; drawNC(); };
+ACTS.newcareer = () => { NC.step = 0; NC.club = null; app().innerHTML = `<div class="boot"><div class="boot-mark">M</div><div class="boot-t">Yeni dünya oluşturuluyor…</div></div>`; setTimeout(async () => { await Game.newWorld(); drawNC(); }, 30); };
 function drawNC() {
   const p = NC.p; const rep = Game.startRep(p.past, p.lic);
   const steps = `<div class="steps">${[0, 1, 2].map(i => `<i class="${i <= NC.step ? 'on' : ''}"></i>`).join('')}</div>`;

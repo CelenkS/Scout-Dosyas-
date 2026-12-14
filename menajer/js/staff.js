@@ -24,7 +24,7 @@ const ATTR = [['tac', 'Taktik bilgi'], ['att', 'Hücum çalıştırma'], ['def',
 const SINGLE = ['asst', 'fit', 'sp', 'att', 'def', 'gk', 'yth', 'phy', 'ana'];
 Game.STAFF_ROLES = ROLES; Game.STAFF_ATTR = ATTR;
 const REGIONS = { TR: ['TR1', 'TR2'], GB: ['GB1', 'GB2'], ES: ['ES1', 'ES2'], IT: ['IT1', 'IT2'], DE: ['L1', 'L2'], FR: ['FR1', 'FR2'] };
-const NAT_N = { TR: 'Türkiye', GB: 'İngiltere', ES: 'İspanya', IT: 'İtalya', DE: 'Almanya', FR: 'Fransa', PT: 'Portekiz', NL: 'Hollanda', BR: 'Brezilya', AR: 'Arjantin', HR: 'Hırvatistan', RS: 'Sırbistan', BE: 'Belçika' };
+const NAT_N = { TR: 'Türkiye', GB: 'İngiltere', ES: 'İspanya', IT: 'İtalya', DE: 'Almanya', FR: 'Fransa', PT: 'Portekiz', NL: 'Hollanda', BR: 'Brezilya', AR: 'Arjantin', HR: 'Hırvatistan', RS: 'Sırbistan', BE: 'Belçika', LA: 'Güney Amerika', PL: 'Polonya', CZ: 'Çekya', YU: 'Balkanlar', RU: 'Rusya', RO: 'Romanya', GR: 'Yunanistan', JP: 'Japonya', KR: 'Güney Kore', AF: 'Afrika', AL: 'Arnavutluk', NO: 'İskandinavya' };
 
 function staffName(nat) {
   const pool = DB.NAMES[nat] || DB.NAMES.TR;
@@ -45,7 +45,7 @@ function genStaff(role, q, nat) {
   s.wage = wageFor(s);
   return s;
 }
-function natOfClub(cid) { const lg = Game.C(cid).lg; for (const n in REGIONS) if (REGIONS[n].includes(lg)) return n; return 'TR'; }
+function natOfClub(cid) { const lg = Game.C(cid).lg; const hn = Game.W.fic && Game.homeNat && Game.homeNat(lg); if (hn && WorldGen.NAT_POOL[hn]) return WorldGen.NAT_POOL[hn]; for (const n in REGIONS) if (REGIONS[n].includes(lg)) return n; return 'TR'; }
 function pastFor(q, role) {
   if (q >= 16) return pick(['Eski milli futbolcu', 'Avrupa\'da 10 yıl çalıştı', 'Üst düzey kulüplerde deneyimli', 'Akademi direktörlüğü yaptı']);
   if (q >= 12) return pick(['Eski profesyonel futbolcu', 'Birinci ligde deneyimli', 'Federasyon kurslarında eğitmen', 'Spor bilimleri doktorası var']);

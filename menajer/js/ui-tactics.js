@@ -334,7 +334,7 @@ UI.matchTac = function (x, m, side, done) {
         <div><small>Bizim plan</small><b>${tac.formation} · ${MN[tac.mentality]}</b></div><div class="op"><small>Rakip plan</small><b>${op.tactic.formation} · ${MN[op.tactic.mentality]}</b></div></div>
       <div class="tabs mt-tabs">${[['ins', 'Talimatlar'], ['roles', 'Roller ve oyuncular'], ['form', 'Diziliş'], ['an', 'Analiz']].map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" data-mt="${k}">${n}</button>`).join('')}</div>`;
     let body = '';
-    if (tab === 'ins') body = `<div class="mt-sh"><h3>Hızlı talimatlar</h3><div class="mt-shg">${SHOUTS.map(s => `<button data-sh="${s.k}"><b>${s.n}</b><span>${s.d}</span></button>`).join('')}</div></div>${UI.tiGrid(tac, 'mtac')}`;
+    if (tab === 'ins') body = `<div class="mt-sh"><h3>Hızlı talimatlar</h3><div class="mt-shg">${SHOUTS.map(s => { const on = Object.keys(s.v).every(k => (tac[k] == null ? false : tac[k]) === s.v[k] || (s.v[k] === false && !tac[k])); return `<button class="${on ? 'on' : ''}" data-sh="${s.k}"><b>${on ? '✓ ' : ''}${s.n}</b><span>${s.d}</span></button>`; }).join('')}</div></div>${UI.tiGrid(tac, 'mtac')}`;
     else if (tab === 'roles') {
       const slots = E.FORMATIONS[tac.formation];
       body = `<div class="mt-roles">${t.on.map((p, i) => { if (p.out) return ''; const s = p.slot; const g = E.slotGroup(s); const code = E.SLOT_POS[s]; const sl = tac.slots[i] || {}; const rid = sl.role || E.DEFAULT_ROLE[g];

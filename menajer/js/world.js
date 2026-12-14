@@ -59,26 +59,28 @@ const STYLES = {
 Game.STYLES = STYLES;
 const NAT_OF_LG = { TR1:'TR', TR2:'TR', GB1:'GB', GB2:'GB', SC1:'GB', ES1:'ES', ES2:'ES', ARG1:'ES', MEX1:'ES', COL1:'ES', IT1:'IT', IT2:'IT', L1:'DE', L2:'DE', A1:'DE', C1:'DE', FR1:'FR', FR2:'FR', BE1:'FR' };
 const NAT_NAME = { TR:'Turkey', GB:'England', ES:'Spain', IT:'Italy', DE:'Germany', FR:'France' };
-function genName(lg, seed) { const pool = DB.NAMES[NAT_OF_LG[lg] || ['TR', 'GB', 'ES', 'IT', 'DE', 'FR'][seed % 6]]; const r = E.mkRng(seed); return [pool.f[Math.floor(r() * pool.f.length)] + ' ' + pool.l[Math.floor(r() * pool.l.length)], pool.n]; }
+const HOME_NAT = {}; if (G.WorldGen) for (const l of G.WorldGen.LEAGUES) HOME_NAT[l[0]] = l[5];
+Game.homeNat = lg => HOME_NAT[lg] || null;
+function genName(lg, seed) { if (Game.W && Game.W.fic && HOME_NAT[lg]) { const P = G.WorldGen.poolOf(HOME_NAT[lg]); const r = E.mkRng(seed); return [P.f[Math.floor(r() * P.f.length)] + ' ' + P.l[Math.floor(r() * P.l.length)], HOME_NAT[lg]]; } const pool = DB.NAMES[NAT_OF_LG[lg] || ['TR', 'GB', 'ES', 'IT', 'DE', 'FR'][seed % 6]]; const r = E.mkRng(seed); return [pool.f[Math.floor(r() * pool.f.length)] + ' ' + pool.l[Math.floor(r() * pool.l.length)], pool.n]; }
 
 Game.initStaff = function () {
   const W = Game.W, S = Game.S; W.mgr = {}; let id = 1;
   const add = (o) => { o.id = id++; o.hist = o.hist || []; o.age = o.age || 40 + Math.floor(rnd() * 22); W.mgr[o.id] = o; return o; };
   for (const c of Object.values(W.clubs)) {
-    let name = COACH_FIX[c.name] || c.coach; let nat = null;
+    let name = W.fic ? c.coach : COACH_FIX[c.name] || c.coach; let nat = c.coachNat || null;
     if (!name) { const g = genName(c.lg, DB.hash('m' + c.id)); name = g[0]; nat = g[1]; }
-    const known = COACH_STYLE[name];
+    const known = W.fic ? null : COACH_STYLE[name];
     const styleKeys = ['balanced', 'balanced', 'tiki', 'gegen', 'counter', 'direct', 'wing', 'bus'];
     const style = known ? known[0] : (c.rep < 45 && rnd() < 0.35 ? (rnd() < 0.5 ? 'bus' : 'counter') : styleKeys[DB.hash(name) % styleKeys.length]);
     const rep = known ? known[2] : clamp(Math.round(c.rep - 6 + (rnd() - 0.5) * 16), 8, 88);
     const m = add({ name, nat: nat || '', rep, style, form: known ? known[1] : null, club: c.id, since: S.date });
     c.mgr = m.id;
-    const ch = CHAIRS[c.name] || genName(c.lg, DB.hash('c' + c.id))[0];
+    const ch = (!W.fic && CHAIRS[c.name]) || genName(c.lg, DB.hash('c' + c.id))[0];
     c.chair = { name: ch, pat: 5 + (DB.hash('pat' + c.id) % 14), amb: clamp(Math.round(c.rep / 5) + (DB.hash('amb' + c.id) % 6), 3, 20) };
     c.bconf = 62; c.exp = null;
   }
-  for (const f of FREE_COACHES) { if (Object.values(W.mgr).some(m => m.name === f[0])) continue; add({ name: f[0], nat: f[1], rep: f[2], style: f[3], form: f[4], club: null }); }
-  for (let i = 0; i < 70; i++) { const g = genName(['TR1', 'GB1', 'ES1', 'IT1', 'L1', 'FR1', 'PO1'][i % 7], 777 + i); add({ name: g[0], nat: g[1], rep: 15 + Math.floor(rnd() * 50), style: Object.keys(STYLES)[i % 7], form: null, club: null }); }
+  if (!W.fic) for (const f of FREE_COACHES) { if (Object.values(W.mgr).some(m => m.name === f[0])) continue; add({ name: f[0], nat: f[1], rep: f[2], style: f[3], form: f[4], club: null }); }
+  for (let i = 0; i < (W.fic ? 90 : 70); i++) { const g = genName(['TR1', 'GB1', 'ES1', 'IT1', 'L1', 'FR1', 'PO1', 'NL1', 'BRA1', 'ARG1'][i % (W.fic ? 10 : 7)], 777 + i + (W.seed | 0)); add({ name: g[0], nat: g[1], rep: W.fic && i < 12 ? 62 + Math.floor(rnd() * 24) : 15 + Math.floor(rnd() * 50), style: Object.keys(STYLES)[i % 7], form: null, club: null }); }
 };
 Game.vacateSome = function () {
   const S = Game.S, W = Game.W; const cs = Object.values(W.clubs).sort(() => Math.random() - 0.5); let n = 0;
@@ -92,7 +94,7 @@ Game.LIC = [ { k:'none', n:'Lisans yok', r:0 }, { k:'c', n:'UEFA C', r:3 }, { k:
 Game.startRep = (past, lic) => 8 + (Game.PAST.find(x => x.k === past) || Game.PAST[0]).r + (Game.LIC.find(x => x.k === lic) || Game.LIC[0]).r;
 Game.repText = r => r >= 85 ? 'Dünya çapında' : r >= 70 ? 'Kıtasal' : r >= 55 ? 'Ulusal' : r >= 40 ? 'Bölgesel' : r >= 25 ? 'Yerel' : 'Tanınmıyor';
 // Kulübün kabul edebileceği en düşük itibar
-Game.needRep = cid => { const c = Game.C(cid); return clamp(Math.round(c.rep - 20 + (Game.L(c.lg).tier === 2 ? -4 : 0)), 0, 99); };
+Game.needRep = cid => { const c = Game.C(cid); return clamp(Math.round(c.rep - 20 + (Game.L(c.lg).tier >= 2 ? -4 : 0)), 0, 99); };
 Game.jobChance = function (cid) {
   const S = Game.S, me = S.me; const c = Game.C(cid);
   const gap = me.rep - Game.needRep(cid);
@@ -253,9 +255,9 @@ Game.sDate = function (md, dw) { const y = +md.slice(0, 2) >= 7 ? Game.S.season 
 const CUP_DATES = ['08-27', '09-24', '10-29', '12-03', '01-14', '02-04', '03-04', '04-22', '05-13'];
 const RNAME = n => ({ 2: 'Final', 4: 'Yarı final', 8: 'Çeyrek final', 16: 'Son 16', 32: 'Son 32', 64: 'Son 64', 128: 'Son 128' })[n] || n + ' takım';
 const EURO = {
-  CL: { n:'Şampiyonlar Ligi', dw: 2, fin: '05-30', finDw: 6, prize: { part: 18.6e6, win: 2.1e6, draw: 0.7e6, po: 1e6, r16: 11e6, qf: 12.5e6, sf: 15e6, f: 18.5e6, champ: 6.5e6 } },
-  EL: { n:'Avrupa Ligi', dw: 4, fin: '05-20', finDw: 3, prize: { part: 4.3e6, win: 0.45e6, draw: 0.15e6, po: 0.3e6, r16: 1.75e6, qf: 2.5e6, sf: 3.3e6, f: 6e6, champ: 4e6 } },
-  ECL: { n:'Konferans Ligi', dw: 4, fin: '05-27', finDw: 3, prize: { part: 3.2e6, win: 0.4e6, draw: 0.13e6, po: 0.2e6, r16: 0.8e6, qf: 1.3e6, sf: 2.5e6, f: 3e6, champ: 2e6 } } };
+  CL: { n:'Avrupa Şampiyonlar Kupası', dw: 2, fin: '05-30', finDw: 6, prize: { part: 18.6e6, win: 2.1e6, draw: 0.7e6, po: 1e6, r16: 11e6, qf: 12.5e6, sf: 15e6, f: 18.5e6, champ: 6.5e6 } },
+  EL: { n:'Avrupa Kupası', dw: 4, fin: '05-20', finDw: 3, prize: { part: 4.3e6, win: 0.45e6, draw: 0.15e6, po: 0.3e6, r16: 1.75e6, qf: 2.5e6, sf: 3.3e6, f: 6e6, champ: 4e6 } },
+  ECL: { n:'Avrupa Federasyon Kupası', dw: 4, fin: '05-27', finDw: 3, prize: { part: 3.2e6, win: 0.4e6, draw: 0.13e6, po: 0.2e6, r16: 0.8e6, qf: 1.3e6, sf: 2.5e6, f: 3e6, champ: 2e6 } } };
 Game.EURO = EURO;
 const EURO_SLOTS = { GB1:[5,2,1], ES1:[5,2,1], IT1:[4,2,1], L1:[4,2,1], FR1:[3,2,1], PO1:[2,2,1], NL1:[2,2,1], BE1:[1,2,1], TR1:[1,2,1], SC1:[1,2,1], A1:[1,1,2], TS1:[1,2,1], C1:[1,1,2], DK1:[1,2,2], GR1:[1,2,2], NO1:[1,2,2], SE1:[0,1,3], PL1:[0,1,3], KR1:[1,1,2], SER1:[1,1,2], RO1:[0,1,3], UKR1:[0,1,2] };
 const LP_DATES = ['09-16', '09-30', '10-21', '11-04', '11-25', '12-09', '01-20', '01-27'];
@@ -266,10 +268,11 @@ Game.setupCups = function () {
   const S = Game.S, W = Game.W; S.cups = {};
   // ülke kupaları
   const byCountry = {};
-  for (const lg of Object.values(W.leagues)) { const key = lg.tier === 1 ? lg.id : lg.top; (byCountry[key] = byCountry[key] || []).push(...lg.clubs); }
+  const rootOf = lg => { let l = lg; for (let k = 0; k < 5 && l.tier > 1 && W.leagues[l.top]; k++) l = W.leagues[l.top]; return l.id; };
+  for (const lg of Object.values(W.leagues)) { const key = rootOf(lg); (byCountry[key] = byCountry[key] || []).push(...lg.clubs); }
   for (const key in byCountry) {
     const teams = byCountry[key].slice().sort((a, b) => Game.C(b).rep - Game.C(a).rep);
-    const id = 'CUP_' + key; const name = CUP_NAMES[CTRY[key]] || CUP_NAMES[key] || (Game.L(key).country + ' Kupası');
+    const id = 'CUP_' + key; const name = W.fic ? Game.L(key).country + ' Kupası' : CUP_NAMES[CTRY[key]] || CUP_NAMES[key] || (Game.L(key).country + ' Kupası');
     const R = Math.ceil(Math.log2(teams.length)); const dates = CUP_DATES.slice(-R).map(md => Game.sDate(md, md === '05-13' ? 3 : 3));
     S.cups[id] = { id, name, type: 'cup', lg: key, teams, rounds: [], ri: 0, dates, winner: null, size: Math.pow(2, R) };
     Game.cupDraw(id);

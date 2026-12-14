@@ -65,7 +65,7 @@ UI.screen('player', function (a) {
     <div><span>Ayak</span><b>${p.foot === 'L' ? 'Sol' : p.foot === 'B' ? 'İki' : 'Sağ'}</b></div>
     <div><span>Değer</span><b>${money(vv)}</b></div>
     <div><span>Sözleşme</span><b>${p.club ? (p.loan ? 'Kiralık' : p.contract) : '–'}</b><em>${money(p.wage)}/hf</em></div></div>
-    <p class="mu xs" style="margin:6px 2px 0">${p.real ? 'Piyasa değeri Transfermarkt verisidir.' : 'Piyasa değeri tahminidir.'}</p>`;
+    <p class="mu xs" style="margin:6px 2px 0">${p.real && !Game.W.fic ? 'Piyasa değeri Transfermarkt verisidir.' : 'Piyasa değeri kulüplerin ve gözlemcilerin tahminidir.'}</p>`;
   // aksiyonlar
   if (mine) h += `<div class="row wrap" style="margin:12px 0;gap:8px"><button class="btn sm" data-act="talk" data-id="${p.id}">${ic('chat')} Konuş</button><button class="btn sm" data-act="renew" data-id="${p.id}">${ic('pen')} Sözleşme</button><button class="btn sm" data-act="pstatus" data-id="${p.id}">Rol: ${statusN(S.status[p.id])}</button><button class="btn sm" data-act="pmore" data-id="${p.id}">Diğer</button></div>`;
   else if (youth) h += `<div class="row wrap" style="margin:12px 0;gap:8px"><button class="btn sm pri" data-act="ypromote" data-id="${p.id}">A takıma al</button><button class="btn sm danger" data-act="yrelease" data-id="${p.id}">Gönder</button></div>`;

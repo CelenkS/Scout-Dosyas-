@@ -114,6 +114,7 @@ function genAttrs(pl, rnd) {
     const cards = (pl.yc + pl.rc * 3) / m90; a.agg += clamp(cards * 8, 0, 4); a.cnc -= clamp(cards * 4, 0, 2);
     a.sta += clamp((pl.mins / Math.max(1, pl.apps) - 65) / 10, -1.5, 1.5);
   }
+  const ar = G.WorldGen && G.WorldGen.archOf(pl); if (ar) for (const k in ar.a) if (a[k] != null && !fixed[k]) a[k] += ar.a[k];
   if (pl.caps > 20) { a.cmp += 1; a.bra += 0.5; a.det += 1; }
   if (pl.ps) a.det += (pl.ps.amb - 10) * 0.25 + (pl.ps.prof - 10) * 0.2;
   if (gk) { a.com += (a.cmd - a.com) * 0.3; a.thr += (a.kic - a.thr) * 0.2; a.ecc = clamp(a.ecc + (rnd() - 0.5) * 6, 1, 20); }
@@ -153,11 +154,14 @@ function valueFor(ca, pa, age, lg) {
 function build(raw) {
   const clubs = {}, players = {}, leagues = {};
   raw.leagues.forEach(([id, name, country, tier, top]) => { leagues[id] = { id, name, country, tier: tier || 1, top: top || null, clubs: [] }; });
-  raw.clubs.forEach(([id, name, lg, val, stad, seats, coach, full]) => {
+  const fic = raw.v === 'fic';
+  raw.clubs.forEach(([id, name, lg, val, stad, seats, coach, full, cnat, c1, c2, str]) => {
     clubs[id] = { id, name, lg, stad, seats: seats || 12000, coach, full, players: [], value: val * 1000 };
+    if (fic) { clubs[id].coachNat = cnat; clubs[id].col = [c1, c2]; clubs[id].str = str; }
     leagues[lg] && leagues[lg].clubs.push(id);
   });
   for (const r of raw.players) {
+    if (!Array.isArray(r)) { if (!clubs[r.club]) continue; r.real = true; players[r.id] = r; clubs[r.club].players.push(r.id); continue; }
     const [id, name, dob, pos, foot, height, nat, value, peak, contract, club, apps, mins, goals, ast, yc, rc, caps, img] = r;
     if (!clubs[club]) continue;
     const pl = { id, name, dob, pos, foot, height, nat, value, peak, contract: contract || (2027 + id % 3), club, apps, mins, goals, ast, yc, rc, caps, img, real: true };
@@ -170,8 +174,8 @@ function build(raw) {
     const lg = leagues[c.lg]; if (!lg) continue;
     const rnd = E.mkRng(hash('club' + c.id));
     const have = {}; const usedLn = new Set(); c.players.forEach(pid => { const p = players[pid]; have[p.pos] = (have[p.pos] || 0) + 1; usedLn.add(String(p.name).split(' ').pop()); });
-    const lvl = LG_LEVEL[c.lg] || null;
-    if (!lvl && c.players.length >= 18) continue;
+    const lvl = fic ? null : LG_LEVEL[c.lg] || null;
+    if (fic || !lvl && c.players.length >= 18) continue;
     const pool = NAMES[LG_NAMES[c.lg]] || NAMES.TR;
     const clubLvl = lvl ? lvl[0] + (lvl[1] - lvl[0]) * (0.35 + rnd() * 0.65) : 80;
     for (const pos in need) {
@@ -203,13 +207,14 @@ function build(raw) {
     c.budget = Math.round(Math.max(2e5, tot * 0.09) / 1e5) * 1e5;
     c.color = clubColor(c);
   }
-  return { clubs, players, leagues };
+  return { clubs, players, leagues, fic, seed: raw.seed };
 }
 function finishPlayer(pl, lg) {
   const rnd = E.mkRng(hash('p' + pl.id));
   pl.age = ageAt(pl.dob, START);
   pl.ca = pl.caT || deriveCA(pl, pl.age, lg); delete pl.caT;
-  pl.pa = derivePA(pl, pl.age, pl.ca, rnd);
+  pl.pa = pl.paT ? Math.max(pl.ca, pl.paT) : derivePA(pl, pl.age, pl.ca, rnd); delete pl.paT;
+  if (!pl.value) { pl.value = Math.round(valueFor(pl.ca, pl.pa, pl.age, lg) * (0.38 + 0.36 * (LG_WAGE[lg] || 0.55)) * (pl.contract <= 2027 ? 0.8 : 1)); pl.peak = pl.value; }
   pl.ps = personality(pl, rnd);
   pl.a = genAttrs(pl, rnd);
   pl.fit = Object.assign({}, FIT[pl.pos] || { CM:1 });
@@ -220,7 +225,7 @@ function finishPlayer(pl, lg) {
   pl.st = { apps:0, goals:0, ast:0, mins:0, rsum:0, yc:0, rc:0, motm:0 };
   pl.hist = [];
 }
-function clubColor(c) { const real = (G.CLUB_COLORS || {})[c.name]; if (real) { c.color2 = real[1]; return real[0]; } c.color2 = '#FFFFFF'; const pal = ['#2D6BE4','#E5484D','#12804F','#F5A524','#7C3AED','#0EA5E9','#DB2777','#111827','#B45309','#0F766E','#9333EA','#DC2626','#1D4ED8','#65A30D']; return pal[hash(c.name) % pal.length]; }
+function clubColor(c) { if (c.col) { c.color2 = c.col[1]; const col = c.col[0]; delete c.col; return col; } const real = (G.CLUB_COLORS || {})[c.name]; if (real) { c.color2 = real[1]; return real[0]; } c.color2 = '#FFFFFF'; const pal = ['#2D6BE4','#E5484D','#12804F','#F5A524','#7C3AED','#0EA5E9','#DB2777','#111827','#B45309','#0F766E','#9333EA','#DC2626','#1D4ED8','#65A30D']; return pal[hash(c.name) % pal.length]; }
 function posFit(pl, code) { if (!code) return 1; return (pl.fit && pl.fit[code]) || (code === 'GK' || pl.pos === 'GK' ? 0.05 : 0.35); }
 function overall(pl) { return pl.ca; }
 function stars(ca) { return clamp(Math.round((ca - 60) / 26 * 2) / 2, 0.5, 5); }

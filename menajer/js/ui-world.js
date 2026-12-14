@@ -11,7 +11,7 @@ UI.screen('comps', function () {
   const comp = UI.tab.comp || myLg;
   const myComps = S.club ? [...new Set(Game.allFixturesOf(S.club).map(m => m.comp))] : [myLg];
   const chips = myComps.map(c => `<button class="chip ${comp === c ? 'on' : ''}" data-tab="${c}" data-tabk="comp">${esc(Game.compName(c))}</button>`).join('') + `<button class="chip" data-act="pickcomp">Diğer turnuvalar</button>`;
-  let h = UI.ph(esc(Game.compName(comp)), Game.L(comp) ? esc(Game.L(comp).country) : (S.cups[comp] && S.cups[comp].type === 'euro' ? 'UEFA' : ''), false) + `<div class="chips" style="margin-bottom:12px">${chips}</div>`;
+  let h = UI.ph(esc(Game.compName(comp)), Game.L(comp) ? esc(Game.L(comp).country) : (S.cups[comp] && S.cups[comp].type === 'euro' ? 'Avrupa' : ''), false) + `<div class="chips" style="margin-bottom:12px">${chips}</div>`;
   if (Game.L(comp)) h += leagueView(comp); else if (S.cups[comp]) h += S.cups[comp].type === 'euro' ? euroView(comp) : cupView(comp);
   return h;
 });

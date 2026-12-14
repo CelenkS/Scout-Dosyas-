@@ -213,11 +213,6 @@ Snd.boo = () => { const ac = Snd.ac; if (!ac || !Snd.on) return; const t = ac.cu
 Snd.whistle = (n, long) => { const ac = Snd.ac; if (!ac || !Snd.on) return; let t = ac.currentTime + 0.05;
   for (let i = 0; i < n; i++) { const d = long && i === n - 1 ? 1.1 : 0.32; const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = 2950; const v = ac.createOscillator(); v.frequency.value = 34; const vg = ac.createGain(); vg.gain.value = 95; v.connect(vg); vg.connect(o.frequency);
     const g = ac.createGain(); env(g, t, 0.02, 0.09, d, 0.06); o.connect(g); g.connect(Snd.master); o.start(t); v.start(t); o.stop(t + d + 0.12); v.stop(t + d + 0.12); t += d + 0.16; } };
-// tezahürat: koro "o-le" motifi (formant filtreli testere dalgalar)
-Snd.chant = (atmo) => { const ac = Snd.ac; if (!ac || !Snd.on) return; const t0 = ac.currentTime + 0.05; const notes = [[0, 220, 0.42], [0.45, 247, 0.42], [0.9, 277, 0.7], [1.7, 247, 0.42], [2.15, 220, 0.9]];
-  const f1 = ac.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 650; f1.Q.value = 3; const f2 = ac.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 1100; f2.Q.value = 4;
-  const out = ac.createGain(); out.gain.value = 0.11 + atmo * 0.12; f1.connect(out); f2.connect(out); out.connect(Snd.master);
-  for (const [dt, fr, d] of notes) for (let v = 0; v < 5; v++) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr * (1 + (Math.random() - 0.5) * 0.025); const g = ac.createGain(); env(g, t0 + dt + Math.random() * 0.05, 0.06, 0.2, d * 0.7, 0.18); o.connect(g); g.connect(f1); g.connect(f2); o.start(t0 + dt); o.stop(t0 + dt + d + 0.4); } };
 Snd.toggle = function () { Snd.on = !Snd.on; try { localStorage.setItem('menajer_snd', Snd.on ? '1' : '0'); } catch (e) {} if (Snd.on) { Snd.init(); Snd.resume(); } else Snd.stop(); return Snd.on; };
 Snd.stop = function () { if (!Snd.amb) return; const t = Snd.ac.currentTime; Snd.amb.gain.setTargetAtTime(0, t, 0.3); if (Snd.rum) Snd.rum.gain.setTargetAtTime(0, t, 0.3); if (Snd.ten) Snd.ten.gain.setTargetAtTime(0, t, 0.3); Snd.riseStop(); };
 

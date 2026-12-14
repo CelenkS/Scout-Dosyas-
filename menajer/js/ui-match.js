@@ -186,7 +186,7 @@ function lockerRoom(ctx, done) {
 }
 
 // ---------------- tribün ve ses ----------------
-const Crowd = window.Crowd || { draw() {}, Snd: { on: false, init() {}, resume() {}, setAmb() {}, roar() {}, ooh() {}, groan() {}, clap() {}, boo() {}, whistle() {}, chant() {}, toggle() { return false; }, stop() {} } };
+const Crowd = window.Crowd || { draw() {}, Snd: { on: false, init() {}, resume() {}, setAmb() {}, roar() {}, ooh() {}, groan() {}, clap() {}, boo() {}, whistle() {}, toggle() { return false; }, stop() {} } };
 const SND_ON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l6 4V6l-6 4z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
 const SND_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l6 4V6l-6 4z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/></svg>';
 if (!window._sndGest) { window._sndGest = 1; const g = () => { if (Crowd.Snd.ac) Crowd.Snd.resume(); }; document.addEventListener('pointerdown', g, true); document.addEventListener('keydown', g, true); }
@@ -218,21 +218,18 @@ function crowdAmb(force) {
 function crowdStart() {
   const x = M(); if (!x) return; const Sd = Crowd.Snd; x.cmood = { k: 'idle', t0: 0 };
   if (Sd.on) { Sd.init(); Sd.resume(); }
-  if (!x.fast) { Sd.whistle(1, true); setTimeout(() => crowdAmb(true), 200); crowdMood('kick'); setTimeout(() => { if (M() === x && Sd.on && x.speed < 3) Sd.chant(crowdState().atmo); }, 1200); }
+  if (!x.fast) { Sd.whistle(1, true); setTimeout(() => crowdAmb(true), 200); crowdMood('kick'); }
   const i = document.getElementById('mstdi'); if (i) { const st = crowdState(); i.innerHTML = `<b>${(x.att ? x.att.n : 0).toLocaleString('tr-TR')}</b> seyirci · %${Math.round(st.fill * 100)} dolu · ${Game.atmoText ? Game.atmoText(st.atmo) : ''}`; }
 }
 function crowdTick(now) {
   const x = M(); if (!x) return; const cv = document.getElementById('mstd');
   if (cv && now - (x.stT || 0) > 33) { x.stT = now; try { Crowd.draw(cv, crowdState(), x.cmood || { k: 'idle' }, now); } catch (e) {} }
-  if (now - (x.ambT || 0) > 250) { x.ambT = now; crowdAmb();
-    // tezahürat: ateşli tribün, önde ya da baskıdayken; hızlı modda yok
-    const m = x.m, hg = m.teams[0].st.goals, ag = m.teams[1].st.goals, st = crowdState();
-    if (x.speed < 3 && Crowd.Snd.on && now - (x.chT || 0) > 22000 && Math.random() < 0.08 * st.atmo * (hg >= ag ? 1.4 : 0.6) * (0.4 + st.fill)) { x.chT = now; Crowd.Snd.chant(st.atmo); } }
+  if (now - (x.ambT || 0) > 250) { x.ambT = now; crowdAmb(); }
 }
 function crowdEv(ev) {
   const x = M(); if (!x || x.fast) return; const Sd = Crowd.Snd; const quiet = x.speed >= 3 || x.phase === 'replay';
   const m = x.m, hg = m.teams[0].st.goals, ag = m.teams[1].st.goals;
-  if (ev.type === 'goal') { if (ev.side === 0) { crowdMood('cheer'); Sd.net(); Sd.roar(hg - ag <= 1 && m.minute() > 75 || (crowdState().derby)); setTimeout(() => { if (M() === x && Sd.on) Sd.chant(Math.min(1, crowdState().atmo + 0.15)); }, 4200); }
+  if (ev.type === 'goal') { if (ev.side === 0) { crowdMood('cheer'); Sd.net(); Sd.roar(hg - ag <= 1 && m.minute() > 75 || (crowdState().derby)); }
     else { crowdMood('away'); Sd.net(); Sd.groan(); Sd.duck(5); Sd.awayRoar(); setTimeout(() => Sd.clap(1.5, 0.1), 2600); if (hg < ag && x.att && x.att.mood < 0.2) setTimeout(() => { crowdMood('boo'); Sd.boo(); }, 3200); } return; }
   if (quiet) return;
   if (ev.type === 'shot') { Sd.kick(ev.header ? 0.2 : 0.4 + Math.min(0.6, ev.xg)); if (ev.side === 0) Sd.rise(Math.min(1, 0.25 + ev.xg * 1.6)); return; }

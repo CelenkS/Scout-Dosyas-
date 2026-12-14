@@ -2138,3 +2138,10 @@ select.cs-native{display:none!important}
 :root[data-theme=light] .top{background:linear-gradient(180deg,rgba(237,241,244,.97) 75%,rgba(237,241,244,0))}
 :root[data-theme=light] body::before{opacity:.55}
 :root[data-theme=light] .tick,:root[data-theme=light] .mh,:root[data-theme=light] .nw-hero,:root[data-theme=light] .lr-box{--tx:#EEF2F5;--tx2:#C3CFD9;--mu:#9DB0C0;--goldT:#F4C542;--pg:#7FE3AE;--pr:#FF8A82}
+/* maç öncesi: kadro ve taktik */
+.pm-xi{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:16px;align-items:start}
+.pm-xi>.sb-pitch{max-width:560px;width:100%}
+.sb-f em.pm-ov{background:none;padding:0;right:-14px;top:-6px}
+.sb-f em.pm-ov .ovn{font-size:11px;min-width:24px;height:18px}
+.pm-side .seg button{font-size:12.5px;padding:0 4px}
+@media (max-width:860px){.pm-xi{grid-template-columns:1fr}}

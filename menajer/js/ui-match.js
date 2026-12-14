@@ -31,7 +31,7 @@ const spdGet = () => { try { const r = localStorage.getItem('menajer_speed'); co
 UI.openMatch = function (fx) {
   const S = Game.S;
   const side = fx.h === S.club ? 0 : 1;
-  UI.match = { hl: hlGet(), zoom: (() => { try { const v = localStorage.getItem('menajer_zoom'); return v == null ? 1 : +v; } catch (e) { return 1; } })(), view: (() => { try { return localStorage.getItem('menajer_view') || '2d'; } catch (e) { return '2d'; } })(), fx, side, phase: 'pre', m: null, speed: spdGet(), playing: false, tab: 'comm', preTab: 'opp', shown: 0, pressDone: {}, talks: {} };
+  UI.match = { hl: hlGet(), zoom: (() => { try { const v = localStorage.getItem('menajer_zoom'); return v == null ? 1 : +v; } catch (e) { return 1; } })(), view: (() => { try { return localStorage.getItem('menajer_view') || '2d'; } catch (e) { return '2d'; } })(), fx, side, phase: 'pre', m: null, speed: spdGet(), playing: false, tab: 'comm', preTab: 'xi', shown: 0, pressDone: {}, talks: {} };
   window.scrollTo(0, 0);
   drawPre();
 };
@@ -44,7 +44,7 @@ function drawPre() {
   const xi = Game.myXI(); const bench = Game.myBench();
   const missing = xi.filter(p => !p).length;
   const press = S.pendingPress && S.pendingPress.fx && S.pendingPress.fx.d === fx.d ? S.pendingPress : null;
-  const tabsL = [['opp', 'Rakip raporu'], ['xi', 'Kadron'], ...(press ? [['press', 'Basın toplantısı']] : [])];
+  const tabsL = [['xi', 'Kadro ve taktik'], ['opp', 'Rakip raporu'], ...(press ? [['press', 'Basın toplantısı']] : [])];
   let body = '';
   if (x.preTab === 'opp') {
     const oc = Game.C(oppId());
@@ -57,9 +57,19 @@ function drawPre() {
       <div class="mu xs" style="margin-top:8px">Bizim taktik: ${S.tactic.formation} · ${['Çok defansif', 'Defansif', 'Dengeli', 'Hücum', 'Çok hücum'][S.tactic.mentality]} · Uyum %${Math.round(Game.familiarity().overall * 100)}</div></div></div>`;
   } else if (x.preTab === 'xi') {
     const slots = E.FORMATIONS[S.tactic.formation];
-    body = `${missing ? `<div class="card" style="border-color:var(--loss)">İlk 11'de ${missing} eksik mevki var.</div>` : ''}<div class="grid2"><div class="card flat list">${xi.map((p, i) => p ? `<div class="li"><span class="posb pos-${UI.posGrp(E.SLOT_POS[slots[i]])}">${UI.POS_TR[E.SLOT_POS[slots[i]]]}</span>${face(p, 32)}<span class="grow ell"><button class="xlk-b xlk" data-m="prof" data-id="${p.id}">${esc(p.name)}</button></span><span class="num xs" style="color:${UI.condCol(p.cond)}">%${Math.round(p.cond)}</span><i class="mood" style="background:${UI.moodCol(p.morale)}"></i>${ovr(p)}</div>` : '').join('')}</div>
-      <div><div class="card flat list">${bench.map(p => `<div class="li">${posB(p.pos)}<span class="grow ell sm"><button class="xlk-b xlk" data-m="prof" data-id="${p.id}">${esc(p.name)}</button></span><span class="num xs" style="color:${UI.condCol(p.cond)}">%${Math.round(p.cond)}</span>${ovr(p)}</div>`).join('')}</div>
-      <button class="btn wide" style="margin-top:10px" data-m="edit">${ic('tactic')} Taktik ve kadroyu düzenle</button></div></div>`;
+    const sxy = sl => { const [a, b] = E.slotBase(S.tactic.formation, sl); return [6 + b / 68 * 88, 7 + (100 - (a / 92) * 100) * 0.84]; };
+    const chip = (p, i) => { if (!p) return ''; const [cx, cy] = sxy(slots[i]); const c = Math.round(p.cond); const na = !Game.avail(p);
+      return `<button class="sb-c" data-m="prof" data-id="${p.id}" style="left:${cx}%;top:${cy}%"><span class="sb-f">${face(p, 40)}<em class="pm-ov">${UI.ovrN ? UI.ovrN(p, E.SLOT_POS[slots[i]]) : ''}</em></span><b class="ell">${esc(Game.shortN(p.name))}</b><span class="sb-pc"><i style="width:${c}%;background:${UI.condCol(c)}"></i></span><small>${na ? `<span class="tag inj">${p.ban ? 'Cezalı' : 'Sakat'}</span>` : UI.POS_TR[E.SLOT_POS[slots[i]]] || ''}</small></button>`; };
+    const MEN = ['Çok defansif', 'Defansif', 'Dengeli', 'Hücum', 'Çok hücum'];
+    const asst = (UI.assistBox ? UI.assistBox() : '').replace(/data-act="autoxi"/g, 'data-m="pxauto"');
+    body = `${missing ? `<div class="card" style="border-color:var(--loss)">İlk 11'de ${missing} eksik mevki var.</div>` : ''}<div class="pm-xi"><div class="sb-pitch">${pitchLinesV()}${xi.map(chip).join('')}</div>
+      <div class="pm-side"><div class="card"><h3 style="margin-bottom:10px">Taktik</h3>
+        <label class="mu xs">Diziliş</label><select id="pxF" class="inp" style="width:100%;margin:4px 0 10px">${Object.keys(E.FORMATIONS).map(f => `<option ${f === S.tactic.formation ? 'selected' : ''}>${f}</option>`).join('')}</select>
+        <label class="mu xs">Mentalite</label><div class="seg" style="margin-top:4px">${MEN.map((n, k) => `<button class="${S.tactic.mentality === k ? 'on' : ''}" data-pxm="${k}">${n.replace('Çok ', 'Ç. ')}</button>`).join('')}</div>
+        <div class="mu xs" style="margin-top:8px">Uyum %${Math.round(Game.familiarity().overall * 100)} · Rakip: ${esc(rep.style.n)}</div>
+        <div class="row" style="gap:8px;margin-top:12px"><button class="btn sm grow" data-m="pxauto">En iyi 11</button><button class="btn sm grow" data-m="edit">${ic('tactic')} Detaylı düzenle</button></div></div>
+        ${asst}
+        <div class="card flat list" style="margin-top:12px"><div class="li"><b class="sm">Yedekler</b></div>${bench.map(p => `<div class="li">${posB(p.pos)}<span class="grow ell sm"><button class="xlk-b xlk" data-m="prof" data-id="${p.id}">${esc(p.name)}</button></span><span class="num xs" style="color:${UI.condCol(p.cond)}">%${Math.round(p.cond)}</span>${ovr(p)}</div>`).join('')}</div></div></div>`;
   } else {
     body = `<div class="card pr-launch"><div class="row" style="gap:16px;align-items:flex-start"><span class="pr-mic big">${ic('chat')}</span><div class="grow"><h3 style="margin:0 0 4px">${press.derby ? 'Derbi öncesi basın toplantısı' : 'Maç öncesi basın toplantısı'}</h3><p class="mu sm" style="margin:0 0 10px">${press.qs.length} gazeteci soru sormak için bekliyor. Cevapların oyuncuların, yönetimin ve taraftarın sana bakışını etkiler.</p>
       <ul class="pr-topics">${press.qs.map(q => `<li><b>${esc(q.outlet)}</b><span>${esc(q.q)}</span></li>`).join('')}</ul></div></div>
@@ -74,6 +84,8 @@ function drawPre() {
   </div>`;
   const root = app();
   root.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { x.preTab = b.dataset.pt; drawPre(); });
+  root.querySelectorAll('[data-pxm]').forEach(b => b.onclick = () => { S.tactic.mentality = +b.dataset.pxm; drawPre(); });
+  { const sel = root.querySelector('#pxF'); if (sel) sel.onchange = () => { UI.changeFormation(sel.value, true); drawPre(); }; }
   root.querySelectorAll('[data-pq]').forEach(b => b.onclick = () => { const qi = +b.dataset.pq; S.pendingPress.qs[qi].a = S.pendingPress.qs[qi].a; x.pressDone[qi] = Game.answerPress(qi, +b.dataset.pa); if (Object.keys(x.pressDone).length >= press.qs.length) S.pendingPress = null; drawPre(); });
   bindM(root);
 }
@@ -86,6 +98,7 @@ const MA = {
   prof(d) { try { Crowd.Snd.stop(); } catch (e) {}  const x = UI.match; UI.match = null; UI._resumeMatch = x; x.preTabKeep = x.preTab; UI.go('player', { id: +d.id }); UI.toast('Profile baktıktan sonra alttaki "Maça dön" düğmesine dokun.', 4000); },
   club(d) { try { Crowd.Snd.stop(); } catch (e) {}  const x = UI.match; UI.match = null; UI._resumeMatch = x; x.preTabKeep = x.preTab; UI.go('clubView', { id: +d.id }); UI.toast('İnceledikten sonra alttaki "Maça dön" düğmesine dokun.', 4000); },
   edit() { try { Crowd.Snd.stop(); } catch (e) {}  UI.match.resume = true; const x = UI.match; UI.match = null; UI._resumeMatch = x; UI.go('tactics'); UI.toast('Düzenlemeyi bitirince alttaki "Maça git" düğmesine dokun.', 4500); },
+  pxauto() { const S = Game.S; S.lineup = Game.pickXI(Game.squad(S.club).filter(p => Game.avail(p)), S.tactic.formation).map(p => p && p.id); S.bench = null; UI.toast('En güçlü 11 seçildi.'); drawPre(); },
   pressgo() { const pr = Game.S.pendingPress; UI.pressRoom(pr, () => { M().preTab = 'opp'; drawPre(); }); },
   skippress() { Game.S.pendingPress = null; Game.S.board.conf = clamp(Game.S.board.conf - 1, 0, 100); M().preTab = 'opp'; drawPre(); },
   totalk() { const x = M(); x.m = Game.buildMatch(x.fx); x.att = Game.attendance(x.fx); x.m.on(onEvent); talkSheet('pre', () => { try { x.m.say(Game.crowdLine('kickoff', x), 'crowd'); } catch (e) {} startLive(); }); },

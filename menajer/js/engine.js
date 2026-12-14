@@ -692,6 +692,7 @@ MP.decide = function (p) {
     if (ax < 40 && tac.buildUp === 'short') { if (d > 28) w *= 0.35; else if (d < 20) w *= 1.3; }
     if (ax < 45 && tac.buildUp === 'long' && rx - ax > 28) w *= 2.2;
     if (r.slot === 'GK') w *= 0.35;
+    if (ax < 38 && press < 3.5 && ps < 0.85 && (isGK || /CB|LB|RB|WB|DM/.test(p.slot))) w *= ps * ps * (press < 2 ? 0.6 : 0.85);
     if (!isGK && ax > 30 && ax < 78 && rx > ax + 6) w *= 1.2; // orta alanda ileri oyna
     if (team.st.goals > this.teams[oppSide].st.goals && this.t * CLK > 80 * 60 && rx < ax) w *= 1.3;
     // aynı oyuncuya hemen geri pas (verkaç dışında) ve kendi ceza sahası önünde yatay pas: kötü karar
@@ -768,7 +769,7 @@ MP.decide = function (p) {
   }
   // ---- uzaklaştır
   // baskı altında kendi yarısında güvenli oyna: uzaklaştır / uzun oyna
-  if (!thr && ax < 38 && (press < 3.2 || (isGK && !p.inHands))) { const danger = ax < 22 ? 2.2 : ax < 30 ? 1.4 : 0.8; cands.push({ k: 'clear', w: 0.32 * danger * (press < 1.5 ? 2.4 : press < 2.4 ? 1.5 : 1) * (tac.passing === 2 ? 1.5 : tac.passing === 0 ? 0.6 : 1) * (isGK ? 1.5 : 1) }); }
+  if (!thr && ax < 38 && (press < 3.2 || (isGK && !p.inHands))) { const danger = ax < 22 ? 2.2 : ax < 30 ? 1.4 : 0.8; cands.push({ k: 'clear', w: 0.32 * danger * (press < 1.5 ? 2.4 : press < 2.4 ? 1.5 : 1) * (tac.passing === 2 ? 1.5 : tac.passing === 0 ? 0.6 : 1) * (isGK ? 1.5 : 1) * (/CB|LB|RB|WB/.test(p.slot) && press < 2.4 ? 1.6 : 1) }); }
   if (!cands.length) cands.push({ k: 'clear', w: 1 });
   // seçim: karar özelliği yüksekse en iyiyi daha sık seçer
   const sharp = (0.75 + this.eff(p, 'dec') / 20 * 0.7 * (0.8 + 0.2 * team.fam)) * (tac.tempo === 2 ? 0.85 : 1);
@@ -975,7 +976,9 @@ MP.doShot = function (p, ax, ay, header, ctx) {
   const gk = this.gk(1 - side);
   const gkS = gk ? (this.eff(gk, 'ref') * 0.45 + this.eff(gk, 'oo') * (longR ? 0.1 : 0.3) + this.eff(gk, 'han') * 0.15 + this.eff(gk, 'pos') * (longR ? 0.3 : 0.1)) : 5;
   const sk = longR && !header ? 0.34 + Math.pow(skill / 20, 1.5) * 1.35 : 0.42 + Math.pow(skill / 20, 1.3) * 1.04;
-  const goalP = clamp(xg * (0.8 + xg * 0.9) * 0.33 * sk * (1.3 - gkS / 20 * 0.62), 0.004, 0.9); // net fırsatlar daha sık gole döner, zayıf şutlar daha az
+  const shD0 = hyp(L - ax, ay - CY), giftS = this.t < this.giftUntil[side];
+  const nearK = header ? 1 : shD0 < 12 ? 1 + (12 - shD0) * 0.035 : 1; // kale önünde net vuruş: forvet affetmez
+  const goalP = clamp(xg * (0.8 + xg * 0.9) * 0.33 * sk * (1.3 - gkS / 20 * 0.62) * nearK * (giftS ? 1.45 : 1), 0.004, 0.9); // net fırsatlar daha sık gole döner, zayıf şutlar daha az
   // blok
   let blockP = 0; for (const o of this.active(1 - side)) { if (o === gk) continue; const [ox, oy] = this.tp(side, o.x, o.y); if (ox > ax && ox < L) { const [dl] = segDist(ox, oy, ax, ay, L, CY); if (dl < 1.3) blockP += 0.15; } }
   blockP = clamp(blockP, 0, 0.45) * (header ? 0.3 : 1);
@@ -998,7 +1001,7 @@ MP.doShot = function (p, ax, ay, header, ctx) {
   }
   // isabet mesafeye bağlı: kale önünden vuruş çoğunlukla çerçeveyi bulur, uzaktan şut daha sık dışarı gider
   const shD = hyp(L - ax, ay - CY);
-  const onP = clamp(0.74 - shD * 0.022 + (skill / 20 - 0.6) * 0.38 + (header ? -0.06 + (this.eff(p, 'hea') / 20 - 0.6) * 0.15 : 0) - (press < 1.6 ? 0.08 : 0), 0.14, 0.84);
+  const onP = clamp(0.74 + (shD < 12 && !header ? (12 - shD) * 0.012 : 0) - shD * 0.022 + (skill / 20 - 0.6) * 0.38 + (header ? -0.06 + (this.eff(p, 'hea') / 20 - 0.6) * 0.15 : 0) - (press < 1.6 ? 0.08 : 0), 0.14, 0.84);
   const roll = this.rng();
   { const D = this.dbg; const xs = xg * XGC; if (xs > 0.3) D.bc = (D.bc || 0) + 1; if (shD < 11) D.cl = (D.cl || 0) + 1; if (roll < goalP) { if (xs > 0.3) D.bcG = (D.bcG || 0) + 1; if (shD < 11) D.clG = (D.clG || 0) + 1; } else if (roll < goalP + onP * (1 - goalP)) { if (shD < 11) D.clS = (D.clS || 0) + 1; } }
   const gkLine = (yy) => this.fp(side, L - 0.8, clamp(yy, CY - 3.4, CY + 3.4));

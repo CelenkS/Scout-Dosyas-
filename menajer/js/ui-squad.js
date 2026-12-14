@@ -293,17 +293,18 @@ UI.act('ttog', d => setTac(t => t[d.k] = !t[d.k]));
 UI.act('spopt', d => setTac(t => t.sp[d.k] = parseV(d.v)));
 UI.act('sptog', d => setTac(t => t.sp[d.k] = !t.sp[d.k]));
 UI.act('autoxi', () => { const S = Game.S; S.lineup = Game.pickXI(Game.squad(S.club), S.tactic.formation).map(p => p && p.id); S.bench = null; UI.render(); UI.toast('En güçlü 11 seçildi.'); });
+UI.changeFormation = changeFormation;
 UI.act('formpick', () => {
   const S = Game.S;
   const pn = UI.sheet(`<h2 style="margin-bottom:12px">Diziliş</h2><div class="formgrid">${Object.keys(E.FORMATIONS).map(f => `<button class="fcard ${S.tactic.formation === f ? 'on' : ''}" data-f="${f}">${formSvg(f)}<b>${f}</b><span>%${Math.round((S.fam.form[f] || 0.35) * 100)} uyum</span></button>`).join('')}</div><p class="mu sm" id="fdesc" style="margin-top:12px">${FORM_DESC[S.tactic.formation] || ''}</p>`);
   pn.querySelectorAll('.fcard').forEach(b => b.onclick = () => { const f = b.dataset.f; UI.closeSheet(); changeFormation(f); });
 });
-function changeFormation(f) {
+function changeFormation(f, quiet) {
   const S = Game.S; const cur = Game.myXI().filter(Boolean);
   setTac(t => { t.formation = f; t.slots = []; });
   const pick = Game.pickXI(cur, f); const used = new Set(pick.filter(Boolean).map(p => p.id));
   const rest = Game.squad(S.club).filter(p => !used.has(p.id)); const fill = Game.pickXI(rest, f);
-  S.lineup = pick.map((p, i) => (p || fill[i] || {}).id); S.bench = null; UI.st.slot = null; UI.render();
+  S.lineup = pick.map((p, i) => (p || fill[i] || {}).id); S.bench = null; UI.st.slot = null; if (!quiet) UI.render();
   UI.toast(`${f} dizilişine geçildi. Bu dizilişte uyum %${Math.round((S.fam.form[f] || 0.35) * 100)}.`);
 }
 // oyuncu talimatları: taktik ekranı ve maç içi aynı arayüzü kullanır

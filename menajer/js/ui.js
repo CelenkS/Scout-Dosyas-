@@ -158,7 +158,7 @@ UI.render = function () {
       <button class="ibtn" data-go="inbox" aria-label="Gelen kutusu">${ic('mail')}${unread ? `<span class="dot">${unread > 99 ? '99+' : unread}</span>` : ''}</button>
       <button class="ibtn" data-act="menu" aria-label="Menü">${ic('menu')}</button>
       <div class="ddate"><b>${fmtD(S.date, true)}</b><span>${today ? 'Maç günü · ' + esc(Game.compName(today.comp)) : nx ? esc(Game.C(nx.h === S.club ? nx.a : nx.h).name) + (daysTo === 1 ? ' · yarın' : ' · ' + daysTo + ' gün') : S.club ? 'Fikstürde maç yok' : 'İş arıyorsunuz'}</span></div>
-      <button class="dgo ${today ? 'match' : ''}" data-act="continue">${today ? 'Maça git' : 'Devam'} ${ic(today ? 'ball' : 'next', 2.4)}</button>
+      <button class="dgo-m" data-act="advmenu" aria-label="İlerleme seçenekleri" title="Gün ilerle / maça geç">${ic('cal')}</button><button class="dgo ${today ? 'match' : ''}" data-act="continue">${today ? 'Maça git' : 'Devam'} ${ic(today ? 'ball' : 'next', 2.4)}</button>
     </div>
     <div class="dsub"><div class="dsub-in"><span class="dsub-t">${sect[1]}</span>${sect[2].map(([k, n]) => `<button class="${UI.view === k ? 'on' : ''}" data-go="${k}">${n}${k === 'inbox' && unread ? ` <i class="cnt">${unread}</i>` : ''}</button>`).join('')}
       <div class="grow"></div>${c ? `<span class="dsub-c">${esc(S.me.name)} · ${esc(c.name)} · ${esc(Game.L(c.lg).name)}</span>` : `<span class="dsub-c">${esc(S.me.name)} · İtibar ${S.me.rep}</span>`}<button class="dq" data-act="save">${ic('save')} Kaydet</button></div></div></header>`;
@@ -171,7 +171,7 @@ UI.render = function () {
     </div><div class="stripe"></div></header>
     <main class="main">${body}</main>
     <div class="go"><div class="when"><b>${fmtD(S.date, true)}</b><span class="ell">${today ? 'Maç günü: ' + esc(Game.compName(today.comp)) : nx ? 'Sıradaki maç ' + (Game.dDays ? '' : '') + shortD(nx.d) + ' · ' + esc(Game.C(nx.h === S.club ? nx.a : nx.h).name) : S.club ? 'Fikstürde maç yok' : 'İş arıyorsunuz'}</span></div>
-      <button class="btn-go ${today ? 'match' : ''}" data-act="continue">${today ? 'Maça git' : 'Devam'} ${ic(today ? 'ball' : 'next', 2.4)}</button></div>
+      <button class="btn-gom" data-act="advmenu" aria-label="İlerleme seçenekleri">${ic('cal')}</button><button class="btn-go ${today ? 'match' : ''}" data-act="continue">${today ? 'Maça git' : 'Devam'} ${ic(today ? 'ball' : 'next', 2.4)}</button></div>
     <nav class="nav"><div class="nav-in">${navItems.map(([k, n, i]) => `<button class="${cur === k ? 'on' : ''}" data-root="${k}">${ic(i)}<span>${n}</span></button>`).join('')}</div></nav>
   </div>`;
   bind(app());
@@ -226,27 +226,71 @@ ACTS.quit = function () { closeSheet(); confirmBox('Ana menüye dön', 'Kaydedil
 
 // ---------------- devam ----------------
 const IMPORTANT = new Set(['offer', 'counter', 'transfer', 'jobOffer', 'board', 'cup', 'youth', 'med', 'staff', 'job', 'scout']);
-ACTS.continue = function (d, btn) {
-  const S = Game.S;
+ACTS.continue = function () {
   if (UI.busy) return;
-  if (Game.todayUserMatch()) { UI.openMatch(Game.todayUserMatch()); return; }
-  UI.busy = true; btn.disabled = true;
-  const start = S.inbox.length ? S.inbox[0].id : 0; let days = 0;
+  const m = Game.todayUserMatch(); if (m) { advClose(); UI.openMatch(m); return; }
+  UI.advance({ mode: 'next' });
+};
+ACTS.advmenu = function () { if (UI.busy) return; advPanel({ state: 'idle' }); };
+// ---------------- fikstürde ilerleme paneli ----------------
+const advEl = () => { let e = document.getElementById('advp'); if (!e) { e = document.createElement('div'); e.id = 'advp'; document.body.appendChild(e); } return e; };
+function advClose() { const e = document.getElementById('advp'); if (e) { e.className = ''; e.innerHTML = ''; } }
+UI.advClose = advClose;
+const resLine = fx => { const h = Game.C(fx.h), a = Game.C(fx.a); return `<div class="adv-r">${crest(fx.h, 16)}<span class="ell">${esc(h ? h.name : '')}</span><b class="num">${fx.hg}-${fx.ag}</b><span class="ell">${esc(a ? a.name : '')}</span>${crest(fx.a, 16)}</div>`; };
+function advPanel(st) {
+  const S = Game.S, e = advEl(); e.className = 'on';
+  const nx = Game.nextUserMatch(); const today = Game.todayUserMatch();
+  const dTo = nx ? Math.round((new Date(nx.d) - new Date(S.date)) / 864e5) : null;
+  const opp = nx ? Game.C(nx.h === S.club ? nx.a : nx.h) : null;
+  const run = st.state === 'run';
+  const head = run ? 'Fikstür ilerliyor' : st.reason === 'match' || today ? 'Maç günü geldi' : st.reason === 'mail' ? 'Yeni mesaj var' : st.reason === 'done' ? 'İlerleme tamamlandı' : 'Fikstürde ilerle';
+  const prog = run && st.total ? `<span class="adv-bar"><i style="width:${Math.min(100, st.days / st.total * 100)}%"></i></span>` : '';
+  const mails = (st.fresh || []).slice(0, 3).map(m => `<button class="adv-m" data-mid="${m.id}"><span class="adv-mk">${esc(m.from)}</span><b class="ell">${esc(m.title)}</b></button>`).join('');
+  const more = st.fresh && st.fresh.length > 3 ? `<button class="adv-more" data-x="inbox">+${st.fresh.length - 3} mesaj daha</button>` : '';
+  const match = today ? `<div class="adv-mt">${crest(today.h, 30)}<div class="grow" style="text-align:center"><span class="xs mu">${esc(Game.compName(today.comp))}</span><b>${esc(Game.C(today.h).name)} – ${esc(Game.C(today.a).name)}</b></div>${crest(today.a, 30)}</div>` : '';
+  const log = (st.log || []).slice(-4).map(resLine).join('');
+  e.innerHTML = `<div class="adv-in ${run ? 'run' : ''}">
+    <div class="adv-h"><span class="adv-dot"></span><b>${head}</b><button class="adv-x" data-x="${run ? 'stop' : 'close'}" aria-label="${run ? 'Durdur' : 'Kapat'}">${run ? 'Durdur' : ic('x')}</button></div>
+    <div class="adv-d"><b>${fmtD(S.date, true)}</b><span class="mu xs">${today ? 'Bugün maç var' : nx ? `Sıradaki maç: ${esc(opp ? opp.name : '')} · ${dTo === 1 ? 'yarın' : dTo + ' gün sonra'}` : 'Fikstürde maç yok'}</span>${prog}</div>
+    ${log ? `<div class="adv-log"><span class="xs mu">Ligde son sonuçlar</span>${log}</div>` : ''}
+    ${mails ? `<div class="adv-ms">${mails}${more}</div>` : ''}${match}
+    ${run ? '' : `<div class="adv-a">${today ? `<button class="btn pri grow" data-x="match">${ic('ball')} Maça git</button>` : `<button class="btn pri grow" data-x="next">Devam ${ic('next')}</button>${nx ? `<button class="btn grow" data-x="tomatch">Maç gününe kadar ilerle</button>` : ''}`}</div>
+    ${today ? '' : `<div class="adv-q"><span class="xs mu">Gün ilerle</span>${[1, 3, 7, 14].map(n => `<button data-n="${n}">${n === 7 ? '1 hafta' : n === 14 ? '2 hafta' : n + ' gün'}</button>`).join('')}</div>`}`}
+  </div>`;
+  e.querySelectorAll('[data-mid]').forEach(b => b.onclick = () => { UI.openMail(+b.dataset.mid); b.classList.add('rd'); });
+  e.querySelectorAll('[data-n]').forEach(b => b.onclick = () => UI.advance({ mode: 'days', n: +b.dataset.n }));
+  const X = k => e.querySelector(`[data-x=${k}]`);
+  if (X('stop')) X('stop').onclick = () => { UI._advStop = true; };
+  if (X('close')) X('close').onclick = advClose;
+  if (X('next')) X('next').onclick = () => UI.advance({ mode: 'next' });
+  if (X('tomatch')) X('tomatch').onclick = () => UI.advance({ mode: 'match' });
+  if (X('match')) X('match').onclick = () => { advClose(); UI.openMatch(Game.todayUserMatch()); };
+  if (X('inbox')) X('inbox').onclick = () => { advClose(); UI.go('inbox'); };
+}
+UI.advance = function (opt) {
+  const S = Game.S; if (UI.busy) return;
+  if (Game.todayUserMatch()) { advPanel({ state: 'stop', reason: 'match' }); return; }
+  UI.busy = true; UI._advStop = false; closeSheet();
+  const start = S.inbox.length ? S.inbox[0].id : 0; let days = 0; const log = [];
+  const nx = Game.nextUserMatch(); const myLg = S.club ? Game.C(S.club).lg : null;
+  const total = opt.mode === 'days' ? opt.n : opt.mode === 'match' && nx ? Math.max(1, Math.round((new Date(nx.d) - new Date(S.date)) / 864e5)) : 0;
+  const finish = reason => { UI.busy = false; maybeAutosave(); UI.render(); advPanel({ state: 'stop', reason, fresh: S.inbox.filter(m => m.id > start && !m.read), log }); };
   const step = () => {
-    let stop = false;
-    for (let i = 0; i < 1; i++) {
-      const r = Game.advanceDay(); days++;
-      if (r.blocked) { stop = true; break; }
-      if (Game.todayUserMatch()) { stop = true; break; }
-      const fresh = S.inbox.filter(m => m.id > start && !m.read);
-      if (fresh.some(m => IMPORTANT.has(m.kind))) { stop = true; break; }
-      if (days >= 30) { stop = true; break; }
-    }
-    if (stop) { UI.busy = false; maybeAutosave(); UI.render(); const fresh = S.inbox.filter(m => m.id > start && !m.read); if (fresh.length === 1 && !Game.todayUserMatch()) UI.openMail(fresh[0].id); return; }
+    if (UI._advStop) return finish('user');
+    const d0 = S.date; const r = Game.advanceDay(); days++;
+    if (myLg) for (const fx of Game.matchesOn(d0)) if (fx.hg != null && fx.comp === myLg && fx.h !== S.club && fx.a !== S.club) log.push(fx);
+    if (r.blocked || Game.todayUserMatch()) return finish('match');
+    const fresh = S.inbox.filter(m => m.id > start && !m.read);
+    if (opt.mode === 'next' ? fresh.length : fresh.some(m => IMPORTANT.has(m.kind))) return finish('mail');
+    if (opt.mode === 'days' && days >= opt.n) return finish('done');
+    if (days >= 60) return finish('done');
+    advPanel({ state: 'run', days, total, log });
     const w = app().querySelector('.go .when b'); if (w) w.textContent = fmtD(S.date, true);
-    setTimeout(step, 30);
+    const dd = app().querySelector('.ddate b'); if (dd) dd.textContent = fmtD(S.date, true);
+    setTimeout(step, opt.mode === 'next' ? 200 : 140);
   };
-  setTimeout(step, 10);
+  advPanel({ state: 'run', days: 0, total, log });
+  setTimeout(step, 120);
 };
 let lastSave = null;
 function maybeAutosave() { const S = Game.S; if (!lastSave || Game.addDays(lastSave, 14) <= S.date) { lastSave = S.date; Game.save().catch(() => {}); } }

@@ -73,21 +73,95 @@ const MA = {
   view() { const x = M(); x.view = x.view === '2d' ? '3d' : '2d'; try { localStorage.setItem('menajer_view', x.view); } catch (e) {} drawCtl(); paint(1); },
   subs() { subsSheet(); }, tac() { tacSheet(); }, skip() { skipToEnd(); },
 };
-// ---------------- takım konuşması ----------------
-function talkSheet(ctx, done) {
-  const x = M(); const t = x.m.teams[x.side], o = x.m.teams[1 - x.side];
-  const score = [t.st.goals, o.st.goals];
-  const title = ctx === 'pre' ? 'Maç öncesi konuşma' : ctx === 'ht' ? 'Devre arası konuşması' : 'Maç sonu konuşması';
-  const sub = ctx === 'pre' ? 'Oyuncular sözlerine kişiliklerine göre tepki verir. Takım liderlerinin tepkisi diğerlerini de etkiler.' : `Skor: ${t.short} ${score[0]}–${score[1]} ${o.short}`;
-  const pn = UI.sheet(`<h2>${title}</h2><p class="mu sm">${esc(sub)}</p><div class="talk">${Game.TALKS[ctx].map(k => `<button data-k="${k.k}"><b>${esc(k.n)}</b><div class="mu xs">Ton: ${k.tone}</div></button>`).join('')}</div><button class="btn ghost wide" style="margin-top:8px" data-k="">Konuşma yapma</button>`, { lock: true });
-  pn.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
-    if (!b.dataset.k) { UI.closeSheet(); done(); return; }
-    const rs = Game.doTeamTalk(x.m, ctx, b.dataset.k); const avg = rs.reduce((s, r) => s + r.v, 0) / Math.max(1, rs.length);
-    const pn2 = UI.sheet(`<h2>Oyuncuların tepkisi</h2><p class="tx2">${avg >= 4 ? 'Takım çok motive oldu, gözlerinde ateş var.' : avg >= 1 ? 'Oyuncular sözlerini olumlu karşıladı.' : avg >= -2 ? 'Konuşma soyunma odasında pek karşılık bulmadı.' : 'Bazı oyuncular sözlerine tepki gösterdi; atmosfer gergin.'}</p>
-      <div class="react">${rs.filter(r => !r.p.out || r.p.subbed === undefined).slice(0, 16).map(r => `<div class="r">${face(r.p, 26)}<span class="grow"><b class="ell" style="display:block">${esc(r.p.sn)}</b><span style="color:${r.v >= 3 ? 'var(--win)' : r.v <= -3 ? 'var(--loss)' : 'var(--mu)'}">${esc(r.txt)}</span></span></div>`).join('')}</div>
-      <div class="sh-ft"><button class="btn pri wide" id="tgo">Devam</button></div>`, { lock: true });
-    pn2.querySelector('#tgo').onclick = () => { UI.closeSheet(); try { done(); } catch (e) { console.error(e); finish(); } };
-  });
+// ---------------- soyunma odası: takım konuşması ----------------
+// Kendine ait sahne: dolaplar, formalar, oyuncular. Konuşma adım adım ilerler: takıma hitap, kaptanın cevabı,
+// tek tek oyunculara söz, kapanış. Her söz oyuncuların kişiliğine ve maçtaki performansına göre karşılık bulur.
+const LR_LINES = {
+  praise: { pos: ['Sağ olun hocam, takım için oynadım.', 'Teşekkürler hocam, bu güveni boşa çıkarmayacağım.', 'Bunu duymak iyi geldi. Devam edeceğim.'], neg: ['Bugün iyi değildim hocam, bunu ben de biliyorum.', 'Övgüyü hak ettiğimi düşünmüyorum.'] },
+  crit: { pos: ['Haklısınız hocam. Bu hafta antrenmanda farkı göreceksiniz.', 'Kabul ediyorum, daha iyisini yapmam lazım.'], neg: ['Bunu herkesin önünde söylemenize gerek yoktu.', 'Sahada kötü olan sadece ben miydim?', 'Saygı duyuyorum ama katılmıyorum hocam.'] },
+  more: { pos: ['Beni izleyin hocam.', 'Hazırım, ne isterseniz yaparım.'], neg: ['Elimden geleni zaten yapıyorum.', 'Bu baskı bana yardımcı olmuyor hocam.'] },
+  back: { pos: ['Bunu duymaya ihtiyacım vardı hocam.', 'Arkamda olduğunuzu bilmek önemli.'], neg: ['Tamam hocam.', 'Anladım.'] },
+};
+const LR_IND = [['praise', 'Övgü', 'Bugünkü oyununu takdir ediyorum.'], ['back', 'Destek ol', 'Sana güveniyorum, kafana takma.'], ['more', 'Daha fazlasını iste', 'Senden daha fazlasını bekliyorum.'], ['crit', 'Eleştir', 'Bugün seviyenin altındaydın.']];
+const LR_CLOSE = {
+  ft: [['rest', 'Yarın izin. Dinlenin, kafanızı boşaltın.', 'rahat'], ['work', 'Pazartesi sabah erkenden sahadayız. Çok çalışacağız.', 'disiplin'], ['next', 'Bu maçı kapatıyoruz. Önümüzdeki maça odaklanın.', 'odak']],
+  ht: [['tight', 'Sahaya çıkın, ilk on dakika hata yok.', 'odak'], ['go', 'Gidin ve oyunu alın!', 'tutku'], ['calm', 'Planımız aynı. Sakin ve sabırlı.', 'sakin']],
+  pre: [['focus', 'Plan belli. İlk düdükten itibaren konsantre olun.', 'odak'], ['enjoy', 'Bu formayı giymenin tadını çıkarın.', 'rahat'], ['war', 'Her topa son topmuş gibi gidin!', 'tutku']],
+};
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function jersey(col, num) {
+  return `<svg viewBox="0 0 60 56" class="jr"><path d="M18 3l-14 7 5 13 6-3v33h30V20l6 3 5-13-14-7c-2 4-6 6-12 6S20 7 18 3z" fill="${col}" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/><path d="M18 3c2 4 6 6 12 6s10-2 12-6" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5"/><text x="30" y="40" text-anchor="middle" font-size="17" font-weight="800" fill="rgba(255,255,255,.92)" font-family="Barlow Condensed,sans-serif">${num || ''}</text></svg>`;
+}
+function talkSheet(ctx, done) { lockerRoom(ctx, done); }
+function lockerRoom(ctx, done) {
+  try { UI.closeSheet(); } catch (e) {}
+  const x = M(), m = x.m, me = m.teams[x.side], op = m.teams[1 - x.side];
+  const S = Game.S, club = Game.myClub ? Game.myClub() : null, cc = me.color || (club && club.color) || '#2D6BE4';
+  if (ctx === 'ft' && !m.teams[0].on[0].rating && m.finish) m.finish();
+  const ppl = (ctx === 'pre' ? me.on.concat(me.bench.slice(0, 5)) : me.on.concat(me.bench.filter(b => b.subbed || b.mins > 0))).filter(p => !p.red || ctx !== 'pre').slice(0, 16);
+  const capId = S.captain || ((Game.hierarchy && Game.hierarchy()[0]) || {}).id; const cap = ppl.find(p => p.id === capId) || ppl.find(p => p.slot !== 'GK') || ppl[0];
+  const diff = me.st.goals - op.st.goals;
+  const rate = p => ctx === 'ft' ? (p.rating || 6.5) : ctx === 'ht' ? liveRating(p, me, op) : 6.6;
+  const st = { step: 'open', said: [], reacts: new Map(), ind: 0, sel: null, mood: Game.teamMorale ? Game.teamMorale() : 60, log: [] };
+  const intro = ctx === 'pre' ? `Maça dakikalar var. ${esc(op.short)} karşısında ilk on bir soyunma odasında seni bekliyor.`
+    : ctx === 'ht' ? `Devre arası, skor ${me.st.goals}–${op.st.goals}. ${diff > 0 ? 'Oyuncular rahat ama dikkatli olmaları gerekiyor.' : diff < 0 ? 'Odada sessizlik var. Kimse göz göze gelmiyor.' : 'Oyuncular nefeslenirken senin söyleyeceklerini bekliyor.'}`
+    : `Maç bitti: ${me.st.goals}–${op.st.goals}. ${diff > 0 ? 'Odada müzik çalıyor, oyuncular birbirini kutluyor.' : diff < 0 ? 'Kramponlar sessizce çıkarılıyor. Kimse konuşmuyor.' : 'Oyuncular yarım kalmış bir iş hissiyle oturuyor.'}`;
+  const back = ppl.slice(0, Math.ceil(ppl.length / 2)), front = ppl.slice(Math.ceil(ppl.length / 2));
+  const P = p => Game.P(p.id) || { id: p.id, name: p.name };
+  const seat = p => `<button class="lr-p" data-lp="${p.id}" style="--d:${(ppl.indexOf(p) % 8) * 40}ms"><span class="lr-bub" id="lb${p.id}" hidden></span>${UI.face(P(p), 64)}<b class="ell">${esc(p.sn)}</b>${ctx !== 'pre' ? `<span class="rate ${rateCls(rate(p))}">${rate(p).toFixed(1)}</span>` : `<span class="mu xs">${UI.POS_TR[E.SLOT_POS[p.slot]] || ''}</span>`}</button>`;
+  const lockers = row => `<div class="lr-row">${row.map(p => `<div class="lk"><div class="lk-plate">${esc(p.sn)}</div>${jersey(cc, p.num)}<div class="lk-hook"></div></div>`).join('')}</div>`;
+  const meAv = UI.avatar ? UI.avatar(S.me && S.me.av, { club: cc, shadow: false }) : '';
+  app().innerHTML = `<div class="lr" style="--cc:${cc}">
+    <div class="lr-top"><div><div class="mu sm">${ctx === 'pre' ? 'Maç öncesi' : ctx === 'ht' ? 'Devre arası' : 'Maç sonu'} · Soyunma odası</div><b>${esc(me.short)} ${ctx !== 'pre' ? `${me.st.goals}–${op.st.goals}` : 'vs'} ${esc(op.short)}</b></div><div class="lr-mood"><span class="mu xs">Oda havası</span><div class="bar"><i id="lrm" style="width:${st.mood}%"></i></div></div></div>
+    <div class="lr-scene"><div class="lr-wall">${lockers(ppl)}</div><div class="lr-bench b1"></div><div class="lr-bench b2"></div>
+      <div class="lr-seats"><div class="lr-srow r1">${back.map(seat).join('')}</div><div class="lr-srow r2">${front.map(seat).join('')}</div></div></div>
+    <div class="lr-dlg"><div class="lr-me">${meAv}</div><div class="lr-box"><div class="lr-who" id="lrw">${esc(S.manager || 'Teknik direktör')}</div><div class="lr-txt" id="lrt"></div><div class="lr-opts" id="lro"></div></div></div></div>`;
+  window.scrollTo(0, 0);
+  const T = document.getElementById('lrt'), O = document.getElementById('lro'), Wh = document.getElementById('lrw');
+  const say = (who, txt, cls) => { Wh.textContent = who; Wh.className = 'lr-who ' + (cls || ''); T.innerHTML = `<span class="tw">${txt}</span>`; };
+  const opts = (list) => { O.innerHTML = list.map(([k, n, sub]) => `<button data-o="${k}"><b>${esc(n)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</button>`).join(''); O.querySelectorAll('[data-o]').forEach(b => b.onclick = () => act(b.dataset.o)); };
+  const bubble = (p, txt, v) => { const el = document.getElementById('lb' + p.id); if (!el) return; el.hidden = false; el.className = 'lr-bub ' + (v >= 3 ? 'pos' : v <= -3 ? 'neg' : ''); el.textContent = txt; el.style.animation = 'none'; el.offsetWidth; el.style.animation = ''; };
+  const setMood = d => { st.mood = clamp(st.mood + d, 0, 100); const b = document.getElementById('lrm'); if (b) b.style.width = st.mood + '%'; };
+  const sel = (on) => { app().querySelector('.lr-scene').classList.toggle('picking', on); app().querySelectorAll('.lr-p').forEach(b => b.onclick = on ? () => pickP(+b.dataset.lp) : null); };
+  function act(k) {
+    if (st.step === 'open') {
+      const tk = Game.TALKS[ctx].find(t => t.k === k); if (!k) { st.step = 'close'; return closeStep(); }
+      say(S.manager || 'Teknik direktör', '“' + esc(tk.n) + '”'); O.innerHTML = '';
+      const rs = Game.doTeamTalk(m, ctx, k); const avg = rs.reduce((a, r) => a + r.v, 0) / Math.max(1, rs.length);
+      rs.forEach((r, i) => { st.reacts.set(r.p.id, r.v); if (ppl.includes(r.p)) setTimeout(() => bubble(r.p, r.txt, r.v), 250 + i * 90); });
+      setMood(avg * 1.6);
+      const cl = avg >= 4 ? ['Hocam, hepimiz aynı şeyi düşünüyoruz. Bu enerjiyi sahaya taşıyacağız.', 'Duydunuz hocayı! Hadi beyler!'] : avg >= 1 ? ['Anlaşıldı hocam. Herkes ne yapması gerektiğini biliyor.'] : avg >= -2 ? ['Tamam hocam.', 'Mesajı aldık.'] : ['Hocam, bazı arkadaşlar bunu ağır buldu. Biraz sakin olalım.'];
+      setTimeout(() => { if (!cap) return next(); say(cap.sn + ' · kaptan', '“' + pick(cl) + '”', 'cap'); next(); }, 1100 + rs.length * 40);
+      function next() { st.step = 'ind'; opts([['pick', 'Bir oyuncuyla konuş', 'Sahnede bir oyuncuya dokun'], ['close', 'Konuşmayı bitir', '']]); }
+      return;
+    }
+    if (st.step === 'ind') { if (k === 'close') { st.step = 'close'; return closeStep(); } if (k === 'pick') { say(S.manager || 'Teknik direktör', 'Kiminle konuşacaksın? Bir oyuncuya dokun.'); O.innerHTML = '<button data-o="cancel"><b>Vazgeç</b></button>'; O.querySelector('button').onclick = () => { sel(false); act('back'); }; sel(true); return; } if (k === 'back') { opts([['pick', 'Bir oyuncuyla konuş', st.ind ? `${2 - st.ind} hakkın kaldı` : 'Sahnede bir oyuncuya dokun'], ['close', 'Konuşmayı bitir', '']]); return; } }
+    if (st.step === 'indk') {
+      const p = st.sel; const tk = LR_IND.find(t => t[0] === k); say(S.manager || 'Teknik direktör', `“${esc(p.sn)}, ${esc(tk[2].charAt(0).toLowerCase() + tk[2].slice(1))}”`); O.innerHTML = '';
+      const P0 = Game.P(p.id) || {}; const ps = P0.ps || { tmp: 10, prs: 10, prof: 10, amb: 10 }; const r = rate(p);
+      let v = k === 'praise' ? (r >= 7 ? 7 : r >= 6.5 ? 3 : -4) : k === 'crit' ? (r < 6.3 ? (ps.prof >= 13 ? 5 : ps.tmp <= 8 ? -10 : -3) : -9) : k === 'more' ? (ps.amb >= 13 ? 4 : r < 6.4 ? 1 : -3) : (r < 6.4 || diff < 0 ? 6 : 2);
+      if (ctx === 'pre' && k !== 'more' && k !== 'back') v = Math.min(v, 1);
+      p.morale = clamp((p.morale || 60) + v, 0, 100); if (P0.id) { P0.morale = clamp(P0.morale + v * 0.6, 0, 100); P0.talkBoost = clamp((P0.talkBoost || 0) + Math.round(v / 2), -20, 20); }
+      setMood(v * 0.6);
+      setTimeout(() => { say(p.sn, '“' + pick(LR_LINES[k][v > 0 ? 'pos' : 'neg']) + '”', v > 0 ? 'pos' : 'neg'); bubble(p, v >= 3 ? 'Memnun' : v <= -3 ? 'Kırgın' : 'Dinledi', v);
+        st.ind++; st.step = 'ind'; opts(st.ind < 2 ? [['pick', 'Başka bir oyuncuyla konuş', `${2 - st.ind} hakkın kaldı`], ['close', 'Konuşmayı bitir', '']] : [['close', 'Konuşmayı bitir', '']]); }, 900);
+      return;
+    }
+    if (st.step === 'close') {
+      const c = LR_CLOSE[ctx].find(t => t[0] === k); say(S.manager || 'Teknik direktör', '“' + esc(c[1]) + '”'); O.innerHTML = '';
+      const eff = { rest: 2, work: diff < 0 ? 2 : -1, next: 1, tight: 1, go: diff < 0 ? 2 : 0, calm: diff >= 0 ? 2 : 0, focus: 1, enjoy: 1, war: 2 }[k] || 0;
+      me.on.forEach(p => { if (!p.out) p.morale = clamp((p.morale || 60) + eff, 0, 100); }); setMood(eff * 2);
+      if (ctx === 'ft' && k === 'rest') S.restNext = true;
+      setTimeout(() => { const lbl = ctx === 'ft' ? 'Soyunma odasından çık' : ctx === 'ht' ? 'Sahaya dön' : 'Tünele çık';
+        T.innerHTML += `<div class="lr-sum">${st.mood >= 66 ? 'Oyuncular inanmış görünüyor.' : st.mood >= 45 ? 'Oda sakin, herkes kendi işine odaklandı.' : 'Havada gerginlik var. Bazı oyuncular kırgın.'}</div>`;
+        O.innerHTML = `<button class="lr-go" data-o="done"><b>${lbl}</b></button>`; O.querySelector('button').onclick = () => { try { done(); } catch (e) { console.error(e); if (ctx === 'ft') finish(); } }; }, 700);
+    }
+  }
+  function pickP(id) { const p = ppl.find(q => q.id === id); if (!p) return; sel(false); app().querySelectorAll('.lr-p').forEach(b => b.classList.toggle('on', +b.dataset.lp === id)); st.sel = p; st.step = 'indk';
+    say(S.manager || 'Teknik direktör', `${esc(p.sn)} sana bakıyor${ctx !== 'pre' ? ` (maç puanı ${rate(p).toFixed(1)})` : ''}. Ne söyleyeceksin?`); opts(LR_IND.map(([k2, n, sub]) => [k2, n, sub])); }
+  function closeStep() { say(S.manager || 'Teknik direktör', 'Son sözün ne olacak?'); opts(LR_CLOSE[ctx].map(([k2, n, tone]) => [k2, n, 'Ton: ' + tone])); }
+  say(S.manager || 'Teknik direktör', intro); T.innerHTML = `<span class="tw">${intro}</span>`; Wh.textContent = 'Soyunma odası'; Wh.className = 'lr-who nar';
+  setTimeout(() => { opts(Game.TALKS[ctx].map(t => [t.k, t.n, 'Ton: ' + t.tone]).concat([['', 'Bir şey söyleme', 'Sessizce dinle']])); }, 400);
 }
 // ---------------- canlı maç ----------------
 function startLive() {
@@ -590,11 +664,12 @@ function phaseBreak(st) {
     if (k) { x.crowdFT = Game.crowdLine(k, x); try { m.say(x.crowdFT, 'crowd'); } catch (e) {} } }
   if (st === 'ht') {
     if (x.fast) { m.resumeSecondHalf(); return; }
+    UI.closeSheet();
     const pn = UI.sheet(`<h2>Devre arası</h2><div class="board" style="margin:10px 0"><div class="tm">${crest(x.fx.h, 28)}<b class="ell">${esc(m.teams[0].short)}</b></div><div class="sc">${m.teams[0].st.goals}<i></i>${m.teams[1].st.goals}</div><div class="tm r"><b class="ell">${esc(m.teams[1].short)}</b>${crest(x.fx.a, 28)}</div></div>
       ${statsHtml(m).replace('class="card"', 'class="card" style="max-height:220px;overflow:auto"')}
       <div class="row wrap" style="margin-top:12px;gap:8px"><button class="btn grow" data-h="talk" ${x.talks.ht ? 'disabled' : ''}>${ic('chat')} Takım konuşması</button><button class="btn grow" data-h="subs">${ic('swap')} Değişiklik</button><button class="btn grow" data-h="tac">${ic('tactic')} Taktik</button></div>
       <button class="btn club wide" style="margin-top:10px;height:50px" data-h="go">İkinci yarıyı başlat</button>`, { lock: true });
-    pn.querySelector('[data-h=talk]').onclick = () => talkSheet('ht', () => { x.talks.ht = true; phaseBreak('ht'); });
+    pn.querySelector('[data-h=talk]').onclick = () => talkSheet('ht', () => { x.talks.ht = true; drawLive(); phaseBreak('ht'); });
     pn.querySelector('[data-h=subs]').onclick = () => { subsSheet(); const pane = document.querySelector('#sheet [data-x=close]'); if (pane) pane.onclick = () => phaseBreak('ht'); };
     pn.querySelector('[data-h=tac]').onclick = () => { tacSheet(); const b = document.querySelector('#sheet [data-x=close]'); if (b) b.onclick = () => phaseBreak('ht'); };
     pn.querySelector('[data-h=go]').onclick = () => { UI.closeSheet(); m.resumeSecondHalf(); x.prev = null; x.playing = true; x.last = performance.now(); drawCtl(); loop(); };

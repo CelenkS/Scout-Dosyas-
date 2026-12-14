@@ -9,11 +9,11 @@ const SPEEDS = [[2.6, 'Yavaş'], [5, 'Normal'], [11, 'Hızlı'], [65, 'Turbo']];
 // izleme modu: tümü / genel özet / önemli anlar; özet modlarında yalnızca tehlikeli anlar gösterilir, arada süre hızla akar
 const HLM = [['full', 'Tümü'], ['ext', 'Genel özet'], ['key', 'Önemli anlar']];
 const hlGet = () => { try { const v = localStorage.getItem('menajer_hl'); return HLM.some(h => h[0] === v) ? v : 'full'; } catch (e) { return 'full'; } };
-function hotNow(m, key) {
+// önemli an devam ediyor mu: şut havada, penaltı ya da şut sonrası korner/dönen top
+function hotNow(m) {
   const b = m.ball, r = m.restart;
-  if (r) { if (r.type === 'pen' || r.type === 'corner') return true; if (r.type === 'fk' && r.spot) { const ag = m.dir(r.side) > 0 ? 105 : 0; return Math.abs(ag - r.spot[0]) < (key ? 27 : 40); } return false; }
-  if (b.flight && b.flight.shot) return true;
-  const ag = m.dir(m.poss) > 0 ? 105 : 0; return Math.abs(ag - b.x) < (key ? 15 : 34) && Math.abs(b.y - 34) < (key ? 17 : 28);
+  if (r) return r.type === 'pen';
+  return !!(b.flight && b.flight.shot);
 }
 function skipUI(on) { const x = M(); const pt = document.querySelector('.ptch'); if (!pt) return; pt.classList.toggle('skip', on); let el = document.getElementById('mskip');
   if (on && !el) { el = document.createElement('div'); el.id = 'mskip'; el.className = 'mskip'; pt.appendChild(el); } if (!on && el) el.remove(); if (on) skipTxt(); }
@@ -83,7 +83,7 @@ const MA = {
   skippress() { Game.S.pendingPress = null; Game.S.board.conf = clamp(Game.S.board.conf - 1, 0, 100); M().preTab = 'opp'; drawPre(); },
   totalk() { const x = M(); x.m = Game.buildMatch(x.fx); x.att = Game.attendance(x.fx); x.m.on(onEvent); talkSheet('pre', () => { try { x.m.say(Game.crowdLine('kickoff', x), 'crowd'); } catch (e) {} startLive(); }); },
   play() { const x = M(); x.playing = !x.playing; if (x.playing) { x.last = performance.now(); loop(); } crowdAmb(true); drawCtl(); },
-  hl(d) { const x = M(); x.hl = d.v; x.inMom = false; try { localStorage.setItem('menajer_hl', d.v); } catch (e) {} skipUI(d.v !== 'full'); if (d.v === 'full') paint(1); drawCtl(); },
+  hl(d) { const x = M(); x.hl = d.v; x.inMom = false; x.hlEv = null; try { localStorage.setItem('menajer_hl', d.v); } catch (e) {} skipUI(d.v !== 'full'); if (d.v === 'full') paint(1); drawCtl(); },
   speed(d) { M().speed = +d.v; try { localStorage.setItem('menajer_speed', d.v); } catch (e) {} drawCtl(); },
   zoom() { const x = M(); x.zoom = ((x.zoom == null ? 1 : x.zoom) + 1) % 3; try { localStorage.setItem('menajer_zoom', x.zoom); } catch (e) {} drawCtl(); paint(1); },
   view() { const x = M(); x.view = x.view === '2d' ? '3d' : '2d'; try { localStorage.setItem('menajer_view', x.view); } catch (e) {} drawCtl(); paint(1); },
@@ -228,6 +228,7 @@ function crowdTick(now) {
 }
 function crowdEv(ev) {
   const x = M(); if (!x || x.fast) return; const Sd = Crowd.Snd; const quiet = x.speed >= 3 || x.phase === 'replay';
+  if (x.hl && x.hl !== 'full' && !x.inMom && ev.type !== 'goal') return;
   const m = x.m, hg = m.teams[0].st.goals, ag = m.teams[1].st.goals;
   if (ev.type === 'goal') { if (ev.side === 0) { crowdMood('cheer'); Sd.net(); Sd.roar(hg - ag <= 1 && m.minute() > 75 || (crowdState().derby)); }
     else { crowdMood('away'); Sd.net(); Sd.groan(); Sd.duck(5); Sd.awayRoar(); setTimeout(() => Sd.clap(1.5, 0.1), 2600); if (hg < ag && x.att && x.att.mood < 0.2) setTimeout(() => { crowdMood('boo'); Sd.boo(); }, 3200); } return; }
@@ -283,9 +284,10 @@ function loop() {
   x.acc += dt * (skipping ? 110 : SPEEDS[x.speed][0] * slow);
   let steps = 0, lead = null;
   const ST = 0.1; while (x.acc >= ST && steps < 900 && x.phase === 'live' && !(x.hold > 0)) { snap(); x.m.step(ST); recFrame(x); x.acc -= ST; steps++;
-    if (hlm !== 'full') { const h = hotNow(x.m, key);
-      if (x.inMom) { if (h) x.hlT = x.m.t + (key ? 2 : 4); else if (x.m.t > (x.hlT || 0)) { x.inMom = false; skipUI(true); x.acc = 0; break; } }
-      else if (h) { x.inMom = true; x.hlT = x.m.t + (key ? 3 : 5); x.acc = 0; skipUI(false); lead = (x.rec || []).slice(-(key ? 34 : 26)); break; } }
+    if (hlm !== 'full') {
+      // an: önemli bir olay (tehlikeli şut, penaltı, kırmızı kart, gol) olunca gelişimi geriden gösterilir, sonucu canlı izlenir
+      if (x.inMom) { if (hotNow(x.m)) x.hlT = Math.max(x.hlT || 0, x.m.t + 1.5); else if (x.m.t > (x.hlT || 0)) { x.inMom = false; x.hlEv = null; skipUI(true); x.acc = 0; break; } }
+      else if (x.hlEv) { const ev = x.hlEv; x.hlEv = null; x.inMom = true; x.hlT = x.m.t + (ev.type === 'shot' ? 2.5 : 3.5); x.acc = 0; skipUI(false); if (ev.type !== 'goal') lead = (x.rec || []).slice(-(key ? 55 : 45)); break; } }
     if (x.m.state !== 'play') break; }
   if (lead && lead.length > 6) { x.cam = null; return startReplay(lead, { quiet: true, rate: SPEEDS[x.speed][0] * 10 * 0.7 }); }
   if (hlm !== 'full' && !x.inMom) skipTxt(); else paint(clamp(x.acc / ST, 0, 1));
@@ -315,6 +317,9 @@ function snap() { const x = M(); const pr = x.prev = x.prev || {}; for (const t 
 const FXT = { drib: ['Çalım!', '#7FE3AE'], beat: ['Geçti', '#7FE3AE'], tackle: ['Top kaptı', '#9ACFFF'], int: ['Araya girdi', '#9ACFFF'], foul: ['Faul', '#FFB866'], save: ['Kurtarış', '#9ACFFF'], block: ['Blok', '#9ACFFF'], miss: ['Auta', '#FF8A82'], duel: ['', ''] };
 function onEvent(ev) {
   const x = M(); if (!x) return;
+  if (x.hl && x.hl !== 'full' && !x.inMom && x.speed < 3) { const key = x.hl === 'key';
+    const imp = (ev.type === 'shot' && (ev.xg >= (key ? 0.09 : 0.035) || (!key && ev.header))) || ev.type === 'pen' || ev.type === 'sendoff' || ev.type === 'goal';
+    if (imp && !x.hlEv) x.hlEv = ev; }
   if (ev.type === 'fx') { if ((x.speed < 3 || ((ev.k === "save" || ev.k === "drib") && x.speed < 20)) && FXT[ev.k] && FXT[ev.k][0]) { (x.fxs = x.fxs || []).push({ k: ev.k, pid: ev.pid, t0: performance.now() }); if (x.fxs.length > 6) x.fxs.shift(); } return; }
   if (ev.type !== 'say' && x.att && x.m) { const m = x.m, hg = m.teams[0].st.goals, ag = m.teams[1].st.goals, mn = m.minute(), mood = x.att.mood;
     if (ev.type === 'goal') m.say(Game.crowdLine(ev.side === 0 ? 'homeGoal' : (hg < ag && mood < 0.2 ? 'awayGoalBoo' : 'awayGoal'), x), 'crowd');

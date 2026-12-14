@@ -149,7 +149,7 @@ Game.trainBonus = function (p) {
   for (const a in p.tx) {
     if (p.tx[a] < 45 || p.a[a] == null) continue;
     const cap = Math.round(DB.attrTarget(p.pa, prof[a] != null ? prof[a] : 0.25)) + 2;
-    if (p.a[a] < Math.min(20, cap) && rnd() < 0.3) { p.a[a]++; p.tx[a] -= 30; }
+    if (p.a[a] < Math.min(20, cap) && rnd() < 0.42) { p.a[a]++; p.tx[a] -= 30; }
   }
 };
 // bir haftanın beklenen etkisi (UI için)

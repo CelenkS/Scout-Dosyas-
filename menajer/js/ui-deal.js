@@ -108,7 +108,7 @@ UI.render = function () {
 const DS = {};
 UI.act('bid', d => {
   const S = Game.S, p = Game.P(+d.id); if (!p) return; UI.closeSheet();
-  if (p.club && p.club !== S.club && Game.inWindow()) { UI.go('deal', { id: p.id }); return; }
+  if (p.club && p.club !== S.club) { UI.go('deal', { id: p.id }); return; }
   UI.bidSheet(d);
 });
 function dealSt(p, D) {

@@ -47,6 +47,7 @@
 <script src="js/ui-press.js"></script>
 <script src="js/ui-deal.js"></script>
 <script src="js/ui-compare.js"></script>
+<script src="js/contract.js"></script>
 <script>
 Game.loadWorld().then(() => UI.renderStart()).catch(e => { document.getElementById('app').innerHTML = '<div class="empty">Veri yüklenemedi: ' + e.message + '</div>'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});

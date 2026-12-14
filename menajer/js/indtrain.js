@@ -162,4 +162,18 @@ Game.develop = function (p, youth) {
   const v = Math.round(p.ca) - Math.round(old); const lg = p.devLog || [];
   if (lg.length > n0) { if (v) lg[lg.length - 1].v = v; else lg.pop(); } else if (v) p.devLog = lg.concat([{ d: S.date, v }]).slice(-24);
 };
+
+// özellik değişim kaydı: hangi oyuncu hangi özelliğini ne kadar geliştirdi (aylık + sezonluk)
+const _monA = Game.monthly;
+Game.monthly = function () {
+  const S = Game.S; const list = S.club ? Game.squad(S.club).concat(S.youth || []) : [];
+  const snap = new Map(list.map(p => [p, Object.assign({}, p.a)]));
+  _monA.apply(this, arguments);
+  for (const [p, a0] of snap) {
+    const m = {}; let n = 0; for (const k in p.a) { const d = (p.a[k] || 0) - (a0[k] || 0); if (d) { m[k] = d; n++; } }
+    if (!p.adv || p.adv.s !== S.season) p.adv = { s: S.season, m: {} };
+    for (const k in m) { p.adv.m[k] = (p.adv.m[k] || 0) + m[k]; if (!p.adv.m[k]) delete p.adv.m[k]; }
+    if (n) p.adh = (p.adh || []).concat([{ d: S.date, m }]).slice(-12);
+  }
+};
 })();

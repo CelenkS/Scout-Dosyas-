@@ -125,7 +125,7 @@ document.addEventListener('change', e => { const el = e.target; if (!el.dataset 
 UI.screen('transfers', function () {
   const S = Game.S; if (!S.club) return UI.ph('Transfer', '', false) + '<div class="empty">Bir kulübünüz yok.</div>';
   const me = Game.myClub(); const wages = Game.squad(S.club).reduce((s, p) => s + p.wage, 0) + Game.staffWages();
-  const active = S.offers.filter(o => o.out && ['pending', 'counter', 'contract', 'medical'].includes(o.stage));
+  const active = S.offers.filter(o => o.out && ['pending', 'counter', 'contract', 'medical', 'wait'].includes(o.stage));
   const inc = S.offers.filter(o => !o.out && o.stage === 'open');
   const [t, cur] = UI.tabs('trnT', [['rec', 'Önerilenler'], ['search', 'Oyuncu ara'], ['short', 'Takip listesi'], ['deals', `Görüşmeler${active.length ? ' (' + active.length + ')' : ''}`], ['inc', `Gelen teklifler${inc.length ? ' (' + inc.length + ')' : ''}`], ['rep', 'Gözlem raporları'], ['free', 'Serbest'], ['world', 'Dünyada transferler']]);
   let h = UI.ph('Transfer', Game.windowText(), false) + `<div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="l">Transfer bütçesi</div><div class="v">${money(me.budget)}</div></div><div class="kpi"><div class="l">Maaş bütçesi</div><div class="v">${money(me.wageBudget - wages)}</div><div class="mu xs">kalan / hafta</div></div></div>` + t;
@@ -142,15 +142,21 @@ UI.screen('transfers', function () {
     const st = n => n.short ? ['Eksik', 'loss'] : n.starter < R.avg - 6 ? ['Zayıf', 'warn'] : n.old ? ['Yaşlanıyor', 'warn'] : ['Yeterli', 'ok'];
     let list = R.list.filter(r => { const ag = Game.age(r.p); if (RF.age === 'u21' && ag > 21) return false; if (RF.age === 'u25' && ag > 25) return false; if (RF.age === 'exp' && ag < 26) return false;
       if (RF.price === 'free' && r.price > 0) return false; if (RF.price === 'cheap' && r.price > R.budget * 0.35) return false; if (RF.price === 'exp' && !((r.p.contract || 0) <= Game.seasonYear())) return false; return true; });
-    const so = { fit: null, ab: r => -r.p.ca, pot: r => -r.p.pa, price: r => r.price, int: r => -r.intr, age: r => Game.age(r.p) }[RF.sort]; if (so) list = list.slice().sort((x, y) => so(x) - so(y));
+    // sıralama görünen (bilinen ya da tahmini) değerlere göre yapılır; gizli gerçek değer sızmaz
+    const curV = p => { const r = Game.reportOf(p.id); return r ? r.cur : Game.knowOf(p) >= 45 ? UI.toStars(rt(p)) : guess(p, rt(p), 7); };
+    const potV = p => { const r = Game.reportOf(p.id); return r ? r.pot : Game.knowOf(p) >= 70 ? UI.toStars(ptl(p)) : Math.max(guess(p, ptl(p), 13), guess(p, rt(p), 7)); };
+    const SV = { fit: null, ab: r => curV(r.p) * 1000 + r.p.id % 997 / 1e3, pot: r => potV(r.p) * 1000 + curV(r.p), price: r => r.price, wage: r => r.wage, int: r => r.intr, age: r => Game.age(r.p) };
+    const dir = RF.dir || ({ price: 'asc', age: 'asc' }[RF.sort] || 'desc'); const so = SV[RF.sort];
+    if (so) list = list.slice().sort((x, y) => dir === 'asc' ? so(x) - so(y) : so(y) - so(x));
+    const hd = (k, n) => `<button class="rc-sort ${RF.sort === k ? 'on' : ''}" data-act="recSort" data-v="${k}" title="Sırala">${n}${RF.sort === k ? `<i>${dir === 'asc' ? '▲' : '▼'}</i>` : ''}</button>`;
     list = list.slice(0, fp ? 40 : 30);
     const chips = (k, arr) => arr.map(([v, n]) => `<button class="chip ${RF[k] === v ? 'on' : ''}" data-act="recF" data-k="${k}" data-v="${v}">${n}</button>`).join('');
     const sj = (S.searches || []).filter(x => !x.done);
     h += `<div class="rc-head"><div><h2 style="margin:0">Kulübün için öneriler</h2><div class="mu sm">İlk 11 ortalaman ${R.avg} güç. Bütçe ${money(R.budget)}, maaşta haftalık ${money(R.room)} boşluk var. Öneriler bu sınırlara ve kadrondaki ihtiyaca göre seçilir.</div></div><button class="btn sm pri" data-act="scAssign">${ic('eye')} Gözlemciye arama yaptır</button></div>
       <div class="rc-needs">${Object.entries(R.needs).map(([g, n]) => { const [t, c] = st(n); return `<button class="rc-need ${c}${fp === g ? ' on' : ''}" data-act="recPos" data-v="${fp === g ? '' : g}"><span class="rn-g">${UI.POS_TR[g] || g}</span><span class="rn-n">${GN[g]}</span><span class="rn-s">${t} · ${n.n}</span></button>`; }).join('')}</div>
-      <div class="rc-filt"><span class="mu xs">Yaş</span>${chips('age', [['all', 'Hepsi'], ['u21', '21 ve altı'], ['u25', '25 ve altı'], ['exp', 'Tecrübeli']])}<span class="mu xs">Bütçe</span>${chips('price', [['all', 'Hepsi'], ['cheap', 'Ucuz'], ['free', 'Bonservissiz'], ['exp', 'Sözleşmesi biten']])}<span class="mu xs">Sırala</span>${chips('sort', [['fit', 'Uygunluk'], ['ab', 'Yetenek'], ['pot', 'Potansiyel'], ['price', 'Fiyat'], ['int', 'İlgi'], ['age', 'Yaş']])}</div>
+      <div class="rc-filt"><span class="mu xs">Yaş</span>${chips('age', [['all', 'Hepsi'], ['u21', '21 ve altı'], ['u25', '25 ve altı'], ['exp', 'Tecrübeli']])}<span class="mu xs">Bütçe</span>${chips('price', [['all', 'Hepsi'], ['cheap', 'Ucuz'], ['free', 'Bonservissiz'], ['exp', 'Sözleşmesi biten']])}<span class="mu xs">Sırala</span>${chips('sort', [['fit', 'Uygunluk'], ['ab', 'Yetenek'], ['pot', 'Potansiyel'], ['price', 'Fiyat'], ['wage', 'Maaş'], ['int', 'İlgi'], ['age', 'Yaş']])}</div>
       ${sj.length ? `<div class="rc-live">${sj.map(x => `<button class="rc-job" data-act="repSearch" data-id="${x.id}">${ic('eye')}<span><b>${esc(x.sn)}</b> · ${esc(Game.scoutTgtName(x.target))}<small>${esc(Game.scoutCrit(x.f))}</small></span><span class="pill blue">${x.pids.length} oyuncu</span></button>`).join('')}</div>` : ''}
-      ${list.length ? `<div class="card flat rc-list"><div class="rc-hd"><span></span><span></span><span>Oyuncu</span><span>Neden</span><span>Bonservis</span><span>Maaş</span><span>Mevcut</span><span>Potansiyel</span><span>İlgi</span></div>${list.map(r => { const p = r.p; return `<button class="rc-row" data-pid="${p.id}">${posB(p.pos)}${face(p, 40)}<span class="rc-nm"><b class="ell">${esc(p.name)}</b><span class="mu xs ell">${Game.age(p)} yaş · ${p.club ? esc(Game.C(p.club).name) : 'Serbest'}</span></span>
+      ${list.length ? `<div class="card flat rc-list"><div class="rc-hd"><span></span><span></span><span>Oyuncu</span><span>Neden</span>${hd('price', 'Bonservis')}${hd('wage', 'Maaş')}${hd('ab', 'Mevcut')}${hd('pot', 'Potansiyel')}${hd('int', 'İlgi')}</div>${list.map(r => { const p = r.p; return `<button class="rc-row" data-pid="${p.id}">${posB(p.pos)}${face(p, 40)}<span class="rc-nm"><b class="ell">${esc(p.name)}</b><span class="mu xs ell">${Game.age(p)} yaş · ${p.club ? esc(Game.C(p.club).name) : 'Serbest'}</span></span>
         <span class="rc-why">${r.why.slice(0, 3).map(w => `<i>${esc(w)}</i>`).join('')}</span>
         <span class="rc-c"><span class="mu xs">Bonservis</span><b>${r.price ? money(r.price) : 'Yok'}</b></span><span class="rc-c"><span class="mu xs">Maaş</span><b>${money(r.wage)}<small>/hf</small></b></span>
         <span class="rc-c rc-st"><span class="mu xs">Mevcut</span>${curStar(p)}</span><span class="rc-c rc-st"><span class="mu xs">Potansiyel</span>${potStar(p)}</span>
@@ -174,7 +180,7 @@ UI.screen('transfers', function () {
     const l = (S.shortlist || []).map(id => Game.P(id)).filter(Boolean);
     h += `<div class="card flat list">${l.map(p => pRow(p)).join('') || '<div class="empty">Takip listen boş. Oyuncu profilinde göz ikonuna dokun.</div>'}</div>`;
   } else if (cur === 'deals') {
-    const stg = { pending: ['Kulüpten cevap bekleniyor', 'blue'], counter: ['Karşı teklif geldi', 'gold'], contract: ['Kişisel şartlar', 'gold'], medical: ['Sağlık kontrolü', 'green'] };
+    const stg = { pending: ['Kulüpten cevap bekleniyor', 'blue'], counter: ['Karşı teklif geldi', 'gold'], contract: ['Kişisel şartlar', 'gold'], medical: ['Sağlık kontrolü', 'green'], wait: ['Anlaşıldı · dönemi bekliyor', 'green'] };
     h += `<div class="card flat list">${active.map(o => { const p = Game.P(o.pid); return `<div class="li">${face(p, 36)}<span class="grow"><b>${esc(p.name)}</b><div class="mu xs">${o.type === 'loan' ? 'Kiralık' : o.type === 'pre' ? 'Ön sözleşme' : o.type === 'free' ? 'Serbest' : money(o.fee)} · ${p.club ? esc(Game.C(p.club).name) : ''}</div></span><span class="pill ${stg[o.stage][1]}">${stg[o.stage][0]}</span>${o.stage === 'contract' ? `<button class="btn sm pri" data-act="nego" data-id="${o.id}">Görüş</button>` : o.stage === 'counter' ? `<button class="btn sm pri" data-act="cntAcc" data-id="${o.id}">Kabul</button>` : ''}</div>`; }).join('') || '<div class="empty">Süren görüşme yok.</div>'}</div>`;
     const done = S.offers.filter(o => o.out && ['done', 'agreed'].includes(o.stage)).slice(-10).reverse();
     if (done.length) h += `<div class="sec"><h2>Tamamlananlar</h2></div><div class="card flat list">${done.map(o => pRow(Game.P(o.pid), `<span class="pill green">${o.stage === 'agreed' ? 'Ön sözleşme' : o.type === 'loan' ? 'Kiralık' : money(o.fee)}</span>`)).join('')}</div>`;
@@ -212,7 +218,8 @@ UI.screen('transfers', function () {
   return h;
 });
 UI.act('recPos', d => { UI.st.recPos = d.v || ''; UI.render(); });
-UI.act('recF', d => { UI.st.recF[d.k] = d.v; UI.render(); });
+UI.act('recF', d => { UI.st.recF[d.k] = d.v; if (d.k === 'sort') UI.st.recF.dir = null; UI.render(); });
+UI.act('recSort', d => { const RF = UI.st.recF; if (RF.sort === d.v) { const cur = RF.dir || ({ price: 'asc', age: 'asc' }[d.v] || 'desc'); RF.dir = cur === 'asc' ? 'desc' : 'asc'; } else { RF.sort = d.v; RF.dir = 'desc'; } UI.render(); });
 UI.act('repSearch', d => { UI.st.repS = d.id === 'all' ? 'all' : +d.id; UI.tab.trnT = 'rep'; if (UI.view !== 'transfers') UI.go('transfers'); else UI.render(); });
 UI.act('repF', d => { UI.st[d.k] = d.v; UI.render(); });
 UI.act('goScout', () => { UI.tab.staffT = 'scout'; UI.go('staff'); });

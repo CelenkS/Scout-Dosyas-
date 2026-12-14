@@ -23,64 +23,113 @@ Game.homeAdv = function (fx) {
 Game.atmoText = a => a >= 0.85 ? 'Cehennem gibi' : a >= 0.72 ? 'Ateşli' : a >= 0.58 ? 'Canlı' : a >= 0.45 ? 'Ilımlı' : 'Sessiz';
 
 // ---------------- tribün şeridi ----------------
-const SKIN = ['#F1C9A5', '#E0AC83', '#C68B5E', '#8D5A3B', '#5E3A24', '#F5D7BC'];
+// perspektifli tribün: arkadaki sıralar küçük ve sisli, öndekiler büyük; koltuklar kulüp renginde (boş koltuk görünür),
+// taraftarlar forma/atkı/mont karışımı, saç ve gölgeyle; ön korkulukta kulüp pankartı; sağ köşede ayrılmış deplasman bölümü
+const SKIN = ['#F1C9A5', '#E3B48D', '#C99366', '#A36E47', '#7A4E31', '#5A3922', '#F6D9C0'];
+const HAIR = ['#1B1410', '#2E1F16', '#4A3222', '#6B4A2E', '#8F6A3E', '#C9A46A', '#2A2A2A', '#5C5C5C', '#B9B2A6'];
+const NEUT = ['#1E252C', '#2B3440', '#39424C', '#D8DCE0', '#4B3A2C', '#26313F', '#5B6470', '#0F1418'];
 function rng(seed) { let s = seed % 2147483647; if (s <= 0) s += 2147483646; return () => (s = s * 16807 % 2147483647) / 2147483647; }
-function shade(hex, f) { const n = parseInt((hex || '#888888').slice(1), 16); let r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255; r = clamp(Math.round(r * f), 0, 255); g = clamp(Math.round(g * f), 0, 255); b = clamp(Math.round(b * f), 0, 255); return `rgb(${r},${g},${b})`; }
-// st: { att:{fill}, hc, hc2, ac, atmo, name, derby }
+function mix(hex, f, to) { const n = parseInt((hex || '#888888').slice(1), 16), m = parseInt((to || '#000000').slice(1), 16); const c = (sh) => Math.round(((n >> sh) & 255) * (1 - f) + ((m >> sh) & 255) * f); return `rgb(${c(16)},${c(8)},${c(0)})`; }
+const AWAY0 = 0.82, AWAY1 = 0.995;
+function lum(hex) { const n = parseInt((hex || '#888888').slice(1), 16); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f((n >> 16) & 255) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255); }
+function cr(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+// pankart yazısı: ikinci renk yeterince okunuyorsa onu, yoksa beyaz/siyah
+function contrast(bg, pref) { if (pref && pref.length === 7 && cr(bg, pref) >= 3) return pref; return cr(bg, '#FFFFFF') >= cr(bg, '#0A0F14') ? '#FFFFFF' : '#0A0F14'; }
+function layout(W, H) { const rows = 5, top = H * 0.05, bot = H * 0.8; const R = []; let y = top;
+  for (let r = 0; r < rows; r++) { const s = H * (0.1 + 0.022 * r); R.push({ y, s }); y += s * 1.02; }
+  const k = (bot - top) / (y - top); for (const r of R) { r.y = top + (r.y - top) * k; r.s *= k; } return R; }
 function build(W, H, st) {
-  const R = rng(7 + Math.round((st.fill || 0.8) * 1000)); const fans = []; const rows = 3; const sz = Math.max(9, H * 0.2);
-  const awayFrom = 0.84; // deplasman tribünü sağ köşede
-  for (let r = 0; r < rows; r++) {
-    const y = H * 0.1 + r * sz * 1.16; const n = Math.floor(W / (sz * 0.92));
-    for (let i = 0; i < n; i++) {
-      const xr = i / n; const away = xr > awayFrom; const gap = Math.abs(xr - awayFrom) < 0.012; if (gap) continue;
-      const occ = away ? (st.awayFill || 0.5) : st.fill; if (R() > occ) { fans.push({ x: (i + 0.5) * sz * 0.92 + (r % 2) * sz * 0.4, y, s: sz, empty: true, away }); continue; }
-      const kit = away ? (R() < 0.7 ? st.ac : '#2A2F36') : (R() < 0.55 ? st.hc : R() < 0.5 ? st.hc2 : ['#1E252C', '#39424C', '#D8DCE0', '#2B3A4A'][Math.floor(R() * 4)]);
-      fans.push({ x: (i + 0.5) * sz * 0.92 + (r % 2) * sz * 0.4, y, s: sz, away, kit, skin: SKIN[Math.floor(R() * SKIN.length)], ph: R() * 6.28, flag: !away && R() < 0.025 + st.atmo * 0.03, scarf: R() < 0.25 + st.atmo * 0.25, eager: 0.6 + R() * 0.8 });
-    }
-  }
-  return fans;
+  const R = rng(11 + Math.round((st.fill || 0.8) * 997) + W); const rows = layout(W, H); const fans = [];
+  rows.forEach((row, ri) => { const s = row.s, step = s * 0.78; const n = Math.ceil(W / step) + 1;
+    for (let i = 0; i < n; i++) { const x = i * step + (ri % 2) * step * 0.5 + (R() - 0.5) * s * 0.12; const xr = x / W; if (xr > AWAY0 - 0.012 && xr < AWAY0 + 0.012) continue; const away = xr >= AWAY0;
+      // tribünün ortası daha dolu, köşeler ve üst sıralar önce boşalır
+      const occ = away ? (st.awayFill || 0.5) : clamp(st.fill * (1.08 - Math.abs(xr - 0.4) * 0.35) * (1 - (4 - ri) * 0.025), 0, 1);
+      const f = { x, y: row.y, s, ri, away, empty: R() > occ };
+      if (!f.empty) { const r = R(); f.kit = away ? (r < 0.5 ? st.ac : r < 0.64 ? st.ac2 : NEUT[Math.floor(R() * NEUT.length)]) : (r < 0.48 ? st.hc : r < 0.64 ? st.hc2 : NEUT[Math.floor(R() * NEUT.length)]);
+        f.skin = SKIN[Math.floor(R() * SKIN.length)]; f.hair = R() < 0.14 ? null : HAIR[Math.floor(R() * HAIR.length)]; f.cap = R() < 0.1 ? (R() < 0.6 ? (away ? st.ac : st.hc) : '#20262D') : null;
+        f.scarf = R() < 0.22 + st.atmo * 0.3; f.ph = R() * 6.28; f.eager = 0.6 + R() * 0.8; f.wide = 0.9 + R() * 0.25; f.flag = !away && ri < 3 && R() < 0.02 + st.atmo * 0.02;
+        f.steward = away ? false : (xr > AWAY0 - 0.04 && R() < 0.25 && ri === 4); if (f.steward) f.kit = '#D9F23A'; }
+      fans.push(f); } });
+  return { fans, rows };
+}
+// sabit katman: çatı gölgesi, koltuk sıraları, korkuluk pankartı, ayırıcı
+function backdrop(W, H, st, rows) {
+  const o = document.createElement('canvas'); const dpr = window.devicePixelRatio || 1; o.width = Math.round(W * dpr); o.height = Math.round(H * dpr); const g = o.getContext('2d'); g.scale(dpr, dpr);
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#03060A'); bg.addColorStop(0.12, '#0D141B'); bg.addColorStop(1, '#1B252F'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const seat = mix(st.hc, 0.45), seatA = mix(st.ac, 0.5);
+  for (const r of rows) { // basamak ve koltuk sırası
+    g.fillStyle = 'rgba(255,255,255,.035)'; g.fillRect(0, r.y + r.s * 0.98, W, Math.max(1, r.s * 0.06));
+    for (let x = 0; x < W; x += r.s * 0.78) { const away = x / W >= AWAY0; g.fillStyle = away ? seatA : seat; g.fillRect(x + r.s * 0.08, r.y + r.s * 0.52, r.s * 0.6, r.s * 0.42); } }
+  // deplasman ayırıcı: boş koridor + file
+  const ax = W * AWAY0; g.fillStyle = '#0B1015'; g.fillRect(ax - W * 0.012, 0, W * 0.024, H); g.strokeStyle = 'rgba(200,210,220,.18)'; g.lineWidth = 1; for (let y = 0; y < H; y += 4) { g.beginPath(); g.moveTo(ax - W * 0.012, y); g.lineTo(ax + W * 0.012, y + 4); g.stroke(); }
+  return o;
+}
+function front(g, W, H, st, t) {
+  // ön korkuluk + kulüp pankartı ve reklam bandı
+  const by = H * 0.8; g.fillStyle = '#0A0F14'; g.fillRect(0, by, W, H - by); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, by, W, 1);
+  const bw = Math.min(W * 0.36, 460), bx = W * 0.3 - bw / 2, bh = (H - by) * 0.86, bt = by + 1; const sway = Math.sin(t * 0.9) * 1.2;
+  g.fillStyle = st.hc; g.beginPath(); g.moveTo(bx, bt); g.lineTo(bx + bw, bt); g.lineTo(bx + bw - 2, bt + bh + sway); g.lineTo(bx + 2, bt + bh - sway); g.fill();
+  g.fillStyle = st.hc2; g.fillRect(bx, bt + bh * 0.12, bw, bh * 0.1); g.fillRect(bx, bt + bh * 0.78, bw, bh * 0.08);
+  g.font = `800 ${Math.round(bh * 0.6)}px "Barlow Condensed", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = contrast(st.hc, st.hc2); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 2; g.fillText((st.chant || st.name || '').toUpperCase(), bx + bw / 2, bt + bh * 0.5); g.shadowBlur = 0; g.textAlign = 'left';
+  g.font = `700 ${Math.round((H - by) * 0.5)}px "Barlow Condensed", sans-serif`; g.globalAlpha = 0.55; g.fillStyle = '#E8EDF2'; const off = (t * 10) % 220;
+  for (let x = bx + bw + 30 - off; x < W; x += 220) if (x > bx + bw + 8) g.fillText('MENAJER LİG', x, by + (H - by) / 2 + 1);
+  for (let x = bx - 190 + off % 220 - 220; x < bx - 8; x += 220) if (x > -200) g.fillText('MENAJER LİG', x, by + (H - by) / 2 + 1); g.globalAlpha = 1;
+}
+function person(g, f, dy, arms, dim, t) {
+  const s = f.s, x = f.x, y = f.y + dy; const w = s * 0.44 * f.wide;
+  const body = dim < 1 ? mix(f.kit, 1 - dim) : f.kit;
+  // gövde: omuzlu, alttan koyulaşan
+  const gr = g.createLinearGradient(0, y + s * 0.42, 0, y + s); gr.addColorStop(0, body); gr.addColorStop(1, mix(f.kit, 0.55 + (1 - dim) * 0.3)); g.fillStyle = gr;
+  g.beginPath(); g.moveTo(x - w, y + s); g.lineTo(x - w * 0.98, y + s * 0.56); g.quadraticCurveTo(x - w * 0.9, y + s * 0.42, x - w * 0.4, y + s * 0.42); g.lineTo(x + w * 0.4, y + s * 0.42); g.quadraticCurveTo(x + w * 0.9, y + s * 0.42, x + w * 0.98, y + s * 0.56); g.lineTo(x + w, y + s); g.fill();
+  if (f.scarf && !arms) { // boyna sarılı atkı: iki renk, bir ucu göğse sarkık
+    const c1 = f.away ? f.ac : f.hc, c2 = f.away ? f.ac2 : f.hc2; g.globalAlpha = dim; g.fillStyle = c2; g.fillRect(x - w * 0.42, y + s * 0.41, w * 0.84, s * 0.08);
+    g.fillStyle = c1; g.fillRect(x - w * 0.42, y + s * 0.41, w * 0.28, s * 0.08); g.fillRect(x + w * 0.14, y + s * 0.41, w * 0.28, s * 0.08);
+    g.fillStyle = c2; g.fillRect(x + w * 0.12, y + s * 0.47, s * 0.08, s * 0.22); g.fillStyle = c1; g.fillRect(x + w * 0.12, y + s * 0.55, s * 0.08, s * 0.06); g.globalAlpha = 1; }
+  // kollar
+  if (arms) { g.strokeStyle = body; g.lineWidth = Math.max(1.2, s * 0.13); g.lineCap = 'round'; g.beginPath();
+    if (arms === 2) { const c = Math.sin(t * 14 + f.ph) * s * 0.08; g.moveTo(x - w * 0.8, y + s * 0.5); g.lineTo(x - s * 0.08 - c, y + s * 0.38); g.moveTo(x + w * 0.8, y + s * 0.5); g.lineTo(x + s * 0.08 + c, y + s * 0.38); }
+    else { const wv = Math.sin(t * 9 + f.ph) * s * 0.12; g.moveTo(x - w * 0.8, y + s * 0.52); g.lineTo(x - w * 1.05 + wv, y - s * 0.12); g.moveTo(x + w * 0.8, y + s * 0.52); g.lineTo(x + w * 1.05 + wv, y - s * 0.12); }
+    g.stroke(); if (arms === 1 && f.scarf) { // iki elle açılmış atkı: renk blokları + saçak
+      const wv = Math.sin(t * 9 + f.ph) * s * 0.12, x0 = x - w * 1.05 + wv, x1 = x + w * 1.05 + wv, yy = y - s * 0.16, hh = Math.max(2, s * 0.16), seg = 4, sw = (x1 - x0) / seg;
+      const c1 = f.away ? f.ac : f.hc, c2 = f.away ? f.ac2 : f.hc2;
+      for (let i = 0; i < seg; i++) { g.fillStyle = dim < 1 ? mix(i % 2 ? c2 : c1, 1 - dim) : (i % 2 ? c2 : c1); g.fillRect(x0 + i * sw, yy + Math.sin(i * 1.3 + t * 3 + f.ph) * s * 0.015, sw + 0.5, hh); }
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x0, yy + hh * 0.8, x1 - x0, hh * 0.2); } }
+  // baş
+  const hr = s * 0.17; g.fillStyle = dim < 1 ? mix(f.skin, 1 - dim) : f.skin; g.beginPath(); g.ellipse(x, y + s * 0.26, hr * 0.9, hr, 0, 0, 6.29); g.fill();
+  if (f.cap) { g.fillStyle = f.cap; g.beginPath(); g.ellipse(x, y + s * 0.2, hr * 0.98, hr * 0.62, 0, Math.PI, 0); g.fill(); g.fillRect(x - hr * 0.2, y + s * 0.19, hr * 1.25, hr * 0.22); }
+  else if (f.hair) { g.fillStyle = dim < 1 ? mix(f.hair, 1 - dim) : f.hair; g.beginPath(); g.ellipse(x, y + s * 0.21, hr * 0.92, hr * 0.62, 0, Math.PI * 1.05, Math.PI * 1.95); g.fill(); }
 }
 // mood: { k:'idle'|'tense'|'cheer'|'away'|'boo'|'oh', t0 }
 function draw(cv, st, mood, now) {
   const dpr = window.devicePixelRatio || 1; const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
-  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv._fans = null; }
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv._m = null; }
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (!cv._fans || cv._key !== st.key) { cv._fans = build(W, H, st); cv._key = st.key; }
-  // çatı ve beton
-  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#05080B'); bg.addColorStop(0.18, '#121A22'); bg.addColorStop(1, '#1A242E'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  g.fillStyle = 'rgba(255,255,255,.05)'; for (let r = 0; r < 3; r++) { const z = Math.max(9, H * 0.2); const y = H * 0.1 + r * z * 1.16 + z; g.fillRect(0, y, W, 1); }
-  // ışıklar
-  for (let i = 0; i < 4; i++) { const lx = W * (0.12 + i * 0.25); const lg = g.createRadialGradient(lx, 2, 0, lx, 2, 46); lg.addColorStop(0, 'rgba(255,250,225,.35)'); lg.addColorStop(1, 'rgba(255,250,225,0)'); g.fillStyle = lg; g.fillRect(lx - 46, 0, 92, 46); }
+  if (!cv._m || cv._key !== st.key) { const m = build(W, H, st); m.bg = backdrop(W, H, st, m.rows); for (const f of m.fans) { f.hc2 = st.hc2; f.hc = st.hc; f.ac = st.ac; f.ac2 = st.ac2 || '#E9ECEF'; } cv._m = m; cv._key = st.key; }
+  const M = cv._m; g.drawImage(M.bg, 0, 0, W, H);
   const t = now / 1000; const age = mood.t0 ? t - mood.t0 / 1000 : 99; const k = mood.k;
-  const act = age < (k === 'cheer' || k === 'away' ? 6 : k === 'boo' ? 7 : 2.2);
-  for (const f of cv._fans) {
-    const s = f.s; let dy = 0, arms = 0, dim = 1;
-    if (f.empty) { g.fillStyle = f.away ? '#2C333B' : '#232B33'; g.fillRect(f.x - s * 0.3, f.y + s * 0.35, s * 0.6, s * 0.42); continue; }
-    const mine = !f.away;
-    if (act && ((k === 'cheer' && mine) || (k === 'away' && f.away))) { dy = -Math.abs(Math.sin(t * 7.5 * f.eager + f.ph)) * s * 0.55 * Math.max(0.3, 1 - age / 7); arms = 1; }
-    else if (act && k === 'oh' && mine) { arms = 0.6; dy = -s * 0.08; }
-    else if (act && k === 'boo' && mine) { dim = 0.7; arms = Math.sin(t * 3 + f.ph) > 0.6 ? -1 : 0; }
-    else if ((k === 'cheer' && f.away) || (k === 'away' && mine)) { dim = 0.75; }
-    else { dy = Math.sin(t * (1.4 + st.atmo * 1.8) + f.ph) * s * 0.06 * (0.5 + st.atmo); if (k === 'tense' && mine) dy -= s * 0.06; }
-    const x = f.x, y = f.y + dy;
-    g.fillStyle = dim < 1 ? shade(f.kit, dim) : f.kit; g.beginPath(); g.roundRect ? g.roundRect(x - s * 0.32, y + s * 0.38, s * 0.64, s * 0.62, s * 0.18) : g.rect(x - s * 0.32, y + s * 0.38, s * 0.64, s * 0.62); g.fill();
-    if (f.scarf) { g.fillStyle = f.away ? st.ac : st.hc2; g.fillRect(x - s * 0.3, y + s * 0.38, s * 0.6, s * 0.12); }
-    g.fillStyle = dim < 1 ? shade(f.skin, dim) : f.skin; g.beginPath(); g.arc(x, y + s * 0.22, s * 0.21, 0, 6.29); g.fill();
-    if (arms) { g.strokeStyle = g.fillStyle; g.lineWidth = Math.max(1.2, s * 0.12); g.beginPath();
-      if (arms > 0) { g.moveTo(x - s * 0.28, y + s * 0.48); g.lineTo(x - s * 0.42, y - s * 0.1 * arms); g.moveTo(x + s * 0.28, y + s * 0.48); g.lineTo(x + s * 0.42, y - s * 0.1 * arms); }
-      else { g.moveTo(x + s * 0.28, y + s * 0.5); g.lineTo(x + s * 0.5, y + s * 0.62); } g.stroke(); }
-    if (f.flag) { const fw = Math.sin(t * 4 + f.ph) * s * 0.25; g.strokeStyle = '#ccc'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + s * 0.3, y + s * 0.5); g.lineTo(x + s * 0.3, y - s * 0.9); g.stroke();
-      g.fillStyle = st.hc; g.beginPath(); g.moveTo(x + s * 0.3, y - s * 0.9); g.quadraticCurveTo(x + s * 0.9, y - s * 0.75 + fw, x + s * 1.45, y - s * 0.85); g.lineTo(x + s * 1.45, y - s * 0.35); g.quadraticCurveTo(x + s * 0.9, y - s * 0.25 + fw, x + s * 0.3, y - s * 0.4); g.fill(); }
+  const act = age < (k === 'cheer' || k === 'away' ? 7 : k === 'boo' ? 7 : 2.4);
+  for (const f of M.fans) {
+    if (f.empty) continue; let dy = 0, arms = 0, dim = 1; const s = f.s; const mine = !f.away;
+    if (act && ((k === 'cheer' && mine) || (k === 'away' && f.away))) { const fade = Math.max(0.25, 1 - age / 8); dy = -Math.abs(Math.sin(t * 7 * f.eager + f.ph)) * s * 0.42 * fade; arms = age > 4 && f.ph > 3 ? 2 : 1; }
+    else if (act && k === 'oh' && mine) { arms = f.ph > 2.5 ? 1 : 0; dy = -s * 0.1; }
+    else if (act && k === 'boo' && mine) { dim = 0.72; if (f.ph > 4.6) arms = 1; }
+    else if ((k === 'cheer' && f.away && act) || (k === 'away' && mine && act)) dim = 0.7;
+    else { dy = Math.sin(t * (1.2 + st.atmo * 1.6) * f.eager + f.ph) * s * 0.035 * (0.5 + st.atmo); if (k === 'tense' && mine) dy -= s * 0.08;
+      if (st.atmo > 0.7 && mine && f.ph < 0.25 + st.atmo * 0.5) arms = Math.sin(t * 0.5 + f.x * 0.004) > 0.7 ? 2 : 0; }
+    if (f.flag) { const fx = f.x + s * 0.2, fy = f.y + dy; const wv = Math.sin(t * 3.4 + f.ph); g.strokeStyle = '#B8BEC4'; g.lineWidth = 1; g.beginPath(); g.moveTo(fx, fy + s * 0.5); g.lineTo(fx, fy - s * 1.3); g.stroke();
+      g.fillStyle = f.hc; g.beginPath(); g.moveTo(fx, fy - s * 1.3); g.bezierCurveTo(fx + s * 0.6, fy - s * 1.45 + wv * s * 0.15, fx + s * 1.1, fy - s * 1.1 - wv * s * 0.15, fx + s * 1.6, fy - s * 1.25 + wv * s * 0.1); g.lineTo(fx + s * 1.6, fy - s * 0.6 + wv * s * 0.1); g.bezierCurveTo(fx + s * 1.1, fy - s * 0.45 - wv * s * 0.15, fx + s * 0.6, fy - s * 0.8 + wv * s * 0.15, fx, fy - s * 0.65); g.fill();
+      g.fillStyle = f.hc2; g.fillRect(fx, fy - s * 1.03 + wv * s * 0.05, s * 1.6, s * 0.12); }
+    person(g, f, dy, arms, dim, t);
   }
-  // gol sevinci: meşale ve duman (ateşli tribünlerde)
-  if (act && k === 'cheer' && st.atmo > 0.7) { for (let i = 0; i < 4; i++) { const px = W * (0.12 + i * 0.2) + Math.sin(t + i) * 6, py = H * 0.45; const r = 6 + Math.sin(t * 9 + i) * 2; const fg = g.createRadialGradient(px, py, 0, px, py, r * 2.2); fg.addColorStop(0, 'rgba(255,190,90,.75)'); fg.addColorStop(0.4, 'rgba(255,90,40,.35)'); fg.addColorStop(1, 'rgba(255,90,40,0)'); g.fillStyle = fg; g.fillRect(px - r * 2.2, py - r * 2.2, r * 4.4, r * 4.4); } }
-  // reklam panoları
-  const by = H - Math.max(9, H * 0.13); g.fillStyle = '#0B1117'; g.fillRect(0, by, W, H - by);
-  const segW = 150; const off = (t * 12) % segW; g.font = `700 ${Math.round((H - by) * 0.62)}px "Barlow Condensed", sans-serif`; g.textBaseline = 'middle';
-  for (let xx = -off; xx < W; xx += segW) { g.fillStyle = Math.round((xx + off) / segW) % 2 ? st.hc : '#E8EDF2'; g.globalAlpha = 0.85; g.fillText((Math.round((xx + off) / segW) % 2 ? (st.name || '').toUpperCase() : 'MENAJER LİG'), xx + 10, by + (H - by) / 2 + 1); }
-  g.globalAlpha = 1;
-  if (k === 'boo' && act) { g.fillStyle = 'rgba(229,83,75,.16)'; g.fillRect(0, 0, W, by); }
+  // atmosfer: arka sıralarda sis, çatı ışığı
+  const fog = g.createLinearGradient(0, 0, 0, H * 0.5); fog.addColorStop(0, 'rgba(6,10,14,.7)'); fog.addColorStop(1, 'rgba(6,10,14,0)'); g.fillStyle = fog; g.fillRect(0, 0, W, H * 0.5);
+  for (let i = 0; i < 5; i++) { const lx = W * (0.08 + i * 0.21); const lg = g.createRadialGradient(lx, 0, 0, lx, 0, H * 0.7); lg.addColorStop(0, 'rgba(255,248,225,.16)'); lg.addColorStop(1, 'rgba(255,248,225,0)'); g.fillStyle = lg; g.fillRect(lx - H * 0.7, 0, H * 1.4, H * 0.7); }
+  // gol sevinci: ateşli tribünlerde meşale ve duman
+  if (act && k === 'cheer' && st.atmo > 0.68) for (let i = 0; i < 5; i++) { const px = W * (0.08 + i * 0.16) + Math.sin(t * 1.3 + i) * 5, py = H * (0.35 + (i % 2) * 0.18); const r = H * 0.05 + Math.sin(t * 11 + i) * H * 0.012;
+    const sm = g.createRadialGradient(px, py - H * 0.2, 0, px, py - H * 0.2, H * 0.35); sm.addColorStop(0, 'rgba(255,190,170,.16)'); sm.addColorStop(1, 'rgba(255,190,170,0)'); g.fillStyle = sm; g.fillRect(px - H * 0.35, py - H * 0.55, H * 0.7, H * 0.7);
+    const fg = g.createRadialGradient(px, py, 0, px, py, r * 2.4); fg.addColorStop(0, 'rgba(255,236,190,.95)'); fg.addColorStop(0.3, 'rgba(255,110,50,.6)'); fg.addColorStop(1, 'rgba(255,80,30,0)'); g.fillStyle = fg; g.fillRect(px - r * 2.4, py - r * 2.4, r * 4.8, r * 4.8); }
+  front(g, W, H, st, t);
+  if (k === 'boo' && act) { g.fillStyle = 'rgba(200,60,50,.1)'; g.fillRect(0, 0, W, H * 0.8); }
 }
 
 // ---------------- ses (WebAudio sentezi; dosya gerekmez) ----------------

@@ -17,6 +17,7 @@ function starsH(v, pot) {
 UI.starsH = starsH;
 const initials = n => String(n).split(' ').filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
 function avatar(s, sz) { return UI.sav ? `<span class="face sf gen" style="--s:${sz || 40}px">${UI.sav(s)}</span>` : `<span class="face sf" style="--s:${sz || 40}px"><span class="fi">${esc(initials(s.name))}</span></span>`; }
+UI.staffAv = (s, sz) => avatar(s, sz);
 const SHORT = { tac: 'Taktik', att: 'Hücum', def: 'Savunma', gkc: 'Kaleci', fit: 'Kondisyon', spc: 'Duran top', yng: 'Gençler', mot: 'Motivasyon', dis: 'Disiplin', phy: 'Fizyo', ana: 'Analiz', jud: 'Yetenek', jpo: 'Potansiyel', adp: 'Uyum' };
 function keyAttrs(s) { return Object.keys(R()[s.role].key).map(k => [k, SHORT[k] || k, s.a[k]]); }
 function staffRow(s, opts) {
@@ -74,16 +75,20 @@ UI.act('staffFind', d => { UI.tab.staffT = 'find'; UI.tab.findR = d.role; UI.go(
 UI.act('staffOpen', d => {
   const S = Game.S; const pool = !!d.pool; const s = pool ? S.staffPool.find(x => x.id === d.id) : Game.staffList().find(x => x.id === d.id); if (!s) return;
   const rl = R()[s.role]; const yrs = Math.max(0, s.contract - Game.seasonYear() + 1);
-  const pn = UI.sheet(`<div class="row" style="margin-bottom:10px">${avatar(s, 56)}<div class="grow"><h2>${esc(s.name)}</h2><div class="mu sm">${rl.n} · ${s.age} yaş · ${esc(Game.NAT_N[s.nat] || s.nat)}</div><div style="margin-top:4px">${starsH(Game.staffStars(s))} <span class="mu xs">İtibar ${s.rep}</span></div></div></div>
-    <p class="tx2 sm" style="margin:0 0 6px">${esc(s.past)}.${s.role === 'sct' ? ` Bölge uzmanlığı: <b>${esc(Game.NAT_N[s.region] || s.region)}</b>.` : ''}</p><p class="mu sm" style="margin:0 0 12px">Etkisi: ${rl.fx}.</p>
-    <div class="card"><div class="attrs" style="grid-template-columns:1fr 1fr">${Game.STAFF_ATTR.map(([k, n]) => `<div class="at ${rl.key[k] ? 'foc' : ''}"><span>${n}</span><span class="v ${UI.vcls(s.a[k])}">${s.a[k]}</span></div>`).join('')}</div></div>
-    ${pool ? `<div class="card" style="margin-top:12px"><div class="row"><div class="grow"><div class="mu xs">Beklenen maaş</div><b class="num" style="font-size:20px">${money(Game.staffDemand(s))}/hafta</b><div class="mu xs">Gelme ihtimali: ${Game.staffInterest(s) > 0.7 ? 'yüksek' : Game.staffInterest(s) > 0.4 ? 'orta' : 'düşük'}</div></div></div>
-      <div class="field" style="margin-top:10px"><label>Teklif edilen maaş (€/hafta)</label><input class="inp" id="sw" type="number" step="50" value="${Game.staffDemand(s)}"></div>
-      <div class="field"><label>Sözleşme süresi</label><select class="inp" id="sy"><option value="1">1 yıl</option><option value="2" selected>2 yıl</option><option value="3">3 yıl</option></select></div>
-      <button class="btn pri wide" id="shire">Sözleşme teklif et</button></div>`
-    : `<div class="row" style="margin-top:12px;gap:8px"><div class="grow mu sm">${money(s.wage)}/hafta · ${yrs} yıl sözleşme</div><button class="btn danger sm" id="sfire">Yollarını ayır</button></div>`}`);
-  if (pool) pn.querySelector('#shire').onclick = () => { const r = Game.hireStaff(s.id, +pn.querySelector('#sw').value, +pn.querySelector('#sy').value); UI.closeSheet(); UI.toast(r.msg, 4500); if (r.ok) UI.tab.staffT = 'team'; UI.render(); };
-  else pn.querySelector('#sfire').onclick = () => UI.confirm('Yollarını ayır', `${s.name} ile sözleşmeyi feshetmek ${money(Game.staffPayoff(s))} tazminata mal olur.`, 'Feshet', () => { UI.toast(Game.fireStaff(s.id), 4000); UI.render(); });
+  const vc = v => 'c' + UI.vcls(v).slice(1);
+  const row = ([k, n]) => `<div class="at2 ${rl.key[k] ? 'key' : ''}"><span class="an">${n}</span><span class="tr ${vc(s.a[k])}"><i style="width:${s.a[k] * 5}%"></i></span><b class="vv ${vc(s.a[k])}">${s.a[k]}</b></div>`;
+  const keyA = Game.STAFF_ATTR.filter(([k]) => rl.key[k]).sort((x, y) => rl.key[y[0]] - rl.key[x[0]]), restA = Game.STAFF_ATTR.filter(([k]) => !rl.key[k]);
+  const fit = Math.round(keyA.reduce((t, [k]) => t + s.a[k] * rl.key[k], 0) / keyA.reduce((t, [k]) => t + rl.key[k], 0) * 10) / 10;
+  const cur = s.role !== 'sct' && S.staff[s.role] && S.staff[s.role].id !== s.id ? S.staff[s.role] : null;
+  const curFit = cur ? Math.round(keyA.reduce((t, [k]) => t + cur.a[k] * rl.key[k], 0) / keyA.reduce((t, [k]) => t + rl.key[k], 0) * 10) / 10 : null;
+  const neg = S.stNeg && S.stNeg[s.id];
+  const pn = UI.sheet(`<div class="sfx-top">${avatar(s, 64)}<div class="grow"><span class="pill">${rl.n}</span><h2>${esc(s.name)}</h2><div class="mu sm">${s.age} yaş · ${esc(Game.NAT_N[s.nat] || s.nat)} · İtibar ${s.rep}</div></div><div class="sfx-st">${starsH(Game.staffStars(s))}<span class="mu xs">Görev uygunluğu</span><b class="num ${vc(Math.round(fit))}">${fit.toFixed(1)}</b></div></div>
+    <p class="tx2 sm" style="margin:12px 0 4px">${esc(s.past)}.${s.role === 'sct' ? ` Bölge uzmanlığı: <b>${esc(Game.NAT_N[s.region] || s.region)}</b>.` : ''}</p><p class="mu sm" style="margin:0 0 12px">Ekibe katkısı: ${rl.fx}.</p>
+    <div class="sfx-grid"><section class="ag2"><header><b>Bu görev için kritik</b>${cur ? `<span class="mu xs">${esc(cur.name)}: ${curFit.toFixed(1)}</span>` : ''}</header>${keyA.map(row).join('')}</section><section class="ag2"><header><b>Diğer yetenekler</b></header>${restA.map(row).join('')}</section></div>
+    ${pool ? `<div class="sfx-deal"><div><span class="mu xs">Beklenen maaş</span><b class="num">${money(Game.staffDemand(s))}<small>/hafta</small></b></div><div><span class="mu xs">Gelme isteği</span><b>${Game.staffInterest(s) > 0.7 ? 'Yüksek' : Game.staffInterest(s) > 0.4 ? 'Orta' : 'Düşük'}</b></div>${cur ? `<div><span class="mu xs">Yerine geçeceği</span><b>${esc(cur.name)}</b></div>` : ''}<button class="btn pri" data-act="staffNeg" data-id="${s.id}">${neg && !neg.over ? 'Görüşmeye devam et' : 'Görüşmeye başla'}</button></div>`
+    : `<div class="sfx-deal"><div><span class="mu xs">Maaşı</span><b class="num">${money(s.wage)}<small>/hafta</small></b></div><div><span class="mu xs">Sözleşme</span><b>${yrs} yıl</b></div><button class="btn danger sm" id="sfire">Yollarını ayır</button></div>`}`);
+  UI.bind(pn);
+  if (!pool) pn.querySelector('#sfire').onclick = () => UI.confirm('Yollarını ayır', `${s.name} ile sözleşmeyi feshetmek ${money(Game.staffPayoff(s))} tazminata mal olur.`, 'Feshet', () => { UI.toast(Game.fireStaff(s.id), 4000); UI.render(); });
 });
 UI.act('scCancel', d => { Game.cancelScout(+d.id); UI.render(); });
 UI.act('scoutP', d => { UI.toast(Game.scoutPlayer(+d.id), 4500); UI.render(); });

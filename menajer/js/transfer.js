@@ -12,6 +12,7 @@ Game.marketValue = p => p.value * 1000; // gerçek piyasa değeri (Transfermarkt
 Game.isKey = function (p) { const sq = Game.squad(p.club).sort((a, b) => b.ca - a.ca); return sq.indexOf(p) < 6; };
 Game.contractLeft = p => Math.max(0, (p.contract || 0) - Game.seasonYear());
 Game.canPreContract = p => p.club && p.club !== Game.S.club && (p.contract || 0) <= Game.seasonYear() && Game.S.date.slice(5, 7) >= '01' && Game.S.date.slice(5, 7) <= '05';
+Game.nextWindow = function () { const d = Game.S.date, y = +d.slice(0, 4), md = d.slice(5); return md < '01-01' ? y + '-01-01' : md < '07-01' ? y + '-07-01' : (y + 1) + '-01-01'; };
 Game.windowText = () => Game.inWindow() ? (Game.S.date.slice(5, 7) <= '02' && Game.S.date.slice(5, 7) >= '01' ? 'Kış transfer dönemi açık (1 Şubat\'a kadar)' : 'Yaz transfer dönemi açık (1 Eylül\'e kadar)') : 'Transfer dönemi kapalı';
 
 Game.askingPrice = function (p) {
@@ -36,7 +37,6 @@ Game.makeBid = function (pid, opt) {
   if (!S.club) return { ok: false, msg: 'Bir kulübünüz yok.' };
   if (p.club === S.club) return { ok: false, msg: 'Bu oyuncu zaten sizin.' };
   const type = !p.club ? 'free' : opt.type;
-  if (type === 'perm' || type === 'loan') { if (!Game.inWindow()) return { ok: false, msg: 'Transfer dönemi kapalı. Yaz dönemi 1 Temmuz–1 Eylül, kış dönemi 1 Ocak–1 Şubat arasında. Sözleşmesi bu sezon biten oyunculara Ocak\'tan itibaren ön sözleşme teklif edebilirsiniz.' }; }
   if (type === 'pre' && !Game.canPreContract(p)) return { ok: false, msg: 'Ön sözleşme yalnızca sözleşmesinin son 6 ayına girmiş oyunculara (Ocak–Mayıs) yapılabilir.' };
   const fee = type === 'perm' ? Math.round(opt.fee || 0) : 0;
   const upfront = Game.payPlan(fee, opt.inst || 0, opt.down).now;
@@ -137,6 +137,11 @@ Game.completeDeal = function (o) {
   if (p.inj > 20 && rnd() < 0.5) { o.stage = 'dead'; Game.mail('Sağlık ekibi', `${p.name} sağlık kontrolünden geçemedi`, `${p.name}'in sakatlığı beklenenden ciddi çıktı. Transfer iptal edildi.`, 'med'); return; }
   if (o.type === 'pre') { o.stage = 'agreed'; S.preDeals = (S.preDeals || []).concat([{ pid: p.id, t }]); Game.mail('Sportif direktör', `${p.name} ile ön sözleşme imzalandı`, `${p.name}, 1 Temmuz'da bedelsiz olarak kadromuza katılacak.`, 'transfer', { pid: p.id }); Game.news(`${p.name} ${me.name} ile ön sözleşme imzaladı`, `${Game.C(p.club).name} forması giyen ${p.name}, sezon sonunda ${me.name}'e katılacak.`); return; }
   const pp = Game.payPlan(o.fee || 0, o.inst || 0, o.down); const upfront = pp.now;
+  if (!Game.inWindow() && !o.joinNow) { // dönem dışı: anlaşma imzalanır, oyuncu dönem açılınca gelir; para ayrılır
+    o.stage = 'wait'; o.resv = upfront + (t.bonus || 0) + (t.agent || 0); me.budget -= o.resv; o.joinOn = Game.nextWindow();
+    Game.mail('Sportif direktör', `${p.name} ile anlaşma tamam`, `${p.name} sağlık kontrolünden geçti ve sözleşmeyi imzaladı. Transfer dönemi kapalı olduğu için oyuncu <b>${Game.fmtDate ? Game.fmtDate(o.joinOn) : o.joinOn}</b> tarihinde, dönem açıldığında kadromuza katılacak.<br>Bu transfer için ${money(o.resv)} bütçeden ayrıldı.`, 'transfer', { pid: p.id });
+    Game.news(`${p.name} ${me.name} ile anlaştı`, `${Game.C(p.club).name} forması giyen ${p.name}, transfer dönemi açıldığında ${me.name}'e katılacak.`); return; }
+  if (o.resv) { me.budget += o.resv; o.resv = 0; }
   me.budget -= upfront + (t.bonus || 0) + (t.agent || 0); me.balance -= (t.bonus || 0) + (t.agent || 0);
   if (o.inst) S.debts = (S.debts || []).concat([{ to: o.seller, left: o.inst, each: pp.each, pid: p.id, name: p.name }]);
   if (o.bonus) p.addOn = { club: o.seller, amt: o.bonus, apps: 0, need: 25 };
@@ -153,6 +158,7 @@ Game.transferDaily = function () {
   for (const o of S.offers) {
     if (o.out && o.stage === 'pending' && S.date >= o.due) Game.clubAnswer(o);
     else if (o.out && o.stage === 'medical' && S.date >= o.due) Game.completeDeal(o);
+    else if (o.out && o.stage === 'wait' && Game.inWindow()) { const p = Game.P(o.pid); if (!p || p.club !== o.seller) { const me = Game.myClub(); if (me && o.resv) me.budget += o.resv; o.resv = 0; o.stage = 'dead'; if (p) Game.mail('Sportif direktör', `${p.name} transferi iptal`, `${p.name} başka bir kulübe gittiği için anlaşma geçersiz kaldı; ayrılan bütçe geri döndü.`, 'transfer'); } else { o.joinNow = 1; Game.completeDeal(o); } }
     else if (o.out && o.stage === 'counter' && S.date > Game.addDays(o.date, 10)) o.stage = 'dead';
     else if (!o.out && o.stage === 'open' && S.date > Game.addDays(o.date, 7)) { o.stage = 'expired'; }
   }
@@ -327,6 +333,7 @@ const DEAL_N = ['Sportif direktör', 'Genel menajer', 'Kulüp başkanı'];
 Game.dealOpen = function (pid) {
   const S = Game.S, p = Game.P(pid);
   if (!S.club || !p || !p.club || p.club === S.club) return { ok: false, msg: 'Bu oyuncu için kulüple pazarlık yapılamaz.' };
+  if (S.offers.some(o => o.out && o.pid === pid && o.stage === 'wait')) return { ok: false, msg: `${p.name} ile anlaşma zaten tamam; transfer dönemi açılınca kadroya katılacak.` };
   if (S.deal && S.deal.pid === pid && S.deal.date === S.date && S.deal.pat > 0) return { ok: true, deal: S.deal };
   const prev = S.offers.find(o => o.out && o.pid === pid && o.stage === 'rejected' && o.season === S.season);
   if (prev && prev.tries >= 3) return { ok: false, msg: `${Game.C(p.club).name} bu sezon artık bu oyuncu için teklif kabul etmiyor.` };
@@ -343,7 +350,6 @@ Game.dealOpen = function (pid) {
 Game.dealPropose = function (t) {
   const S = Game.S, D = S.deal; if (!D) return { res: 'none' };
   const p = Game.P(D.pid), me = Game.myClub(), seller = Game.C(D.seller);
-  if (!Game.inWindow()) return { res: 'err', msg: 'Transfer dönemi kapalı.' };
   const pp = Game.payPlan(t.fee, t.inst, t.down);
   if (pp.now > me.budget) return { res: 'err', msg: `Peşinat (${money(pp.now)}) transfer bütçenizi (${money(me.budget)}) aşıyor. Peşin oranını düşürün ya da taksit ekleyin.` };
   const eff = Game.effectiveFee(t.fee, t.inst, t.sellOn, t.down, t.bonus);

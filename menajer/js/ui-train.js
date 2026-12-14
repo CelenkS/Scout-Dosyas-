@@ -183,9 +183,30 @@ UI.act('indAuto', () => { const S = Game.S, t = Game.trainInit(); let n = 0;
     ind.f = Math.random() < hit ? r.f : (rnk[1 + Math.floor(Math.random() * Math.min(4, rnk.length - 1))] || rnk[0]).f.k; ind.i = Math.random() < hit ? r.i : 'norm'; ind.by = 'asst'; n++; }
   UI.toast(n ? `Yardımcı ${n} programsız oyuncuya plan hazırladı.` : 'Tüm oyuncuların zaten programı var.'); UI.render(); });
 function devView() {
-  const S = Game.S;
-  const sq = Game.squad(S.club).filter(p => p.devLog && p.devLog.length).map(p => [p, p.devLog.slice(-3).reduce((s, x) => s + x.v, 0)]).sort((a, b) => b[1] - a[1]);
-  return `<p class="mu sm">Son üç aydaki güç değişimi.</p><div class="card flat list">${sq.map(([p, v]) => `<button class="li" data-go="player" data-args='{"id":${p.id}}'>${face(p, 32)}<span class="grow">${esc(p.name)}<div class="mu xs">${Game.age(p)} yaş</div></span><b class="num" style="color:${v > 0 ? 'var(--win)' : v < 0 ? 'var(--loss)' : 'var(--mu)'}">${v > 0 ? '+' : ''}${v.toFixed(1)}</b>${ovr(p)}</button>`).join('') || '<div class="empty">Gelişim raporu her ayın başında güncellenir.</div>'}</div>`;
+  const S = Game.S; const AN = {}; for (const g in DB.ATTR) for (const [k, n] of DB.ATTR[g]) AN[k] = n;
+  const [sg, rng] = UI.seg('devR', [['m1', 'Son ay'], ['m3', 'Son 3 ay'], ['ss', 'Bu sezon']], 'm3');
+  const cut = rng === 'm1' ? Game.addDays(S.date, -35) : Game.addDays(S.date, -95);
+  const [sg2, grp] = UI.seg('devG', [['a', 'A takım'], ['y', 'Altyapı']], 'a');
+  const rows = (grp === 'y' ? (S.youth || []) : Game.squad(S.club)).map(p => {
+    let m = {};
+    if (rng === 'ss') m = p.adv && p.adv.s === S.season ? Object.assign({}, p.adv.m) : {};
+    else for (const h of p.adh || []) if (h.d >= cut) for (const k in h.m) m[k] = (m[k] || 0) + h.m[k];
+    for (const k in m) if (!m[k]) delete m[k];
+    const ca = (p.devLog || []).filter(x => rng === 'ss' ? x.d >= S.season + '-07-01' : x.d >= cut).reduce((t, x) => t + x.v, 0);
+    const up = Object.values(m).filter(v => v > 0).reduce((t, v) => t + v, 0), dn = Object.values(m).filter(v => v < 0).reduce((t, v) => t + v, 0);
+    return { p, m, ca, up, dn };
+  }).filter(r => r.up || r.dn || r.ca).sort((x, y) => (y.up + y.dn) - (x.up + x.dn) || y.ca - x.ca);
+  const tu = rows.reduce((t, r) => t + r.up, 0), td = rows.reduce((t, r) => t + r.dn, 0);
+  const best = rows[0], worst = rows.slice().sort((x, y) => (x.up + x.dn) - (y.up + y.dn))[0];
+  const chip = (k, v) => `<span class="dv-c ${v > 0 ? 'up' : 'dn'}">${esc(AN[k] || k)} <b>${v > 0 ? '+' : ''}${v}</b></span>`;
+  return `<div class="row wrap" style="gap:12px;margin-bottom:12px"><div>${sg}</div><div>${sg2}</div><p class="mu sm grow" style="margin:0">Aylık gelişim her ayın başında işlenir. Bireysel antrenman odağı, seans yoğunluğu, yaş, profesyonellik ve maç süresi hangi özelliğin ne kadar arttığını belirler.</p></div>
+    <div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="l">Kazanılan özellik puanı</div><div class="v" style="color:var(--win)">+${tu}</div></div><div class="kpi"><div class="l">Kaybedilen</div><div class="v" style="color:${td ? 'var(--loss)' : 'inherit'}">${td}</div></div>
+      <div class="kpi"><div class="l">En çok gelişen</div><div class="v sm ell">${best && best.up ? esc(best.p.name) : '—'}</div>${best && best.up ? `<div class="mu xs">+${best.up} puan</div>` : ''}</div><div class="kpi"><div class="l">Düşüşte</div><div class="v sm ell">${worst && worst.up + worst.dn < 0 ? esc(worst.p.name) : '—'}</div>${worst && worst.up + worst.dn < 0 ? `<div class="mu xs">${worst.up + worst.dn} puan</div>` : ''}</div></div>
+    <div class="card flat dv-list">${rows.map(r => { const ks = Object.entries(r.m).sort((x, y) => y[1] - x[1]); const ind = (S.train.ind[r.p.id] || {}).f;
+      return `<button class="dv-r" data-go="player" data-args='{"id":${r.p.id}}'>${face(r.p, 36)}<span class="dv-n"><b class="ell">${esc(r.p.name)}</b><span class="mu xs">${posB(r.p.pos)} ${Game.age(r.p)} yaş${ind && ind !== 'none' ? ' · ' + esc(fName(ind)) : ''}</span></span>
+        <span class="dv-cs">${ks.map(([k, v]) => chip(k, v)).join('') || '<span class="mu xs">Özellik değişimi yok</span>'}</span>
+        <span class="dv-t"><span class="mu xs">Özellik</span><b class="num" style="color:${r.up + r.dn > 0 ? 'var(--win)' : r.up + r.dn < 0 ? 'var(--loss)' : 'var(--mu)'}">${r.up + r.dn > 0 ? '+' : ''}${r.up + r.dn}</b></span>
+        <span class="dv-t"><span class="mu xs">Güç</span><b class="num" style="color:${r.ca > 0 ? 'var(--win)' : r.ca < 0 ? 'var(--loss)' : 'var(--mu)'}">${r.ca > 0 ? '+' : ''}${r.ca}</b></span>${ovr(r.p)}</button>`; }).join('') || '<div class="empty">Bu dönemde kayıtlı gelişim yok. Gelişim raporu her ayın başında güncellenir.</div>'}</div>`;
 }
 
 UI.screen('training', function () {

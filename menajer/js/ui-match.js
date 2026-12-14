@@ -5,7 +5,7 @@ const Game = window.Game, E = window.Engine, DB = window.DB, UI = window.UI;
 const { esc, crest, face, posB, ovr, bar, form, money, ic } = UI;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const app = () => document.getElementById('app');
-const SPEEDS = [[3.4, 'Yavaş'], [7.5, 'Normal'], [16, 'Hızlı'], [90, 'Turbo']];
+const SPEEDS = [[2.6, 'Yavaş'], [5, 'Normal'], [11, 'Hızlı'], [65, 'Turbo']];
 const spdGet = () => { try { const r = localStorage.getItem('menajer_speed'); const v = r == null ? 1 : +r; return v >= 0 && v <= 3 ? v : 1; } catch (e) { return 1; } };
 
 UI.openMatch = function (fx) {
@@ -180,7 +180,7 @@ function crowdState() {
   const x = M(); if (x.cst) return x.cst; const fx = x.fx, h = Game.C(fx.h), a = Game.C(fx.a), m = x.m;
   const att = x.att || { fill: 0.75, mood: 0 }; const atmo = Game.atmo ? Game.atmo(fx.h) : 0.6;
   const awayFill = clamp(0.25 + (a ? a.rep / 160 : 0.3) + (att.derby ? 0.3 : 0), 0.15, 1) * (fx.neutral ? 0.9 : 1);
-  x.cst = { fill: clamp(att.fill, 0.05, 1), awayFill, hc: h.color || m.teams[0].color, hc2: h.color2 || '#FFFFFF', ac: m.teams[1].color, atmo, name: m.teams[0].short || h.name, derby: !!att.derby, key: fx.h + '-' + fx.a + '-' + Math.round(att.fill * 100) };
+  x.cst = { fill: clamp(att.fill, 0.05, 1), awayFill, hc: h.color || m.teams[0].color, hc2: h.color2 || '#FFFFFF', ac: m.teams[1].color, ac2: (a && a.color2 && a.color2 !== m.teams[1].color) ? a.color2 : (a && a.color !== m.teams[1].color ? a.color : '#E9ECEF'), atmo, name: m.teams[0].short || h.name, derby: !!att.derby, key: fx.h + '-' + fx.a + '-' + Math.round(att.fill * 100) };
   return x.cst;
 }
 function crowdMood(k) { const x = M(); if (!x) return; x.cmood = { k, t0: performance.now() }; }
@@ -286,9 +286,9 @@ function drawXi(force) {
   const m = x.m, t = m.teams[x.side], o = m.teams[1 - x.side];
   const on = t.on.filter(p => !p.out); const bench = (t.bench || []).filter(p => !p.subbed && !p.out);
   const card = p => { const r = liveRating(p, t, o); const c = Math.round(p.cond); const code = E.SLOT_POS[p.slot] || p.pos;
-    return `<button class="mxp" data-xo="${p.id}" title="Değiştirmek için dokun"><span class="posb pos-${UI.posGrp(code)}">${UI.POS_TR[code] || p.slot}</span><span class="mxn"><b class="ell">${esc(p.sn)}</b><span class="mxc"><i style="width:${c}%;background:${UI.condCol(c)}"></i></span></span><span class="mxe">${p.yc ? '<i class="yc"></i>' : ''}${p.s.goals ? '⚽'.repeat(Math.min(3, p.s.goals)) : ''}${p.inj ? '<i class="inj">+</i>' : ''}</span><span class="rate ${rateCls(r)}">${r.toFixed(1)}</span></button>`; };
+    const P0 = Game.P(p.id); return `<button class="mxp" data-xo="${p.id}" title="Değiştirmek için dokun"><span class="mxf">${P0 ? UI.face(P0, 38) : ''}<span class="posb pos-${UI.posGrp(code)}">${UI.POS_TR[code] || p.slot}</span></span><span class="mxn"><b class="ell">${esc(p.sn)}</b><span class="mxc"><i style="width:${c}%;background:${UI.condCol(c)}"></i></span></span><span class="mxe">${p.yc ? '<i class="yc"></i>' : ''}${p.s.goals ? '⚽'.repeat(Math.min(3, p.s.goals)) : ''}${p.inj ? '<i class="inj">+</i>' : ''}</span><span class="rate ${rateCls(r)}">${r.toFixed(1)}</span></button>`; };
   el.innerHTML = `<div class="mxh"><b>Kadron</b><span class="mu xs">${t.subsLeft} değişiklik hakkı · oyuncuya dokun: değiştir</span><span class="grow"></span><button class="btn sm" data-m="subs">${ic('swap')} Değişiklik</button><button class="btn sm pri" data-m="tac">${ic('tactic')} Taktik ve talimatlar</button></div>
-    <div class="mxg">${on.map(card).join('')}</div>${bench.length ? `<div class="mxb"><span class="mu xs">Yedekler</span>${bench.map(p => `<span class="mxbp">${UI.POS_TR[p.pos] || ''} <b>${esc(p.sn)}</b></span>`).join('')}</div>` : ''}`;
+    <div class="mxg">${on.map(card).join('')}</div>${bench.length ? `<div class="mxb"><span class="mu xs">Yedekler</span>${bench.map(p => { const P0 = Game.P(p.id); return `<span class="mxbp">${P0 ? UI.face(P0, 24) : ''}<span>${UI.POS_TR[p.pos] || ''} <b>${esc(p.sn)}</b></span></span>`; }).join('')}</div>` : ''}`;
   el.querySelectorAll('[data-xo]').forEach(b => b.onclick = () => { const wasP = x.playing; subsSheet(+b.dataset.xo); });
   bindM(el);
 }
@@ -591,7 +591,7 @@ function paint(alpha) {
   g.beginPath(); g.arc(sx, cy, br * 0.24, 0, 7); g.fill();
   g.setTransform(1, 0, 0, 1, 0, 0);
   const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
-  if (Z > 1.05) { // küçük saha haritası
+  if (false) { // küçük saha haritası (kaldırıldı)
     const mw = Math.min(W * 0.2, 340 * (window.devicePixelRatio || 1)), mh = mw * 68 / 105, mx = W - mw - W * 0.012, my = W * 0.012, mk = mw / 105;
     g.fillStyle = 'rgba(10,30,20,.78)'; g.fillRect(mx - 3, my - 3, mw + 6, mh + 6); g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1; g.strokeRect(mx, my, mw, mh);
     g.beginPath(); g.moveTo(mx + mw / 2, my); g.lineTo(mx + mw / 2, my + mh); g.stroke(); g.beginPath(); g.arc(mx + mw / 2, my + mh / 2, 9.15 * mk, 0, 7); g.stroke();

@@ -233,7 +233,7 @@ Game.buildMatch = function (fx, opts) {
     if (cid === S.club) {
       const xi = Game.myXI(), bench = Game.myBench(); const fam = Game.familiarity();
       return { club: cid, name: c.name, short: c.name, color: c.color, ai: false, tactic: JSON.parse(JSON.stringify(S.tactic)), players: xi.map(mkEnginePlayer), bench: bench.map(mkEnginePlayer),
-        familiarity: fam.overall, famPoss: fam.poss, famPress: fam.press, spFam: (fam.sp - 0.5) * 2.2, spTrain: (fam.sp - 0.5) * 0.12, prep: S.prepFor === (userHome ? fx.a : fx.h) ? 0.02 : 0 };
+        familiarity: fam.overall, famPoss: fam.poss, famPress: fam.press, spFam: (fam.sp - 0.5) * 2.2, spTrain: (fam.sp - 0.5) * 0.12, prep: S.prepFor === (userHome ? fx.a : fx.h) ? (S.prepAmt || 0.02) : 0 };
     }
     const t = Game.aiTeam(cid, true); const tac = Game.aiTactic(cid, userHome ? fx.h : fx.a, t.form, cid === fx.h);
     return { club: cid, name: c.name, short: c.name, color: c.color, ai: true, tactic: tac, players: t.xi.map(mkEnginePlayer), bench: t.bench.map(mkEnginePlayer), familiarity: 0.85, famPoss: 0.8, famPress: 0.8 };
@@ -295,7 +295,7 @@ Game.applyResult = function (fx, res, isUser) {
     const f = S.fam, tk = Game.mM('tac', 0.4); f.form[S.tactic.formation] = clamp((f.form[S.tactic.formation] || 0.4) + 0.025 * tk, 0, 1); f.poss = clamp(f.poss + 0.012 * tk, 0, 1); f.press = clamp(f.press + 0.012 * tk, 0, 1);
     // gelir
     if (fx.h === S.club) { const att = Game.attendance ? Game.attendance(fx) : { n: Math.round(me.seats * 0.75) }; const inc = Math.round(att.n * (12 + me.rep * 0.45)); me.balance += inc; S.lastGate = inc; S.lastAtt = { n: att.n, seats: me.seats, d: fx.d, opp: fx.a }; fx.att = att.n; }
-    S.prepFor = null;
+    S.prepFor = null; S.prepAmt = 0;
     Game.checkPromises();
   }
 };
@@ -321,6 +321,7 @@ Game.advanceDay = function () {
   const d = S.date;
   for (const m of Game.matchesOn(d)) if (m.hg == null && m.h !== S.club && m.a !== S.club) Game.quickPlay(m);
   Game.cupProgress();
+  if (S.club && Game.trainDay) Game.trainDay(d);
   S.date = Game.addDays(d, 1);
   Game.dailyUpdate();
   if (dow(S.date) === 1) Game.weekly();
@@ -338,17 +339,18 @@ Game.advanceDay = function () {
 Game.inWindow = function () { const md = Game.S.date.slice(5); return (md >= '07-01' && md <= '09-01') || (md >= '01-01' && md <= '02-01'); };
 Game.dailyUpdate = function () {
   const S = Game.S, W = Game.W;
-  const tr = S.train; const int = tr.int; const has = !!S.club;
+  const has = !!S.club;
   for (const p of Object.values(W.players)) {
     if (!p.club) continue;
     const mine = has && p.club === S.club;
     let rec = 6 + (p.a.sta || 10) * 0.35 - Math.max(0, Game.age(p) - 30) * 0.4;
-    if (mine) { if (tr.focus === 'rest') rec *= 1.6; if (tr.focus === 'phys') rec *= 0.75; rec *= [1.15, 1, 0.82][int]; }
+    if (mine) rec = rec * (S._trMult || 1) - Math.max(0, (S._trLoad || 0) - 3) * 1.1;
     p.cond = clamp(p.cond + rec, 20, 100);
     if (p.inj > 0) { p.inj--; if (p.inj === 0 && mine) Game.mail('Sağlık ekibi', p.name + ' iyileşti', `${p.name} sakatlığını atlattı ve antrenmanlara döndü. Maç temposuna ulaşması için biraz süre alması gerekebilir.`, 'med', { pid: p.id }); }
   }
-  // kullanıcı oyuncuları antrenmanda sakatlanabilir
-  if (has && (int === 2 || tr.focus === 'phys')) { const sq = Game.squad(S.club).filter(p => !p.inj); if (rnd() < 0.025 * (int === 2 ? 1.5 : 1) * (tr.focus === 'phys' ? 1.4 : 1) * (1.5 - S.trainFac / 20)) { const p = sq[Math.floor(rnd() * sq.length)]; if (p) { p.inj = 4 + Math.floor(rnd() * 18); Game.mail('Sağlık ekibi', p.name + ' antrenmanda sakatlandı', `${p.name} antrenmanda sakatlandı, yaklaşık <b>${p.inj} gün</b> forma giyemeyecek. Yoğun antrenman temposu sakatlık riskini artırıyor.`, 'med', { pid: p.id }); } } }
+  // kullanıcı oyuncuları antrenmanda sakatlanabilir (günlük yük)
+  if (has && Game.trainInjuries) Game.trainInjuries(S._trLoad || 0);
+  S._trLoad = 0; S._trMult = 1;
 };
 Game.weekly = function () {
   const S = Game.S;
@@ -356,15 +358,9 @@ Game.weekly = function () {
   for (const c of Object.values(Game.W.clubs)) { if (c.id === S.club) continue; const w = Game.squad(c.id).reduce((s, p) => s + p.wage, 0); c.wages = w; c.balance += Math.round(w * (0.02 + rnd() * 0.1)); }
   if (!S.club) return;
   const me = Game.myClub();
-  // antrenman: takım uyumu
-  const tf = S.train.focus, k = [0.6, 1, 1.35][S.train.int] * (0.7 + S.trainFac / 33);
   const f = S.fam, form = S.tactic.formation;
-  const add = { bal: [0.015, 0.012, 0.012, 0.01], tac: [0.045, 0.018, 0.018, 0.005], poss: [0.012, 0.045, 0.006, 0.004], press: [0.012, 0.006, 0.045, 0.004], sp: [0.004, 0.004, 0.004, 0.06], att: [0.01, 0.02, 0.004, 0.006], phys: [0.004, 0.004, 0.008, 0], prep: [0.015, 0.01, 0.01, 0.01], rest: [0, 0, 0, 0] }[tf];
-  f.form[form] = clamp((f.form[form] || 0.4) + add[0] * k, 0, 1); f.poss = clamp(f.poss + add[1] * k, 0, 1); f.press = clamp(f.press + add[2] * k, 0, 1); f.sp = clamp(f.sp + add[3] * k, 0, 1);
   // kullanılmayan dizilişlerin uyumu yavaşça unutulur
   for (const fm in f.form) if (fm !== form) f.form[fm] = clamp(f.form[fm] - 0.004, 0.3, 1);
-  if (tf === 'prep') { const nx = Game.nextUserMatch(); if (nx) S.prepFor = nx.h === S.club ? nx.a : nx.h; }
-  if (tf === 'rest') for (const p of Game.squad(S.club)) p.morale = clamp(p.morale + 2, 0, 100);
   // maaşlar
   { const w = Game.squad(me.id).reduce((s, p) => s + p.wage, 0); me.wages = w; me.balance -= w; }
   me.balance += Math.round(me.wages * 0.62 + me.rep * 4500 * (Game.L(me.lg).tier === 2 ? 0.4 : 1)); // TV, sponsor, ticari
@@ -379,6 +375,7 @@ Game.weekly = function () {
 Game.monthly = function () {
   const S = Game.S, W = Game.W;
   for (const p of Object.values(W.players)) Game.develop(p);
+  if (S.club && Game.trainBonus) for (const p of Game.squad(S.club)) Game.trainBonus(p);
   // değerler
   for (const p of Object.values(W.players)) { if (!p.club) continue; const lg = (Game.C(p.club) || {}).lg; const v = DB.valueFor(p.ca, p.pa, Game.age(p), lg); const form = p.formAvg ? clamp(1 + (p.formAvg - 6.7) * 0.15, 0.8, 1.25) : 1; p.value = Math.round((p.value * 0.6 + v * 0.4 * form) / 5) * 5; }
   for (const c of Object.values(W.clubs)) c.value = Game.squad(c.id).reduce((s, p) => s + p.value * 1000, 0);
@@ -398,7 +395,7 @@ Game.develop = function (p, youth) {
   if (age <= 23 && gap > 0) {
     const rate = age <= 18 ? 0.05 : age <= 20 ? 0.042 : age <= 22 ? 0.03 : 0.02;
     const minsF = clamp(((p.recentMins || []).reduce((a, b) => a + b, 0) / Math.max(1, (p.recentMins || []).length * 90)) * 0.6 + 0.6, 0.6, 1.3);
-    const fac = mine ? (0.75 + S.trainFac / 40 + (youth ? S.youthFac / 60 : 0)) * [0.85, 1, 1.15][S.train.int] : 0.95;
+    const fac = mine ? (0.75 + S.trainFac / 40 + (youth ? S.youthFac / 60 : 0)) * (Game.trainDevFac ? Game.trainDevFac() : 1) : 0.95;
     d = gap * rate * (0.6 + prof * 0.8) * (youth ? 1.05 : minsF) * fac * (0.7 + rnd() * 0.6);
   } else if (age >= 24 && age <= 28 && gap > 0) d = gap * 0.01 * (0.6 + prof * 0.8) * (rnd() * 1.2);
   else if (age >= 30) d = -(age - 29) * 0.22 * (1.25 - prof * 0.6) * (0.5 + rnd());
@@ -414,8 +411,10 @@ Game.develop = function (p, youth) {
   const n = Math.abs(steps) * 1.15;
   for (let i = 0; i < n; i++) {
     let k;
-    if (steps > 0 && focus.length && rnd() < 0.55) k = focus[Math.floor(rnd() * focus.length)];
-    else k = pickW(keys, x => (prof2[x] || 0.25) + (steps < 0 && ['pac', 'acc', 'sta', 'agi'].includes(x) ? 1.2 : 0));
+    const tx = p.tx ? Object.keys(p.tx).filter(x => keys.includes(x)) : [];
+    if (steps > 0 && focus.length && rnd() < 0.45) k = focus[Math.floor(rnd() * focus.length)];
+    else if (steps > 0 && tx.length && rnd() < 0.4) k = pickW(tx, x => p.tx[x]);
+    else k = pickW(keys, x => (prof2[x] || 0.25) + (steps < 0 && ['pac', 'acc', 'sta', 'agi'].includes(x) ? 1.2 * (1 - Math.min(0.5, ((p.tx || {})[x] || 0) / 80)) : 0));
     p.a[k] = clamp(p.a[k] + (steps > 0 ? (rnd() < 0.5 ? 1 : 0) : -(rnd() < 0.5 ? 1 : 0)), 1, 20);
   }
   // mevki eğitimi

@@ -388,9 +388,7 @@ function portal(matchCard) {
   const tm = Game.teamMorale();
   const pulse = `<div class="pulse d">${kpi('Yönetim güveni', S.board.conf, S.board.conf >= 65 ? 'Güvende' : S.board.conf >= 40 ? 'İzleniyor' : 'Tehlikede')}${kpi('Taraftar', S.fans, S.fans >= 70 ? 'Coşkulu' : S.fans >= 45 ? 'Destekliyor' : 'Tepkili')}${kpi('Takım morali', tm, moodTxt(tm))}${kpi('Takım uyumu', S.harmony, S.harmony >= 70 ? 'Birlik var' : S.harmony >= 45 ? 'Normal' : 'Gergin')}</div>`;
   // antrenman
-  const TF = { bal: 'Dengeli', tac: 'Taktik', poss: 'Topla oyun', press: 'Pres ve savunma', sp: 'Duran top', fit: 'Kondisyon', prep: 'Maç hazırlığı', rest: 'Dinlenme' };
-  const days = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cts', 'Paz']; const dow = (new Date(S.date + 'T12:00:00Z').getUTCDay() + 6) % 7;
-  const trH = `<div class="trw">${days.map((d, i) => `<div class="${i === dow ? 'on' : ''}"><span>${d}</span><i class="t1"></i><i class="t2"></i><i class="${i === 6 ? 't0' : 't3'}"></i></div>`).join('')}</div><div class="row" style="justify-content:space-between;margin-top:10px"><span class="sm">Odak: <b>${TF[S.train.focus] || 'Dengeli'}</b></span><span class="sm mu">Yoğunluk: ${['Düşük', 'Normal', 'Yüksek'][S.train.int] || 'Normal'}</span></div>`;
+  const trH = UI.trainMini ? UI.trainMini() : '';
   return `<div class="portal">
     <div class="pc c1">${pnl(`Mesajlar ${S.inbox.filter(m => !m.read).length ? `<i class="cnt">${S.inbox.filter(m => !m.read).length}</i>` : ''}`, msgs, { go: 'inbox', cls: 'tall' })}</div>
     <div class="pc c2">${matchCard}${pnl('Haberler', newsH, { go: 'news' })}${pnl('Maç takvimi', fxH, { go: 'calendar' })}</div>
